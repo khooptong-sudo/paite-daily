@@ -375,7 +375,8 @@
     if (a.status !== "withdrawn") actions.append(btn("Withdraw", () => act("/articles/withdraw", { id }), "danger"));
     const revs = el("div");
     for (const v of a.revs) revs.append(el("p", { class: "meta", text: date(v.at) + " · " + v.author + (v.note ? " · " + v.note : "") }));
-    artView.append(
+    // Native append() would print a skipped (null) piece as the text "null", so drop those first.
+    artView.append(...[
       el("h2", { text: a.title }),
       el("p", { class: "meta" }, el("span", { class: "tag", text: STATUS_TEXT[a.status] || a.status }), a.stale ? el("span", { class: "tag", text: "sources changed" }) : null),
       rows,
@@ -384,7 +385,7 @@
       a.status === "published" ? el("p", { class: "meta" }, el("a", { href: "/wiki/" + a.slug, text: "Open public page" }), " (works only after launch)") : null,
       preview,
       el("p", { class: "eyebrow", text: "Revisions" }), revs,
-    );
+    ].filter(Boolean));
   }
 
   // ---- 7. Test questions
