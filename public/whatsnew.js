@@ -3,6 +3,7 @@
 // item is added. Add new items at the top of NEWS.
 (() => {
   const NEWS = [
+    { id: "2026-11-30-writings", date: "2026-11-30", title: "Writings: Share Your Articles, Poems and Notes", text: "You can now write for the site. Create an account, write in Paite or English, and a reviewer will publish your piece. Readers can comment, and your writing becomes part of the open Paite collection.", href: "/writings" },
     { id: "2026-11-30-chat", date: "2026-11-30", title: "Zozam AI: One Chat in Paite and English", text: "Paite Pau In and Tongdot | Tongsan are now one chat. Zozam AI answers from the site's collection only. Lines from the collection show ✓ Verified; lines the AI wrote itself say so. See a wrong line? Press Correct This, and a reviewer will check your fix. You can ask 5 questions a day." },
     { id: "2026-11-23-wiki", date: "2026-11-23", title: "Paite Wiki: Ask About Paite", text: "Ask a question about Paite words, sayings, culture or history in Tongdot | Tongsan, in the chat on the front page. Every answer quotes its sources, and reviewers check them. How It Works explains where the answers come from.", href: "/wiki/how" },
     { id: "2026-11-19-sameopp", date: "2026-11-19", title: "Same & Opposite", text: "Same & Opposite has its own page: every checked pair, words that share a meaning, and a box to suggest a new pair.", href: "/same-opposite" },

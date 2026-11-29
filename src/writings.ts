@@ -1,0 +1,377 @@
+import { mail } from "./apply";
+import { esc } from "./contributors";
+import { FOOTER } from "./footer";
+import { addChunks, addSource, chunkText, withdrawSource, type Kind } from "./kb";
+import { plainMarks, renderMarks } from "./marks";
+import { decryptWith, encryptWith } from "./seal";
+import { cleanText, isId } from "./text";
+import { json, type Deps, type Env } from "./types";
+import { addressKey, placeOf, visitorCode } from "./visitors";
+import { istDay } from "./wordofday";
+
+/**
+ * Writings: pieces by community writers. Writer routes (/write/api/...) get a signed-in writer from
+ * writer.ts; reviewer routes (/review/api/writings/...) are called from review.ts after its own checks;
+ * the public pages and the read and comment endpoints need no sign-in. See plans/writings.md.
+ */
+export type Writer = { id: number; email: string; name: string; slug: string; bio: string | null; verified: boolean };
+const KINDS = ["article", "poem", "story", "note"] as const;
+const LANGS = ["pck", "en", "mixed"] as const;
+const PHONE_INFO = "writing_comments.phone";
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+const PAGE = 20;
+const SITE = "https://paite.lamkalabs.com";
+
+// ---- small shared helpers (writer.ts uses the first three) ----
+export async function limited(env: Env, key: string, max: number, windowMs: number, now: number): Promise<boolean> {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM writer_attempts WHERE key = ?1 AND at > ?2").bind(key, now - windowMs).first<{ n: number }>();
+  return (r?.n ?? 0) >= max;
+}
+export async function note(env: Env, keys: string[], now: number): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM writer_attempts WHERE at <= ?1").bind(now - DAY),
+    ...keys.map((k) => env.DB.prepare("INSERT INTO writer_attempts (key, at) VALUES (?1, ?2)").bind(k, now)),
+  ]);
+}
+export function slugify(s: string, fallback: string): string {
+  const t = s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+  return t || fallback;
+}
+/** Phone as `+` and 8..15 digits, or null. Spaces, dashes, dots and brackets are dropped. */
+export function normalisePhone(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.replace(/[\s\-().]/g, "");
+  return /^\+?[0-9]{8,15}$/.test(s) ? "+" + s.replace("+", "") : null;
+}
+const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+function readBody(v: unknown): string | null {
+  if (typeof v !== "string" || CONTROL.test(v)) return null;
+  const t = v.normalize("NFC").replace(/\r\n?/g, "\n").trim();
+  return t.length >= 1 && t.length <= 100_000 ? t : null;
+}
+const MSG: Record<string, string> = {
+  bad_request: "Please check what you wrote and try again.", not_found: "That was not found.", in_review: "This piece is in review and cannot be changed now.",
+  verify_email: "Please confirm your email address first. Use the link we emailed you.", agree_required: "Please agree to the CC BY 4.0 licence first.",
+  nothing_to_submit: "There is no edit waiting to send.", bad_state: "That cannot be done in the piece's current state.", only_drafts: "Only drafts can be deleted.",
+  turnstile_failed: "The human check failed. Please try again.", cross_site: "Cross-site request refused.", not_pending: "Nobody is waiting on that piece.", source_failed: "The text could not be added to the wiki.",
+};
+const fail = (error: string, status = 400) => json({ error, message: MSG[error] ?? "Something went wrong." }, status);
+
+type Piece = {
+  id: number; writer_id: number; kind: string; title: string; body: string; lang: string; status: string; slug: string | null;
+  agreed_at: number | null; pending_title: string | null; pending_body: string | null; edit_submitted_at: number | null;
+  review_note: string | null; reviewed_by: string | null; kb_source_id: number | null; created_at: number; updated_at: number; published_at: number | null;
+};
+const own = (env: Env, id: unknown, writerId: number) =>
+  isId(id) ? env.DB.prepare("SELECT * FROM writings WHERE id = ?1 AND writer_id = ?2").bind(id, writerId).first<Piece>() : Promise.resolve(null);
+
+// ---- the writer's own pieces ----
+export async function handleWriterPieces(env: Env, deps: Deps, w: Writer, method: string, sub: string, q: URLSearchParams, b: Record<string, unknown>): Promise<Response | null> {
+  const now = deps.now();
+  if (sub === "/pieces" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT id, kind, title, status, slug, updated_at, published_at, pending_title IS NOT NULL AS pend, edit_submitted_at IS NOT NULL AS queued,
+        (SELECT COALESCE(SUM(n), 0) FROM writing_reads r WHERE r.writing_id = writings.id) AS reads,
+        (SELECT COUNT(*) FROM writing_comments c WHERE c.writing_id = writings.id AND c.deleted_at IS NULL) AS comments
+       FROM writings WHERE writer_id = ?1 ORDER BY updated_at DESC, id DESC`).bind(w.id).all<Record<string, unknown>>();
+    return json({ pieces: results.map((r) => ({ id: r.id, kind: r.kind, title: r.title, status: r.status, slug: r.slug, updatedAt: r.updated_at, publishedAt: r.published_at, hasPendingEdit: r.pend === 1, editSubmitted: r.queued === 1, reads: r.reads, comments: r.comments })) });
+  }
+  if (sub === "/piece" && method === "GET") {
+    const p = await own(env, Number(q.get("id")), w.id);
+    if (!p) return fail("not_found", 404);
+    return json({ piece: { id: p.id, kind: p.kind, lang: p.lang, status: p.status, slug: p.slug, title: p.pending_title ?? p.title, body: p.pending_body ?? p.body, hasPendingEdit: p.pending_title !== null, editSubmitted: p.edit_submitted_at !== null, reviewNote: p.review_note, agreedAt: p.agreed_at, updatedAt: p.updated_at, publishedAt: p.published_at } });
+  }
+  if (sub === "/piece/save" && method === "POST") {
+    const title = cleanText(b.title, 160), body = readBody(b.body);
+    if (!title || !body || !KINDS.includes(b.kind as never) || !LANGS.includes(b.lang as never)) return fail("bad_request");
+    if (b.id === undefined || b.id === null) {
+      const r = await env.DB.prepare("INSERT INTO writings (writer_id, kind, title, body, lang, status, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, 'draft', ?6, ?6) RETURNING id")
+        .bind(w.id, b.kind, title, body, b.lang, now).first<{ id: number }>();
+      return json({ id: r!.id });
+    }
+    const p = await own(env, b.id, w.id);
+    if (!p) return fail("not_found", 404);
+    if (p.status === "pending") return fail("in_review", 409);
+    if (p.status === "published") {
+      // An edit of a published piece waits for review; the public text does not change until then (kind and language stay as published).
+      const same = title === p.title && body === p.body;
+      await env.DB.prepare("UPDATE writings SET pending_title = ?2, pending_body = ?3, edit_submitted_at = CASE WHEN ?4 THEN NULL ELSE edit_submitted_at END, updated_at = ?5 WHERE id = ?1")
+        .bind(p.id, same ? null : title, same ? null : body, same ? 1 : 0, now).run();
+      return json({ id: p.id });
+    }
+    await env.DB.prepare("UPDATE writings SET kind = ?2, title = ?3, body = ?4, lang = ?5, status = 'draft', updated_at = ?6 WHERE id = ?1").bind(p.id, b.kind, title, body, b.lang, now).run();
+    return json({ id: p.id });
+  }
+  if (sub === "/piece/submit" && method === "POST") {
+    const p = await own(env, b.id, w.id);
+    if (!p) return fail("not_found", 404);
+    if (!w.verified) return fail("verify_email", 403);
+    if (b.agree !== true) return fail("agree_required");
+    if (p.status === "pending") return fail("in_review", 409);
+    if (p.status === "published") {
+      if (p.pending_title === null) return fail("nothing_to_submit", 409);
+      await env.DB.prepare("UPDATE writings SET edit_submitted_at = ?2, agreed_at = ?2, updated_at = ?2 WHERE id = ?1").bind(p.id, now).run();
+    } else {
+      await env.DB.prepare("UPDATE writings SET status = 'pending', agreed_at = ?2, updated_at = ?2 WHERE id = ?1").bind(p.id, now).run();
+    }
+    return json({ ok: true });
+  }
+  if (sub === "/piece/withdraw" && method === "POST") {
+    const p = await own(env, b.id, w.id);
+    if (!p) return fail("not_found", 404);
+    if (p.status !== "published" && p.status !== "pending") return fail("bad_state", 409);
+    if (p.kb_source_id) await withdrawSource(env, p.kb_source_id, { email: "writer:" + w.email }, "Withdrawn by the writer", now);
+    await env.DB.prepare("UPDATE writings SET status = 'withdrawn', pending_title = NULL, pending_body = NULL, edit_submitted_at = NULL, kb_source_id = NULL, updated_at = ?2 WHERE id = ?1").bind(p.id, now).run();
+    return json({ ok: true });
+  }
+  if (sub === "/piece/delete" && method === "POST") {
+    const p = await own(env, b.id, w.id);
+    if (!p) return fail("not_found", 404);
+    if (p.status !== "draft" || p.published_at !== null) return fail("only_drafts", 409);
+    await env.DB.prepare("DELETE FROM writings WHERE id = ?1").bind(p.id).run();
+    return json({ ok: true });
+  }
+  if (sub === "/stats" && method === "GET") {
+    const p = await own(env, Number(q.get("id")), w.id);
+    if (!p) return fail("not_found", 404);
+    const total = await env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM writing_reads WHERE writing_id = ?1").bind(p.id).first<{ n: number }>();
+    const days = await env.DB.prepare("SELECT day, SUM(n) AS n FROM writing_reads WHERE writing_id = ?1 AND day >= ?2 GROUP BY day ORDER BY day").bind(p.id, istDay(now - 29 * DAY)).all<{ day: string; n: number }>();
+    const places = await env.DB.prepare("SELECT country, region, city, SUM(n) AS n FROM writing_reads WHERE writing_id = ?1 GROUP BY country, region, city ORDER BY n DESC LIMIT 20").bind(p.id).all<{ country: string; region: string; city: string; n: number }>();
+    return json({ reads: total?.n ?? 0, days: days.results, places: places.results.map((r) => ({ country: r.country || null, region: r.region || null, city: r.city || null, n: r.n })) });
+  }
+  if (sub === "/comments" && method === "GET") {
+    const p = await own(env, Number(q.get("id")), w.id);
+    if (!p) return fail("not_found", 404);
+    const { results } = await env.DB.prepare("SELECT id, name, body, created_at FROM writing_comments WHERE writing_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id").bind(p.id).all<{ id: number; name: string; body: string; created_at: number }>();
+    return json({ comments: results.map((c) => ({ id: c.id, name: c.name, body: c.body, createdAt: c.created_at })) });
+  }
+  if (sub === "/comment/delete" && method === "POST") {
+    if (!isId(b.id)) return fail("bad_request");
+    const r = await env.DB.prepare("UPDATE writing_comments SET deleted_at = ?3, deleted_by = ?4 WHERE id = ?1 AND deleted_at IS NULL AND writing_id IN (SELECT id FROM writings WHERE writer_id = ?2)").bind(b.id, w.id, now, "writer:" + w.email).run();
+    return r.meta.changes ? json({ ok: true }) : fail("not_found", 404);
+  }
+  return null;
+}
+
+// ---- reviewers ----
+const queued = "(status = 'pending' OR (status = 'published' AND edit_submitted_at IS NOT NULL))";
+const wikiKind = (k: string): Exclude<Kind, "site"> => (k === "article" ? "article" : "other");
+
+export async function handleWritingsReview(env: Env, deps: Deps, email: string, method: string, sub: string, q: URLSearchParams, b: Record<string, unknown>, ctx?: ExecutionContext): Promise<Response | null> {
+  const now = deps.now();
+  if (sub === "/queue" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT w.id, w.kind, w.title, w.body, w.lang, w.status, w.pending_title, w.pending_body, w.edit_submitted_at, w.updated_at, w.agreed_at, r.name AS wname, r.email AS wemail, r.id AS wid
+       FROM writings w JOIN writers r ON r.id = w.writer_id WHERE ${queued.replace(/status/g, "w.status").replace(/edit_submitted_at/g, "w.edit_submitted_at")} ORDER BY COALESCE(w.edit_submitted_at, w.agreed_at, w.updated_at), w.id`).all<Record<string, unknown>>();
+    return json({ queue: results.map((r) => {
+      const edit = r.status === "published";
+      // `kind` is the piece's kind (article, poem, ...); `change` says whether this is a new piece or an edit of a published one.
+      return { id: r.id, kind: r.kind, change: edit ? "edit" : "new", title: edit ? r.pending_title : r.title, body: edit ? r.pending_body : r.body, oldTitle: edit ? r.title : null, oldBody: edit ? r.body : null, lang: r.lang, writer: { id: r.wid, name: r.wname, email: r.wemail }, submittedAt: r.edit_submitted_at ?? r.agreed_at ?? r.updated_at };
+    }) });
+  }
+  if (sub === "/decide" && method === "POST") {
+    if (!isId(b.id) || (b.decision !== "approve" && b.decision !== "reject")) return fail("bad_request");
+    let why: string | null = null;
+    if (b.note !== undefined && b.note !== null && b.note !== "") { why = cleanText(b.note, 500); if (!why) return fail("bad_request"); }
+    const p = await env.DB.prepare(`SELECT * FROM writings WHERE id = ?1 AND ${queued}`).bind(b.id).first<Piece>();
+    if (!p) return fail("not_pending", 409);
+    const writer = (await env.DB.prepare("SELECT name, email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ name: string; email: string }>())!;
+    const edit = p.status === "published";
+    const lines = (t: string) => t.replace(/\s+/g, " ");
+    let text: string;
+    if (b.decision === "reject") {
+      await env.DB.prepare(edit
+        ? "UPDATE writings SET pending_title = NULL, pending_body = NULL, edit_submitted_at = NULL, review_note = ?2, reviewed_by = ?3, updated_at = ?4 WHERE id = ?1"
+        : "UPDATE writings SET status = 'rejected', review_note = ?2, reviewed_by = ?3, updated_at = ?4 WHERE id = ?1").bind(p.id, why, email, now).run();
+      text = `Your ${edit ? "edit of " : ""}piece "${lines(p.pending_title ?? p.title)}" was not published this time.${why ? `\n\nReviewer's note: ${why}` : ""}\n\nYou can change it and send it again at ${SITE}/write/\n`;
+    } else {
+      const title = edit ? p.pending_title! : p.title, body = edit ? p.pending_body! : p.body;
+      const slug = p.slug ?? `${slugify(plainMarks(title), "piece")}-${p.id}`;
+      // The approved text becomes an approved wiki source, so Zozam AI can use it. The reviewer is the approver.
+      const sid = await addSource(env, { kind: wikiKind(p.kind), title: cleanText(plainMarks(title), 300) ?? "Untitled", author: writer.name, year: String(new Date(now).getUTCFullYear()), url: `/writings/${slug}`, language: p.lang as "pck" | "en" | "mixed", rights: "open", rightsNote: "CC BY 4.0, shared by the writer on Paite Daily" }, email, now);
+      const added = await addChunks(env, sid, chunkText(body).map((t) => ({ text: t })));
+      if ("error" in added) { await withdrawSource(env, sid, { email }, "could not store text", now); return fail("source_failed", 500); }
+      await env.WIKI.prepare("UPDATE kb_sources SET status = 'approved', decided_by = ?2, decided_at = ?3, updated_at = ?3 WHERE id = ?1").bind(sid, email, now).run();
+      if (p.kb_source_id) await withdrawSource(env, p.kb_source_id, { email }, "Replaced by a newer version", now);
+      await env.DB.prepare("UPDATE writings SET status = 'published', title = ?2, body = ?3, slug = ?4, published_at = COALESCE(published_at, ?5), pending_title = NULL, pending_body = NULL, edit_submitted_at = NULL, review_note = ?6, reviewed_by = ?7, kb_source_id = ?8, updated_at = ?5 WHERE id = ?1")
+        .bind(p.id, title, body, slug, now, why, email, sid).run();
+      text = `Your ${edit ? "edit of " : ""}piece "${lines(title)}" is now published: ${SITE}/writings/${slug}${why ? `\n\nReviewer's note: ${why}` : ""}\n\nThank you for writing for Paite Daily.\n`;
+    }
+    const sent = mail(env, writer.email, `Paite Daily: your writing was ${b.decision === "approve" ? "published" : "returned"}`, text);
+    if (ctx) ctx.waitUntil(sent); else await sent;
+    return json({ ok: true });
+  }
+  if (sub === "/comments" && method === "GET") {
+    const limit = Math.min(Math.max(1, Math.floor(Number(q.get("limit"))) || 100), 500);
+    const { results } = await env.DB.prepare(
+      `SELECT c.id, c.name, c.phone_cipher, c.phone_iv, c.body, c.created_at, w.id AS wid, w.writer_id AS writerId, w.title, w.slug FROM writing_comments c JOIN writings w ON w.id = c.writing_id
+       WHERE c.deleted_at IS NULL ORDER BY c.created_at DESC, c.id DESC LIMIT ?1`).bind(limit).all<Record<string, unknown>>();
+    const comments = await Promise.all(results.map(async (c) => ({
+      id: c.id, name: c.name, body: c.body, createdAt: c.created_at,
+      phone: await decryptWith(env, PHONE_INFO, c.phone_cipher as string, c.phone_iv as string).catch(() => null),
+      writingId: c.wid, writerId: c.writerId, title: c.title, slug: c.slug,
+    })));
+    return json({ comments });
+  }
+  if (sub === "/comment/delete" && method === "POST") {
+    if (!isId(b.id)) return fail("bad_request");
+    const r = await env.DB.prepare("UPDATE writing_comments SET deleted_at = ?2, deleted_by = ?3 WHERE id = ?1 AND deleted_at IS NULL").bind(b.id, now, email).run();
+    return r.meta.changes ? json({ ok: true }) : fail("not_found", 404);
+  }
+  if (sub === "/block" && method === "POST") {
+    if (!isId(b.writerId) || typeof b.blocked !== "boolean") return fail("bad_request");
+    const r = await env.DB.prepare("UPDATE writers SET blocked_at = ?2 WHERE id = ?1").bind(b.writerId, b.blocked ? now : null).run();
+    if (!r.meta.changes) return fail("not_found", 404);
+    if (b.blocked) await env.DB.prepare("DELETE FROM writer_sessions WHERE writer_id = ?1").bind(b.writerId).run();
+    return json({ ok: true });
+  }
+  return null;
+}
+
+// ---- public endpoints: /api/writings/read and /api/writings/comment ----
+const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|python|curl|wget|httpclient|monitor/i;
+
+export async function handleWritingsPublic(req: Request, env: Env, deps: Deps, pathname: string): Promise<Response> {
+  if (req.method !== "POST") return fail("not_found", 404);
+  const from = req.headers.get("Origin"), origin = new URL(req.url).origin;
+  if (from !== null && from !== origin) return fail("cross_site", 403);
+  const now = deps.now();
+  let b: Record<string, unknown> = {};
+  try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {}
+  const piece = typeof b.slug === "string" && b.slug.length <= 200
+    ? await env.DB.prepare("SELECT id FROM writings WHERE slug = ?1 AND status = 'published'").bind(b.slug).first<{ id: number }>() : null;
+  const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
+
+  if (pathname === "/api/writings/read") {
+    if (req.headers.get("DNT") === "1" || req.headers.get("Sec-GPC") === "1") return new Response(null, { status: 204 });
+    const ua = req.headers.get("User-Agent") ?? "";
+    if (!ua || BOT.test(ua)) return new Response(null, { status: 204 });
+    if (!piece) return fail("not_found", 404);
+    const day = istDay(now);
+    const code = await visitorCode(env, ip, ua, now);
+    const fresh = await env.DB.prepare("INSERT OR IGNORE INTO writing_read_seen (writing_id, day, code) VALUES (?1, ?2, ?3)").bind(piece.id, day, code).run();
+    if (fresh.meta.changes) {
+      const p = placeOf(req);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO writing_reads (writing_id, day, country, region, city, n) VALUES (?1, ?2, ?3, ?4, ?5, 1) ON CONFLICT (writing_id, day, country, region, city) DO UPDATE SET n = n + 1")
+          .bind(piece.id, day, p.country ?? "", p.region ?? "", p.city ?? ""),
+        env.DB.prepare("DELETE FROM writing_read_seen WHERE day < ?1").bind(istDay(now - 2 * DAY)),
+      ]);
+    }
+    return json({ ok: true });
+  }
+
+  // /api/writings/comment
+  const name = cleanText(b.name, 60), text = cleanText(b.body, 1000), phone = normalisePhone(b.phone);
+  if (!piece || !name || name.length < 2 || !text || !phone || typeof b.turnstileToken !== "string") return fail("bad_request");
+  const addr = await addressKey(env, ip, now);
+  if ((await limited(env, `comment:${addr}`, 5, HOUR, now)) || (await limited(env, `commentp:${piece.id}:${addr}`, 30, DAY, now))) return json({ error: "rate_limited", message: "Too many comments. Please try again later." }, 429);
+  if (!(await deps.verifyTurnstile(b.turnstileToken, req.headers.get("CF-Connecting-IP"), env))) return fail("turnstile_failed", 403);
+  const sealed = await encryptWith(env, PHONE_INFO, phone);
+  const r = await env.DB.prepare("INSERT INTO writing_comments (writing_id, name, phone_cipher, phone_iv, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id")
+    .bind(piece.id, name, sealed.cipher, sealed.iv, text, now).first<{ id: number }>();
+  await note(env, [`comment:${addr}`, `commentp:${piece.id}:${addr}`], now);
+  return json({ comment: { id: r!.id, name, body: text, createdAt: now } });
+}
+
+// ---- public pages ----
+const KIND_LABEL: Record<string, string> = { article: "Article", poem: "Poem", story: "Story", note: "Note" };
+const LANG_LABEL: Record<string, string> = { pck: "Paite", en: "English", mixed: "Paite and English" };
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const excerpt = (body: string, n = 200) => { const t = plainMarks(body).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).trimEnd() + "…" : t; };
+
+function shell(title: string, desc: string, canon: string, body: string, opts: { key?: string; piece?: boolean } = {}): string {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(title)}</title>
+<meta name="theme-color" content="#f5f1e8">
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(canon)}">
+<meta property="og:site_name" content="Paite Daily">
+<meta property="og:type" content="${opts.piece ? "article" : "website"}">
+<meta property="og:url" content="${esc(canon)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${SITE}/og.png?v=2">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(desc)}">
+<meta name="twitter:image" content="${SITE}/og.png?v=2">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/icons/emblem-small.svg" type="image/svg+xml">
+<script>document.documentElement.className="js"</script>
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/contributors.css">
+<link rel="stylesheet" href="/writings.css">
+</head>
+<body class="cp blue" data-sitekey="${esc(opts.key ?? "")}">
+${body}
+${FOOTER}
+${opts.piece ? `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>\n<script src="/writings.js" defer></script>` : ""}
+</body></html>`;
+}
+
+type Card = { id: number; kind: string; title: string; body: string; slug: string; published_at: number; wname: string; wslug: string; reads: number };
+const CARD_SQL = `SELECT w.id, w.kind, w.title, w.body, w.slug, w.published_at, r.name AS wname, r.slug AS wslug,
+  (SELECT COALESCE(SUM(n), 0) FROM writing_reads x WHERE x.writing_id = w.id) AS reads
+  FROM writings w JOIN writers r ON r.id = w.writer_id WHERE w.status = 'published'`;
+const card = (c: Card, byline = true) => `<article class="wcard"><h2><a href="/writings/${esc(c.slug)}">${renderMarks(c.title, { block: false })}</a></h2>
+<p class="wmeta">${esc(KIND_LABEL[c.kind] ?? c.kind)}${byline ? ` · <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a>` : ""} · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
+<p class="wex">${esc(excerpt(c.body))}</p></article>`;
+const head = (back: string, label: string, h1: string, sub = "") => `<header class="hero"><div class="hero-nav"><a class="back" href="${back}"><span aria-hidden="true">&larr;</span> ${label}</a></div><h1>${h1}</h1>${sub}</header>`;
+
+/** The HTML for /writings, /writings/by/<writer> and /writings/<slug>, or null for a path that is not one. */
+export async function renderWritings(env: Env, url: URL, now: number): Promise<string | null> {
+  const p = url.pathname;
+  if (p === "/writings") {
+    const kind = url.searchParams.get("kind") ?? "";
+    const k = KINDS.includes(kind as never) ? kind : "";
+    const page = Math.min(Math.max(1, Math.floor(Number(url.searchParams.get("page"))) || 1), 10_000);
+    const { results } = await env.DB.prepare(`${CARD_SQL} ${k ? "AND w.kind = ?3" : "AND ?3 = ?3"} ORDER BY w.published_at DESC, w.id DESC LIMIT ?1 OFFSET ?2`).bind(PAGE + 1, (page - 1) * PAGE, k).all<Card>();
+    const q = (kk: string, pg: number) => `/writings?${[kk && `kind=${kk}`, pg > 1 && `page=${pg}`].filter(Boolean).join("&")}`.replace(/\?$/, "");
+    const tabs = ["", ...KINDS].map((x) => `<a href="${q(x, 1)}"${x === k ? ' aria-current="true"' : ""}>${x ? (x === "story" ? "Stories" : KIND_LABEL[x] + "s") : "All"}</a>`).join("");
+    const cards = results.slice(0, PAGE).map((c) => card(c)).join("\n") || '<p class="wempty">Nothing here yet.</p>';
+    const nav = `${page > 1 ? `<a href="${q(k, page - 1)}">&larr; Newer</a>` : ""}${results.length > PAGE ? `<a href="${q(k, page + 1)}">Older &rarr;</a>` : ""}`;
+    return shell("Writings · Paite Daily", "Articles, poems and notes by the Paite community.", `${SITE}/writings`,
+      `${head("/", "Paite Daily", "Writings", '<p>Articles, poems and notes by the Paite community</p>')}
+<main class="gl wl"><nav class="wtabs" aria-label="Kind">${tabs}</nav>
+${cards}
+<nav class="wpager">${nav}</nav>
+<p class="wmeta"><a href="/write/">Write for this page</a></p></main>`);
+  }
+  const by = /^\/writings\/by\/([a-z0-9-]{1,80})$/.exec(p);
+  if (by) {
+    const w = await env.DB.prepare("SELECT id, name, bio FROM writers WHERE slug = ?1").bind(by[1]).first<{ id: number; name: string; bio: string | null }>();
+    if (!w) return null;
+    const { results } = await env.DB.prepare(`${CARD_SQL} AND w.writer_id = ?1 ORDER BY w.published_at DESC, w.id DESC LIMIT 200`).bind(w.id).all<Card>();
+    return shell(`${w.name} · Writings · Paite Daily`, w.bio ?? `Writings by ${w.name} on Paite Daily.`, `${SITE}${p}`,
+      `${head("/writings", "Writings", esc(w.name))}
+<main class="gl wl">${w.bio ? `<p class="wbio">${esc(w.bio)}</p>` : ""}
+${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No published writing yet.</p>'}</main>`);
+  }
+  const m = /^\/writings\/([a-z0-9-]{1,200})$/.exec(p);
+  if (!m) return null;
+  const c = await env.DB.prepare(`${CARD_SQL} AND w.slug = ?1`).bind(m[1]).first<Card & { lang: string }>();
+  if (!c) return null;
+  const lang = (await env.DB.prepare("SELECT lang FROM writings WHERE id = ?1").bind(c.id).first<{ lang: string }>())!.lang;
+  const { results: cs } = await env.DB.prepare("SELECT name, body, created_at FROM writing_comments WHERE writing_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id").bind(c.id).all<{ name: string; body: string; created_at: number }>();
+  const comments = cs.map((x) => `<li><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${renderMarks(x.body, { block: false })}</p></li>`).join("\n");
+  const plainTitle = plainMarks(c.title);
+  const body = `${head("/writings", "Writings", renderMarks(c.title, { block: false }))}
+<main class="gl wl" data-slug="${esc(c.slug)}">
+<p class="wmeta">${esc(KIND_LABEL[c.kind] ?? c.kind)} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
+<div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
+<p class="wlicence">CC BY 4.0 — you may reuse this with credit to ${esc(c.wname)}</p>
+<section class="wcomments"><h2>Comments</h2>
+<ul>${comments || ""}</ul>${cs.length ? "" : '<p class="wempty">No comments yet.</p>'}
+<form id="cform" novalidate><h3>Leave a comment</h3>
+<label>Name <input name="name" maxlength="60" autocomplete="name" required></label>
+<label>WhatsApp number <input name="phone" inputmode="tel" maxlength="30" autocomplete="tel" required></label>
+<p class="wmeta">Your number is never shown. Only the site's reviewers can see it.</p>
+<label>Comment <textarea name="body" rows="4" maxlength="1000" required></textarea></label>
+<div id="turnstile"></div>
+<button type="submit">Post Comment</button> <span id="cmsg" role="status"></span></form></section></main>`;
+  return shell(`${plainTitle} · ${c.wname} · Paite Daily`, excerpt(c.body, 160), `${SITE}/writings/${c.slug}`, body, { key: env.TURNSTILE_SITE_KEY, piece: true });
+}

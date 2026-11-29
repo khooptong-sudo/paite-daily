@@ -24,6 +24,8 @@ import { handleAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
 import { renderArticlePage, renderWikiHow, renderWikiIndex } from "./kbarticle";
 import { verifyTurnstile } from "./turnstile";
+import { handleWriter } from "./writer";
+import { handleWritingsPublic, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
 
 export function createApp(deps: Deps) {
@@ -49,6 +51,16 @@ export function createApp(deps: Deps) {
       if (env.WIKI_PUBLIC === "1" && req.method === "GET" && (pathname === "/wiki" || /^\/wiki\/[a-z0-9-]{1,80}$/.test(pathname))) {
         const page = pathname === "/wiki" ? await renderWikiIndex(env) : pathname === "/wiki/how" ? renderWikiHow() : await renderArticlePage(env, pathname.slice(6));
         if (page !== null) return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+      }
+      if (req.method === "GET" && (pathname === "/writings" || pathname.startsWith("/writings/"))) {
+        const page = await renderWritings(env, new URL(req.url), deps.now());
+        if (page !== null) return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      }
+      if (pathname.startsWith("/write/api/")) return await handleWriter(req, env, deps, ctx);
+      if (pathname.startsWith("/api/writings/")) return await handleWritingsPublic(req, env, deps, pathname);
+      if (pathname === "/write" || pathname === "/write/" || pathname === "/write/index.html") {
+        // The writer page is a static file; it needs the Turnstile site key like the front page.
+        return new HTMLRewriter().on("html", { element: (el) => { el.setAttribute("data-sitekey", env.TURNSTILE_SITE_KEY); } }).transform(await env.ASSETS.fetch(req));
       }
       if (pathname.startsWith("/api/")) return await handleContributor(req, env, deps, ctx);
       if (pathname.startsWith("/review/api/")) return await handleReview(req, env, deps, ctx);

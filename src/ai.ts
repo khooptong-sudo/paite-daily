@@ -1,3 +1,4 @@
+import { decryptWith, encryptWith } from "./seal";
 import type { Env } from "./types";
 
 /**
@@ -31,22 +32,10 @@ export class AIHttpError extends Error {
   constructor(public status: number) { super(`AI ${status}`); }
 }
 
-// ---- encryption of the stored key ----
-const enc = new TextEncoder(), dec = new TextDecoder();
-const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b as ArrayBuffer)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const unhex = (s: string) => new Uint8Array((s.match(/../g) ?? []).map((h) => parseInt(h, 16)));
-async function sealKey(env: Env): Promise<CryptoKey> {
-  const base = await crypto.subtle.importKey("raw", enc.encode(env.SESSION_SECRET), "HKDF", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: enc.encode("paite-daily ai key v1"), info: enc.encode("ai_settings.key") }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-}
-export async function encryptSecret(env: Env, plain: string): Promise<{ cipher: string; iv: string }> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await sealKey(env), enc.encode(plain));
-  return { cipher: hex(c), iv: hex(iv) };
-}
-async function decryptSecret(env: Env, cipher: string, iv: string): Promise<string> {
-  return dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unhex(iv) }, await sealKey(env), unhex(cipher)));
-}
+// ---- encryption of the stored key (src/seal.ts; the info string keeps old ciphertext readable) ----
+const AI_KEY = "ai_settings.key";
+export const encryptSecret = (env: Env, plain: string) => encryptWith(env, AI_KEY, plain);
+const decryptSecret = (env: Env, cipher: string, iv: string) => decryptWith(env, AI_KEY, cipher, iv);
 
 type Row = { provider: string; base_url: string; model: string; key_cipher: string; key_iv: string };
 let cache: { at: number; cfg: AIConfig | null } | null = null;

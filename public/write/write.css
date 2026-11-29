@@ -1,0 +1,39 @@
+/* The writer workspace. Colours, fonts, cards and fields come from /style.css (light and dark);
+   this file only adds the tabs, lists, editor chrome and the stats chart, in the site's variables. */
+body.wr main { max-width: 42rem; padding-inline: 16px; }
+body.wr [hidden] { display: none !important; }
+body.wr .muted, body.wr .meta { color: var(--muted); font-size: .88rem; margin: 0; }
+body.wr .back { color: var(--muted); font-size: .9rem; text-decoration: none; border-bottom: 1px solid var(--line); min-height: 44px; display: inline-flex; align-items: center; }
+body.wr .status:empty { display: none; }
+body.wr .status.err { color: var(--blue); }
+body.wr .card h2 { font: 400 1.3rem/1.3 var(--display); margin: 0; }
+body.wr .card h3 { font: 400 1.1rem/1.3 var(--display); margin: 0; }
+body.wr .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+body.wr .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+body.wr .tabs button, body.wr .btn, body.wr .actions button { min-height: 44px; padding: 8px 16px; font-size: .95rem; }
+body.wr .tabs button[aria-selected=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+body.wr .tabs button small { font-weight: 400; opacity: .75; margin-left: 4px; }
+body.wr button.danger { color: var(--blue); }
+body.wr button:disabled { opacity: .5; cursor: default; }
+body.wr form { display: grid; gap: 14px; }
+body.wr input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+body.wr .check { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; min-height: 44px; }
+body.wr .banner { border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; background: var(--surface); }
+body.wr .banner p { margin: 0; }
+body.wr .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+body.wr .item { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+body.wr .item h3 { overflow-wrap: anywhere; }
+body.wr .tag { display: inline-block; font-size: .72rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; margin-right: 6px; color: var(--muted); }
+body.wr .tag.hot { color: var(--blue); border-color: var(--blue); }
+body.wr .note { border-left: 3px solid var(--blue); padding: 2px 0 2px 12px; margin: 0; overflow-wrap: anywhere; }
+body.wr .agree { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; background: var(--surface); }
+body.wr .agree p { margin: 0; }
+body.wr .tsbox { min-height: 0; }
+body.wr .chart { width: 100%; height: 120px; display: block; }
+body.wr .chart rect { fill: var(--blue); }
+body.wr .chart line { stroke: var(--line); }
+body.wr .places { margin: 0; padding-left: 1.2em; }
+body.wr .cm { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; }
+body.wr .cm p { margin: 0; overflow-wrap: anywhere; }
+body.wr .big { font: 400 2rem/1.1 var(--display); font-variant-numeric: tabular-nums; margin: 0; }
+@media (prefers-reduced-motion: reduce) { body.wr * { transition: none !important; animation: none !important; } }

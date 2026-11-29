@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Writings · Paite Review</title>
+<link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/editor.css">
+<script src="/marks.js"></script><script src="/editor.js"></script>
+<link rel="stylesheet" href="/review/pages.css">
+</head>
+<body class="blue rv">
+<main>
+  <div class="top">
+    <h1>Writings</h1>
+    <a class="back" href="/review">&larr; Back to Review</a>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section class="card" id="sec-queue"><h2>Waiting for Review</h2>
+    <div class="about">
+      <p><strong>What it is:</strong> pieces and edits that writers have sent in.</p>
+      <p><strong>How to use:</strong> read the piece as it will look. Approve publishes it and adds it to the wiki as an approved source. Reject needs a short note, which is emailed to the writer.</p>
+      <p><strong>It does not:</strong> let you change the writer's words. Reject with a note instead.</p>
+    </div>
+    <div id="queue"></div>
+  </section>
+  <section class="card" id="sec-comments"><h2>Comments</h2>
+    <div class="about">
+      <p><strong>What it is:</strong> the latest comments on writings, with the commenter's WhatsApp number. Only reviewers can see the number.</p>
+      <p><strong>How to use:</strong> delete spam or abuse. Do not share the numbers.</p>
+    </div>
+    <div id="comments"></div>
+  </section>
+</main>
+<script src="/review/writings.js" data-api="/review/api/writings" data-login="/review/login"></script>
+</body>
+</html>

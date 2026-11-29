@@ -44,6 +44,7 @@ import { NOT_OWN_SENTENCE, claimNext, decide, skipCard, undo, type Decision } fr
 import { whoReviews } from "./own";
 import { handleWikiApi } from "./kbapi";
 import { ask, flagAnswer } from "./kbask";
+import { handleWritingsReview } from "./writings";
 import { json, type Deps, type Env } from "./types";
 
 export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: ExecutionContext): Promise<Response> {
@@ -62,6 +63,10 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   const me = await whoReviews(env, email, deps.now());
   const OWN = () => json({ error: "own_submission", message: "This is your own submission. Another reviewer will check it." }, 409);
 
+  if (pathname.startsWith("/review/api/writings/")) {
+    const r = await handleWritingsReview(env, deps, email.toLowerCase(), req.method, pathname.slice("/review/api/writings".length), new URL(req.url).searchParams, b, ctx);
+    if (r) return r;
+  }
   const owned = await handleOwnerReview(pathname, req.method, b, env, email, deps.now());
   if (owned) return owned;
   if (pathname.startsWith("/review/api/wiki/")) {
