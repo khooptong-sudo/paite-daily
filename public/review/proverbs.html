@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
+<link rel="stylesheet" href="/editor.css">
+<script src="/marks.js"></script><script src="/editor.js"></script>
 <link rel="stylesheet" href="/review/pages.css">
 </head>
 <body class="blue rv">
@@ -109,7 +111,7 @@
       var pb = h("div", "block pub");
       pb.appendChild(h("p", "txt", a.published));
       pb.appendChild(h("p", "meta", "Published"));
-      var pta = document.createElement("textarea"); pta.lang = langOf(a.side); pta.spellcheck = false;
+      var pta = document.createElement("textarea"); pta.dataset.editor = "plain"; pta.lang = langOf(a.side); pta.spellcheck = false;
       pta.value = a.published;
       pta.setAttribute("aria-label", "Correct the published line");
       pb.appendChild(pta);
@@ -134,7 +136,7 @@
       var block = h("div", "block");
       block.appendChild(h("p", "txt", c.text));
       block.appendChild(h("p", "meta", (c.contributor_name || "an unnamed contributor") + " \u00b7 " + String(c.created_at).slice(0, 10)));
-      var ta = document.createElement("textarea"); ta.lang = langOf(c.side); ta.spellcheck = false;
+      var ta = document.createElement("textarea"); ta.dataset.editor = "plain"; ta.lang = langOf(c.side); ta.spellcheck = false;
       ta.value = c.text;
       ta.setAttribute("aria-label", "Correct this line");
       block.appendChild(ta);

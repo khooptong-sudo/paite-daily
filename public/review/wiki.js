@@ -90,7 +90,7 @@
         : el("p", { class: "meta", text: s.url }));
     }
     for (const c of (s.chunks || [])) {
-      box.append(el("div", { class: "block" }, el("p", { class: "meta", text: c.locator || "#" + c.ordinal }), el("div", { class: "pre", text: c.text })));
+      box.append(el("div", { class: "block" }, el("p", { class: "meta", text: c.locator || "#" + c.ordinal }), marked(el("div", { class: "pre md" }), c.text, true)));
     }
     const actions = el("div", { class: "row" });
     const done = async (r) => {
@@ -278,14 +278,22 @@
       : problem(r));
   });
 
+  // Show WhatsApp formatting. Marks.renderMarks escapes all text before adding tags, so innerHTML is safe here.
+  function marked(node, text, block, ...after) {
+    if (window.Marks) node.innerHTML = window.Marks.renderMarks(String(text ?? ""), { block });
+    else node.textContent = String(text ?? "");
+    for (const k of after) if (k) node.append(k);
+    return node;
+  }
+
   function previewBlocks(blocks, sources) {
     const box = el("div", { class: "block" });
     const num = new Map(sources.map((s, i) => [s.chunk, i + 1]));
     const sup = (id) => (num.has(id) ? el("sup", { text: String(num.get(id)) }) : null);
     for (const b of blocks) {
-      if (b.type === "heading") box.append(el("h2", { text: b.text }));
-      else if (b.type === "quote") box.append(el("blockquote", { lang: "pck" }, b.text, sup(b.chunk)));
-      else box.append(el("p", null, b.text, ...(b.cites || []).map(sup)));
+      if (b.type === "heading") box.append(marked(el("h2"), b.text, false));
+      else if (b.type === "quote") box.append(marked(el("blockquote", { lang: "pck" }), b.text, false, sup(b.chunk)));
+      else box.append(marked(el("div", { class: "md" }), b.text, true, ...(b.cites || []).map(sup)));
     }
     if (sources.length) {
       const ol = el("ol");
@@ -382,7 +390,7 @@
   // ---- 7. Test questions
   const secTests = $("sec-tests");
   const tAddMsg = el("div");
-  const tLines = el("textarea", { rows: "6", placeholder: "One per line: question | expected source (optional, for example proverb:12) | note (optional)" });
+  const tLines = el("textarea", { rows: "6", "data-editor": "plain", placeholder: "One per line: question | expected source (optional, for example proverb:12) | note (optional)" });
   const tAddBtn = el("button", { class: "go", type: "button", text: "Add" });
   const tAutoBtn = el("button", { type: "button", text: "Add 20 from the site's data" });
   const tAttackBtn = el("button", { type: "button", text: "Add the attack questions" });

@@ -1,0 +1,92 @@
+/* Review editor: one clean look for every field on the review and admin pages.
+   Colours come from the site variables (style.css :root and the ink/paper themes). */
+
+/* Single-line fields (and plain-mode fields): look only. The site's own field rules are
+   very specific, so these few properties use !important. */
+.ed-input {
+  border: 1px solid var(--line) !important; border-radius: 10px !important;
+  background: var(--surface, transparent) !important; color: var(--fg);
+  padding: 10px 12px !important; box-shadow: none !important;
+  transition: border-color .15s, outline-color .15s;
+}
+.ed-input:focus, .ed-input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent, currentColor) 70%, transparent) !important; outline-offset: 1px !important;
+  border-color: color-mix(in srgb, var(--accent, currentColor) 70%, transparent) !important;
+}
+
+.ed-hint { margin: 4px 0 0; font: 400 .78rem/1.4 var(--body); color: var(--muted); }
+
+/* The rich editor. */
+.ed {
+  container: ed / inline-size;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface, transparent);
+  overflow: hidden; width: 100%; font-weight: 400;
+  transition: outline-color .15s;
+}
+.ed:focus-within { outline: 2px solid color-mix(in srgb, var(--accent, currentColor) 70%, transparent); outline-offset: 1px; }
+
+.ed-bar {
+  display: flex; flex-wrap: wrap; gap: 2px; padding: 4px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent); border-bottom: 1px solid var(--line);
+}
+.ed .ed-bar button {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; margin: 0;
+  border: 0; border-radius: 7px; background: transparent; color: var(--fg); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; transform: none; opacity: .75;
+  transition: background-color .15s, opacity .15s;
+}
+.ed .ed-bar button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); opacity: 1; transform: none; }
+.ed .ed-bar button:active:not(:disabled) { background: color-mix(in srgb, var(--fg) 16%, transparent); transform: none; }
+.ed .ed-bar button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent, currentColor) 70%, transparent); outline-offset: -2px; opacity: 1; }
+.ed .ed-bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ed-bar .ed-sep { width: 1px; margin: 4px 3px; background: var(--line); }
+@media (pointer: coarse) { .ed .ed-bar button { width: 44px; height: 44px; } }
+
+.ed-main { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ed .ed-ta {
+  display: block; width: 100%; margin: 0; box-sizing: border-box;
+  min-height: calc(4 * 1.5em + 20px); max-height: 70vh; overflow-y: auto; resize: none;
+  border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; outline: 0 !important;
+  padding: 10px 12px !important; font-size: 1rem !important; line-height: 1.5;
+}
+.ed-prev { border-top: 1px solid var(--line); padding: 8px 12px 10px; min-width: 0; max-height: 70vh; overflow: auto; }
+.ed-prev-h { margin: 0 0 4px; font: 700 .68rem/1.2 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ed-prev-body:empty::before { content: "Nothing to preview yet."; color: var(--muted); font-size: .85rem; }
+.ed[data-prev="0"] .ed-prev { display: none; }
+@container ed (min-width: 600px) {
+  @media (min-width: 900px) {
+    .ed[data-prev="1"] .ed-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .ed[data-prev="1"] .ed-prev { border-top: 0; border-left: 1px solid var(--line); }
+  }
+}
+
+.ed-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 10px;
+  border-top: 1px solid var(--line); font: 400 .74rem/1.6 var(--body); color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.ed .ed-foot button {
+  padding: 0 4px; margin: 0; border: 0; border-radius: 4px; background: transparent; box-shadow: none; transform: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px;
+}
+.ed .ed-foot button:hover:not(:disabled) { color: var(--fg); transform: none; }
+@media (pointer: coarse) { .ed .ed-foot button { min-height: 44px; min-width: 44px; } }
+
+/* Rendered marks (preview, source passages, article preview). */
+.md { white-space: normal; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p { margin: 0 0 .6em; }
+.md ul, .md ol { margin: 0 0 .6em; padding-left: 1.4em; }
+.md blockquote { margin: 0 0 .6em; padding: 0 0 0 .8em; border-left: 3px solid var(--line); }
+.md code, .md pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: .9em; }
+.md code { padding: .05em .3em; border-radius: 4px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.md pre { margin: 0 0 .6em; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 8%, transparent); overflow-x: auto; white-space: pre-wrap; }
+.md pre code { padding: 0; background: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ed, .ed *, .ed-input { transition: none !important; }
+}
+
+/* Toolbar buttons: borderless icons until hovered, so the bar reads as one quiet strip. */
+.ed .ed-bar button { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.ed .ed-bar button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent) !important; }

@@ -188,7 +188,8 @@ describe("launch gate", () => {
 
   it("10. the review page has the test section and builds it without innerHTML", () => {
     for (const p of ["/tests/run", "/tests/step", "/tests/report"]) expect(wikiJs).toContain(p);
-    expect(wikiJs).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
+    // The one allowed innerHTML: Marks.renderMarks output, which escapes all text first.
+    expect(wikiJs.replace(/^.*Marks.renderMarks escapes.*$/m, "").replace("node.innerHTML = window.Marks.renderMarks(", "")).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
     expect(reviewHtml).toContain('id="sec-tests"');
     expect(adminHtml).toContain('id="sec-tests"');
   });

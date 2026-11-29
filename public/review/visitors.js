@@ -459,7 +459,7 @@
         select("Rows", ex.dim, (v) => { ex.dim = v; if (ex.dim2 === v || !PIVOTABLE.has(v)) ex.dim2 = ""; ex.pivot = null; explorer(); }),
         PIVOTABLE.has(ex.dim) ? select("Columns", ex.dim2, (v) => { ex.dim2 = v; ex.pivot = null; explorer(); }, "None") : null,
         ex.dim2 ? h("label", { class: "vz-sel" }, h("span", { text: "Cells show" }), h("select", { onchange: (e) => { ex.pm = e.target.value; exTable(); } }, [["visitors", "Visitors"], ["visits", "Visits"], ["hits", "Views"]].map(([v, t]) => h("option", { value: v, text: t, selected: v === ex.pm })))) : null,
-        h("label", { class: "vz-sel" }, h("span", { text: "Search" }), h("input", { type: "search", value: ex.q, placeholder: "Filter these rows", oninput: (e) => { ex.q = e.target.value; exTable(); } }))),
+        h("label", { class: "vz-sel" }, h("span", { text: "Search" }), h("input", { type: "search", "data-editor": "off", value: ex.q, placeholder: "Filter these rows", oninput: (e) => { ex.q = e.target.value; exTable(); } }))),
       h("div", { class: "vz-tw", id: "vz-extable" }));
     if (ex.dim2 && !ex.pivot) loadPivot(); else exTable();
   }

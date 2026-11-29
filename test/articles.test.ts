@@ -224,8 +224,34 @@ describe("articles", () => {
 
   it("15. the review page code uses the article routes and never innerHTML", () => {
     for (const s of ["/articles/draft", "/articles/save", "/articles/publish"]) expect(wikiJs).toContain(s);
-    expect(wikiJs).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
+    // The one allowed innerHTML: Marks.renderMarks output, which escapes all text first.
+    expect(wikiJs.replace(/^.*Marks.renderMarks escapes.*$/m, "").replace("node.innerHTML = window.Marks.renderMarks(", "")).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
     expect(reviewHtml).toContain('id="sec-articles"');
     expect(adminHtml).toContain('id="sec-articles"');
+  });
+  it("a passage's markers are stripped before the quote check, and the stored quote is plain", async () => {
+    const id = await addBook("Marked book", "*Lamka* is _older_ than most.", "open", "approved");
+    const chunk = (await env.WIKI.prepare("SELECT id FROM kb_chunks WHERE source_id = ?1").bind(id).first<{ id: number }>())!.id;
+    const bodies: string[] = [];
+    const blocks = { blocks: [{ type: "text", text: "It is old.", cites: [chunk] }, { type: "quote", chunk, text: "Lamka is older" }] };
+    const r = await draftArticle(keyed, model(blocks, bodies), { title: "Lamka older", topic: "Lamka is older" }, WHO, NOW);
+    expect(r).toHaveProperty("id");
+    expect(bodies[0]).toContain("Lamka is older than most.");
+    expect(bodies[0]).not.toContain("*Lamka*");
+    const art = await getArticle(env, (r as { id: number }).id);
+    expect(art!.blocks[1]).toEqual({ type: "quote", chunk, text: "Lamka is older" });
+  });
+
+  it("the public page shows text blocks with their formatting, citations after the last paragraph", async () => {
+    const d = await published();
+    const rev = await env.WIKI.prepare("SELECT cited FROM kb_article_revs WHERE article_id = ?1").bind(d.id).first<{ cited: string }>();
+    const blocks = [{ type: "heading", text: "*Big* idea" }, { type: "text", text: "Hello *bold* and _it_<script>\n- one\n- two", cites: [d.chunk] }, { type: "text", text: "Last *line*", cites: [d.chunk] }];
+    const r = await env.WIKI.prepare("INSERT INTO kb_article_revs (article_id, body, cited, author, note, created_at) VALUES (?1, ?2, ?3, 'x', NULL, ?4) RETURNING id").bind(d.id, JSON.stringify(blocks), rev!.cited, NOW).first<{ id: number }>();
+    await env.WIKI.prepare("UPDATE kb_articles SET rev_id = ?2 WHERE id = ?1").bind(d.id, r!.id).run();
+    const html = await (await page("/wiki/" + slugify(TITLE), { ...env, WIKI_PUBLIC: "1" })).text();
+    expect(html).toContain("<h2><strong>Big</strong> idea</h2>");
+    expect(html).toContain("<p>Hello <strong>bold</strong> and <em>it</em>&lt;script&gt;</p><ul><li>one</li><li>two</li></ul><p><sup>");
+    expect(html).toContain("<p>Last <strong>line</strong><sup>");
+    expect(html).not.toContain("</em><script>");
   });
 });

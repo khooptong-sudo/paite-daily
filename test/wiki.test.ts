@@ -49,7 +49,9 @@ describe("wiki chunking", () => {
     // Every word in the chunks is a whole word of the original.
     const known = new Set(words(long));
     expect(parts.flatMap(words).every((w) => known.has(w))).toBe(true);
-    expect(chunkText("One line.\r\n\r\nTwo   lines\r\nhere.")).toEqual(["One line.\n\nTwo lines here."]);
+    expect(chunkText("One line.\r\n\r\nTwo   lines\r\nhere.")).toEqual(["One line.\n\nTwo lines\nhere."]);
+    // Single newlines (list lines) survive; runs of spaces and tabs collapse and line ends are trimmed.
+    expect(chunkText("- one  \n-\ttwo\n- three")).toEqual(["- one\n- two\n- three"]);
   });
 });
 describe("wiki search query", () => {

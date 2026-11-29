@@ -101,7 +101,8 @@ describe("wiki review page", () => {
   });
   it("8. the script calls every endpoint and never uses HTML strings", () => {
     for (const s of ["/asks/flagged", "/asks/open", "/asks/dismiss", "/decide", "/withdraw", "X-Admin"]) expect(wikiJs).toContain(s);
-    expect(wikiJs).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
+    // The one allowed innerHTML: Marks.renderMarks output, which escapes all text first.
+    expect(wikiJs.replace(/^.*Marks.renderMarks escapes.*$/m, "").replace("node.innerHTML = window.Marks.renderMarks(", "")).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
   });
   it("9. both pages load the script with the right api, are noindex, and the review index links the page", () => {
     expect(reviewWiki).toContain('src="/review/wiki.js"');

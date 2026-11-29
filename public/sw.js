@@ -7,7 +7,7 @@
 // later deploy. Do not go back to that order. Raise CACHE when the shell
 // changes, so the old store is dropped on activate.
 
-const CACHE = "paite-daily-v129";
+const CACHE = "paite-daily-v130";
 
 const SHELL = [
   "/",
@@ -32,6 +32,9 @@ const SHELL = [
   "/grammar.js",
   "/track.js",
   "/theme.js",
+  "/marks.js",
+  "/editor.js",
+  "/editor.css",
   "/whatsnew.js",
   "/week.js",
   "/milestone.js",

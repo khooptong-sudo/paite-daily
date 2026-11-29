@@ -134,4 +134,19 @@ describe("converse", () => {
     const other = await call("/api/converse/correct", { method: "POST", body: JSON.stringify({ replyId: r.replyId, partIndex: 0, paite: "x" }), headers: { "CF-Connecting-IP": "9.9.9.9" } }, deps(model({})));
     expect(other.status).toBe(400);
   });
+  it("passages are stripped of markers before the model sees them and before the quote check", async () => {
+    keyed();
+    (env as any).WIKI_PUBLIC = "1";
+    const text = "*Lamka* is _older_ than most";
+    const s = await env.WIKI.prepare("INSERT INTO kb_sources (kind, title, url, rights, trust, status, added_by, created_at, updated_at) VALUES ('book', 'Book', 'https://example.org/b', 'open', 2, 'approved', 'x', 1, 1) RETURNING id").first<{ id: number }>();
+    const c = await env.WIKI.prepare("INSERT INTO kb_chunks (source_id, ordinal, locator, text, sha256) VALUES (?1, 1, 'p. 1', ?2, ?3) RETURNING id").bind(s!.id, text, await sha256Hex(text)).first<{ id: number }>();
+    try {
+      const bodies: string[] = [];
+      const r = await ask("is lamka older", model({ parts: [{ type: "pai", text: "Lamka is older", en: "t", ref: `chunk:${c!.id}` }] }, bodies), { mode: "ask" });
+      expect(r.parts[0]).toMatchObject({ verified: true, ref: `chunk:${c!.id}` });
+      expect(bodies[0]).toContain("Lamka is older than most");
+      expect(bodies[0]).not.toContain("*Lamka*");
+    } finally { (env as any).WIKI_PUBLIC = ""; }
+  });
+
 });

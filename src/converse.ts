@@ -4,6 +4,7 @@ import { recordAnswer } from "./db";
 import { getGlossary } from "./glossary";
 import { buildLexicon, bump, expandTerms, normSpan } from "./kbask";
 import { hybridSearch } from "./kbvec";
+import { plainMarks } from "./marks";
 import { SET_REPLIES, setReply } from "./setreplies";
 import { cleanText, isId, normaliseEnglish } from "./text";
 import { istDay } from "./wordofday";
@@ -75,7 +76,7 @@ export async function converse(env: Env, fetcher: typeof fetch, b: Record<string
     try {
       const lex = buildLexicon(await getGlossary(env), all.map((p) => p.english));
       const { hits } = await hybridSearch(env, expandTerms(`${q} ${lastMine}`, lex), q, 30);
-      for (const h of hits.filter((h) => h.rights !== "index-only").slice(0, mode === "chat" ? 8 : line ? 4 : 10)) passages.set(h.chunkId, { text: h.text.slice(0, CONVERSE.passageChars), title: h.title, url: h.url });
+      for (const h of hits.filter((h) => h.rights !== "index-only").slice(0, mode === "chat" ? 8 : line ? 4 : 10)) passages.set(h.chunkId, { text: plainMarks(h.text).slice(0, CONVERSE.passageChars), title: h.title, url: h.url });
     } catch (e) { console.error("converse passages", e); }
   }
 

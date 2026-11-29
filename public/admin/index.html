@@ -14,6 +14,8 @@
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/admin/admin.css">
 <script src="/theme.js"></script>
+<link rel="stylesheet" href="/editor.css">
+<script src="/marks.js"></script><script src="/editor.js"></script>
 </head>
 <body class="blue cp">
 <header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Paite Daily</a><a class="back" href="/admin/wiki">Paite Wiki</a><button type="button" class="link-btn" id="sign-out">Sign out</button></div><h1>Admin<small id="who">Signing inâ€¦</small></h1></header>
@@ -23,9 +25,9 @@
     <p class="adm-state" id="ai-state"></p>
     <form id="ai-form" class="adm-form" novalidate>
       <label>Provider<select id="provider"></select></label>
-      <label>Endpoint<input id="base-url" type="url" inputmode="url" maxlength="300" placeholder="https://â€¦" autocomplete="off"></label>
-      <label>Model<input id="model" maxlength="120" autocomplete="off" spellcheck="false"></label>
-      <label>API key<input id="key" type="password" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Paste a new key"></label>
+      <label>Endpoint<input id="base-url" data-editor="off" type="url" inputmode="url" maxlength="300" placeholder="https://â€¦" autocomplete="off"></label>
+      <label>Model<input id="model" data-editor="off" maxlength="120" autocomplete="off" spellcheck="false"></label>
+      <label>API key<input id="key" data-editor="off" type="password" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Paste a new key"></label>
       <p class="adm-note">The key is stored encrypted and never shown again; you see only its last four characters. Leave it empty to keep the current key while you change the model.</p>
       <div class="actions"><button type="submit" class="primary">Save</button><button type="button" id="test">Test connection</button><button type="button" id="clear">Remove saved key</button></div>
       <p class="status" id="ai-status" role="status"></p>
@@ -35,7 +37,7 @@
     <h2 id="adm-h">Admins<small>Only You, the Owner, Can Add or Remove Them</small></h2>
     <ul class="adm-list" id="admins"></ul>
     <form id="add-form" class="adm-form" novalidate>
-      <label>Add an admin by email<input id="add-email" type="email" maxlength="254" autocomplete="off"></label>
+      <label>Add an admin by email<input id="add-email" data-editor="off" type="email" maxlength="254" autocomplete="off"></label>
       <div class="actions"><button type="submit" class="primary">Add and email an invite</button></div>
       <p class="status" id="add-status" role="status"></p>
     </form>

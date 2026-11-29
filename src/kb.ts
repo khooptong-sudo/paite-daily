@@ -54,7 +54,7 @@ function splitParagraph(p: string, max: number): string[] {
 /** Cut a source's text into passages of at most max characters, keeping paragraphs together where they fit. */
 export function chunkText(text: string, max = 1200): string[] {
   const paras = text.normalize("NFC").replace(/\r\n/g, "\n").split(/\n\s*\n/)
-    .map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p.length > 0);
+    .map((p) => p.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n").trim()).filter((p) => p.length > 0);
   const out: string[] = [];
   let cur = "";
   for (const p of paras) {

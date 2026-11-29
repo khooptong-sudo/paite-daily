@@ -212,4 +212,14 @@ describe("ask engine", () => {
     expect(await flagAnswer(env, a.askId, "yes", null, "rev:a", NOW)).toBe(false);
     expect(await flagAnswer(env, "1", true, null, "rev:a", NOW)).toBe(false);
   });
+  it("6. markers in a passage are stripped for the model, and a quote of the plain words is accepted", async () => {
+    const id = await addBook("Marked book", "*Lamka* is _older_ than most.", "open", "approved");
+    const c = (await env.WIKI.prepare("SELECT id FROM kb_chunks WHERE source_id = ?1").bind(id).first<{ id: number }>())!.id;
+    const bodies: string[] = [];
+    const a = await ask(keyed, model(good(c, "Lamka is older"), bodies), "Is Lamka older?", REV, NOW);
+    expect(a.status).toBe("answer");
+    expect(a.parts[1]).toEqual({ type: "quote", chunk: c, text: "Lamka is older" });
+    expect(bodies[0]).toContain("Lamka is older than most.");
+    expect(bodies[0]).not.toContain("*Lamka*");
+  });
 });

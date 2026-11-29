@@ -129,7 +129,7 @@
       box.append(p, meta);
       if (a.explanation) { const ex = document.createElement("div"); ex.className = "meta"; ex.textContent = a.explanation; box.append(ex); }
       if (a.ai_note) { const ai = document.createElement("div"); ai.className = "ai"; ai.textContent = "AI note (advisory)" + (a.ai_flag ? " [" + (rev && a.ai_flag === "english" ? "not_english" : a.ai_flag) + "]" : "") + ": " + a.ai_note; box.append(ai); }
-      const edit = document.createElement("textarea"); edit.value = a.paite;
+      const edit = document.createElement("textarea"); edit.dataset.editor = "plain"; edit.value = a.paite;
       const hints = rev ? null : ruleHints(a.paite, edit); edit.maxLength = 300; edit.setAttribute("aria-label", "Edit before accepting: " + a.paite); edit.dataset.lang = rev ? "en" : "pai";
       editors.set(a.id, { edit, was: a.paite });
       const also = document.createElement("label"); also.hidden = !multi;
@@ -329,7 +329,7 @@
         const form = document.createElement("div"); form.className = "edit"; form.hidden = true;
         const field = (label, value, max) => {
           const wrap = document.createElement("label"); wrap.textContent = label;
-          const input = document.createElement("input"); input.value = value ?? ""; input.maxLength = max;
+          const input = document.createElement("input"); input.dataset.editor = "plain"; input.value = value ?? ""; input.maxLength = max;
           wrap.append(input); return [wrap, input];
         };
         const [lp, ip] = field("Paite", e.paite, 60);
@@ -420,8 +420,8 @@
         const li = document.createElement("li"); li.className = "answer";
         const t = document.createElement("p"); t.textContent = w.paite + " = " + w.english;
         const m = document.createElement("div"); m.className = "meta"; m.textContent = [w.source === "meaning" ? "meaning of a listed word" : null, w.note, w.name && "by " + w.name].filter(Boolean).join(" · ");
-        const ip = document.createElement("input"); ip.maxLength = 60; ip.value = w.paite; ip.placeholder = "Paite";
-        const ie = document.createElement("input"); ie.maxLength = 120; ie.value = w.english; ie.placeholder = "English meaning";
+        const ip = document.createElement("input"); ip.dataset.editor = "plain"; ip.maxLength = 60; ip.value = w.paite; ip.placeholder = "Paite";
+        const ie = document.createElement("input"); ie.dataset.editor = "plain"; ie.maxLength = 120; ie.value = w.english; ie.placeholder = "English meaning";
         const inn = document.createElement("input"); inn.maxLength = 200; inn.value = w.note ?? ""; inn.placeholder = "Note (optional)";
         const row = document.createElement("div"); row.className = "row3"; row.append(ip, ie, inn);
         const bar = document.createElement("div"); bar.className = "row3";
@@ -457,7 +457,7 @@
         const li = document.createElement("li"); li.className = "answer";
         const t = document.createElement("p"); t.textContent = w.paite + " \u2014 " + (w.kind === "same" ? "same meaning" : "opposite") + " \u2014 " + w.other;
         const m = document.createElement("div"); m.className = "meta"; m.textContent = w.name ? "by " + w.name : "";
-        const io = document.createElement("input"); io.maxLength = 60; io.value = w.other; io.placeholder = "Paite word";
+        const io = document.createElement("input"); io.dataset.editor = "plain"; io.maxLength = 60; io.value = w.other; io.placeholder = "Paite word";
         const row = document.createElement("div"); row.className = "row3"; row.append(io);
         const bar = document.createElement("div"); bar.className = "row3";
         bar.append(decide(w, li, "approve", "Approve", () => ({ other: io.value })), decide(w, li, "reject", "Reject"));
