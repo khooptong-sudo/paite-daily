@@ -68,3 +68,8 @@ details.card[open] > summary { margin-bottom: 12px; }
 .card .guide h3 { font-size: 1em; margin: 14px 0 4px; }
 .card .guide ul, .card .guide ol { margin: 4px 0; padding-left: 1.3em; }
 .card .guide li { margin: 3px 0; }
+
+/* Laikung Pa'n review: search box and its button side by side, with room between them. */
+#pubsearch { display: flex; gap: 10px; align-items: center; margin: 12px 0 16px; }
+#pubsearch input { flex: 1; min-width: 0; margin: 0; }
+#pubsearch button { flex: none; margin: 0; }
