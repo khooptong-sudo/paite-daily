@@ -35,15 +35,15 @@ function readCookie(req: Request): string | null {
 const cookie = (token: string, maxAge: number) => `${WRITER_COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
 const signedIn = (token: string) => { const r = json({ ok: true }); r.headers.set("Set-Cookie", cookie(token, SESSION_MS / 1000)); return r; };
 
-type Row = { id: number; email: string; name: string; slug: string; bio: string | null; email_verified_at: number | null; blocked_at: number | null; avatar_key: string | null };
+type Row = { id: number; email: string; name: string; slug: string; bio: string | null; honorific: string | null; email_verified_at: number | null; blocked_at: number | null; avatar_key: string | null };
 
 /** The signed-in writer, or null (no cookie, expired session or blocked writer). */
 export async function verifyWriter(req: Request, env: Env, now: number): Promise<Writer | null> {
   const token = readCookie(req);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const w = await env.DB.prepare("SELECT w.id, w.email, w.name, w.slug, w.bio, w.email_verified_at, w.blocked_at, w.avatar_key FROM writer_sessions s JOIN writers w ON w.id = s.writer_id WHERE s.token_hash = ?1 AND s.expires_at > ?2")
+  const w = await env.DB.prepare("SELECT w.id, w.email, w.name, w.slug, w.bio, w.honorific, w.email_verified_at, w.blocked_at, w.avatar_key FROM writer_sessions s JOIN writers w ON w.id = s.writer_id WHERE s.token_hash = ?1 AND s.expires_at > ?2")
     .bind(await sha256(token), now).first<Row>();
-  return w && !w.blocked_at ? { id: w.id, email: w.email, name: w.name, slug: w.slug, bio: w.bio, verified: w.email_verified_at !== null, avatarKey: w.avatar_key } : null;
+  return w && !w.blocked_at ? { id: w.id, email: w.email, name: w.name, slug: w.slug, bio: w.bio, honorific: w.honorific, verified: w.email_verified_at !== null, avatarKey: w.avatar_key } : null;
 }
 
 async function createSession(env: Env, writerId: number, now: number): Promise<string> {
@@ -188,13 +188,15 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
   // Everything below needs a signed-in writer.
   const w = await verifyWriter(req, env, now);
   if (!w) return json({ error: "sign_in", message: "Please sign in." }, 401);
-  if (sub === "/me" && req.method === "GET") return json({ writer: { id: w.id, name: w.name, slug: w.slug, email: w.email, bio: w.bio, verified: w.verified, avatar: w.avatarKey ? avatarUrl(w.avatarKey) : null } });
+  if (sub === "/me" && req.method === "GET") return json({ writer: { id: w.id, name: w.name, slug: w.slug, email: w.email, bio: w.bio, honorific: w.honorific, verified: w.verified, avatar: w.avatarKey ? avatarUrl(w.avatarKey) : null } });
   if (sub === "/profile" && req.method === "POST") {
     const name = cleanText(b.name, 60);
     const blank = b.bio === undefined || b.bio === null || (typeof b.bio === "string" && !b.bio.trim());
     const bio = blank ? null : cleanText(b.bio, 300);
     if (!name || name.length < 2 || (!blank && !bio)) return json({ error: "bad_request", message: "Please check what you wrote and try again." }, 400);
-    await env.DB.prepare("UPDATE writers SET name = ?2, bio = ?3 WHERE id = ?1").bind(w.id, name, bio).run();
+    const hon = b.honorific === undefined || b.honorific === null || b.honorific === "" ? null : b.honorific;
+    if (hon !== null && hon !== "Pu" && hon !== "Pi") return json({ error: "bad_request", message: "Title must be Pu, Pi or none." }, 400);
+    await env.DB.prepare("UPDATE writers SET name = ?2, bio = ?3, honorific = ?4 WHERE id = ?1").bind(w.id, name, bio, hon).run();
     return json({ ok: true });
   }
   if (sub === "/avatar" && req.method === "POST") {

@@ -77,6 +77,7 @@
 .md > :last-child { margin-bottom: 0; }
 .md p { margin: 0 0 .6em; }
 .md ul, .md ol { margin: 0 0 .6em; padding-left: 1.4em; }
+.md .loose > li + li { margin-top: .6em; }
 .md blockquote { margin: 0 0 .6em; padding: 0 0 0 .8em; border-left: 3px solid var(--line); }
 .md code, .md pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: .9em; }
 .md code { padding: .05em .3em; border-radius: 4px; background: color-mix(in srgb, var(--fg) 8%, transparent); }

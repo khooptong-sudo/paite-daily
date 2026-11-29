@@ -403,5 +403,17 @@ describe("licence line", () => {
     const perm = await (await get(`/writings/${slug}`)).text();
     expect(perm).not.toContain("CC BY 4.0");
     expect(perm).toContain("Published here with the permission of Ada Writer");
+    await env.DB.prepare("UPDATE writers SET honorific = 'Pu'").run();
+    expect(await (await get(`/writings/${slug}`)).text()).toContain("permission of Pu Ada Writer");
+  });
+  it("profile accepts Pu, Pi and none, and rejects other values", async () => {
+    const cookie = await verified();
+    const prof = (honorific: unknown) => post("/write/api/profile", { name: "Ada Writer", bio: "", honorific }, { cookie });
+    expect((await prof("Pi")).status).toBe(200);
+    expect((await (await get("/write/api/me", cookie)).json<{ writer: { honorific: string | null } }>()).writer.honorific).toBe("Pi");
+    expect((await prof("Pu")).status).toBe(200);
+    expect((await prof("")).status).toBe(200);
+    expect((await (await get("/write/api/me", cookie)).json<{ writer: { honorific: string | null } }>()).writer.honorific).toBeNull();
+    expect((await prof("Dr")).status).toBe(400);
   });
 });

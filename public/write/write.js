@@ -356,14 +356,16 @@
     const name = input({ required: true, minlength: 2, maxlength: 60, value: me.name });
     const bio = el("textarea", { "data-editor": "plain", maxlength: 300, rows: 3 });
     bio.value = me.bio || "";
+    const hon = el("select", null, ...[["", "None"], ["Pu", "Pu"], ["Pi", "Pi"]].map(([v, t]) => el("option", { value: v, text: t })));
+    hon.value = me.honorific || "";
     const out = el("p", { class: "meta", role: "status" });
     shell(el("section", { class: "card" }, el("h2", { text: "Profile" }), el("p", { class: "muted", text: "Email: " + me.email }), pictureBox(),
       el("form", { on: { submit: async (e) => {
         e.preventDefault();
-        const r = await call("profile", { name: name.value.trim(), bio: bio.value.trim() });
+        const r = await call("profile", { name: name.value.trim(), bio: bio.value.trim(), honorific: hon.value });
         if (!r.ok) { out.textContent = problem(r); return; }
-        me.name = name.value.trim(); me.bio = bio.value.trim(); out.textContent = "Saved.";
-      } } }, field("Name", name), field("About You (up to 300 characters)", bio), out,
+        me.name = name.value.trim(); me.bio = bio.value.trim(); me.honorific = hon.value || null; out.textContent = "Saved.";
+      } } }, field("Name", name), field("Title (optional)", hon, "Pu or Pi, the respectful form used before a name in formal writing."), field("About You (up to 300 characters)", bio), out,
         el("div", { class: "actions" }, el("button", { type: "submit", class: "primary", text: "Save Profile" }), el("button", { type: "button", text: "Back", on: { click: viewList } })))));
   }
 

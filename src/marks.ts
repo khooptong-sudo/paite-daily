@@ -33,22 +33,45 @@ const html = (tag: string, inner: string) => `<${tag}>${inner}</${tag}>`;
 const FENCE = /```([\s\S]+?)```/;
 const trimNl = (s: string) => s.replace(/^\n+|\n+$/g, "");
 
+type Item = { n: number; h: string };
+function listHtml(kind: string, items: Item[], loose: boolean): string {
+  let exp = items[0].n;
+  const lis = items.map((x, i) => {
+    const v = kind === "ol" && i > 0 && x.n !== exp ? ` value="${x.n}"` : "";
+    exp = x.n + 1;
+    return `<li${v}>${x.h}</li>`;
+  }).join("");
+  const start = kind === "ol" && items[0].n !== 1 ? ` start="${items[0].n}"` : "";
+  return `<${kind}${start}${loose ? ' class="loose"' : ""}>${lis}</${kind}>`;
+}
+
 function blocks(seg: string): string {
   let out = "";
-  let para: string[] = [], items: string[] = [], quote: string[] = [], kind = "";
-  const flush = () => {
+  let para: string[] = [], quote: string[] = [], kind = "", items: Item[] = [], loose = false, gap = false;
+  const flushText = () => {
     if (para.length) out += `<p>${para.join("<br>")}</p>`;
-    if (items.length) out += `<${kind}>${items.map((x) => `<li>${x}</li>`).join("")}</${kind}>`;
     if (quote.length) out += `<blockquote>${quote.join("<br>")}</blockquote>`;
-    para = []; items = []; quote = []; kind = "";
+    para = []; quote = [];
   };
+  const flushList = () => {
+    if (items.length) out += listHtml(kind, items, loose);
+    items = []; kind = ""; loose = false; gap = false;
+  };
+  const flush = () => { flushText(); flushList(); };
   for (const raw of seg.split("\n")) {
     const l = raw.trim();
     let m: RegExpMatchArray | null;
-    if (!l) { flush(); continue; }
-    if ((m = l.match(/^[-*] +(\S.*)$/))) { if (kind !== "ul") flush(); kind = "ul"; items.push(inline(m[1], html)); }
-    else if ((m = l.match(/^\d+\. +(\S.*)$/))) { if (kind !== "ol") flush(); kind = "ol"; items.push(inline(m[1], html)); }
+    if (!l) { flushText(); if (items.length) gap = true; continue; }
+    const li = (k: string, n: number, t: string) => {
+      flushText();
+      if (kind !== k) flushList();
+      else if (gap) loose = true;
+      gap = false; kind = k; items.push({ n, h: inline(t, html) });
+    };
+    if ((m = l.match(/^[-*] +(\S.*)$/))) li("ul", 0, m[1]);
+    else if ((m = l.match(/^(\d{1,9})\. +(\S.*)$/))) li("ol", Number(m[1]), m[2]);
     else if ((m = l.match(/^&gt; +(\S.*)$/))) { if (!quote.length) flush(); quote.push(inline(m[1], html)); }
+    else if (items.length && !gap) items[items.length - 1].h += "<br>" + inline(l, html);
     else { if (!para.length) flush(); para.push(inline(l, html)); }
   }
   flush();

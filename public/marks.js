@@ -33,20 +33,42 @@
   var FENCE = "```([\\s\\S]+?)```";
   var trimNl = function (s) { return s.replace(/^\n+|\n+$/g, ""); };
 
+  function listHtml(kind, items, loose) {
+    var exp = items[0].n;
+    var lis = items.map(function (x, i) {
+      var v = kind === "ol" && i > 0 && x.n !== exp ? ' value="' + x.n + '"' : "";
+      exp = x.n + 1;
+      return "<li" + v + ">" + x.h + "</li>";
+    }).join("");
+    var start = kind === "ol" && items[0].n !== 1 ? ' start="' + items[0].n + '"' : "";
+    return "<" + kind + start + (loose ? ' class="loose"' : "") + ">" + lis + "</" + kind + ">";
+  }
+
   function blocks(seg) {
-    var out = "", para = [], items = [], quote = [], kind = "";
-    function flush() {
+    var out = "", para = [], quote = [], kind = "", items = [], loose = false, gap = false;
+    function flushText() {
       if (para.length) out += "<p>" + para.join("<br>") + "</p>";
-      if (items.length) out += "<" + kind + ">" + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</" + kind + ">";
       if (quote.length) out += "<blockquote>" + quote.join("<br>") + "</blockquote>";
-      para = []; items = []; quote = []; kind = "";
+      para = []; quote = [];
+    }
+    function flushList() {
+      if (items.length) out += listHtml(kind, items, loose);
+      items = []; kind = ""; loose = false; gap = false;
+    }
+    function flush() { flushText(); flushList(); }
+    function li(k, n, t) {
+      flushText();
+      if (kind !== k) flushList();
+      else if (gap) loose = true;
+      gap = false; kind = k; items.push({ n: n, h: inline(t, html) });
     }
     seg.split("\n").forEach(function (raw) {
       var l = raw.trim(), m;
-      if (!l) { flush(); return; }
-      if ((m = l.match(/^[-*] +(\S.*)$/))) { if (kind !== "ul") flush(); kind = "ul"; items.push(inline(m[1], html)); }
-      else if ((m = l.match(/^\d+\. +(\S.*)$/))) { if (kind !== "ol") flush(); kind = "ol"; items.push(inline(m[1], html)); }
+      if (!l) { flushText(); if (items.length) gap = true; return; }
+      if ((m = l.match(/^[-*] +(\S.*)$/))) li("ul", 0, m[1]);
+      else if ((m = l.match(/^(\d{1,9})\. +(\S.*)$/))) li("ol", Number(m[1]), m[2]);
       else if ((m = l.match(/^&gt; +(\S.*)$/))) { if (!quote.length) flush(); quote.push(inline(m[1], html)); }
+      else if (items.length && !gap) items[items.length - 1].h += "<br>" + inline(l, html);
       else { if (!para.length) flush(); para.push(inline(l, html)); }
     });
     flush();

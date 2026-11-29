@@ -15,7 +15,7 @@ import { istDay } from "./wordofday";
  * writer.ts; reviewer routes (/review/api/writings/...) are called from review.ts after its own checks;
  * the public pages and the read and comment endpoints need no sign-in. See plans/writings.md.
  */
-export type Writer = { id: number; email: string; name: string; slug: string; bio: string | null; verified: boolean; avatarKey: string | null };
+export type Writer = { id: number; email: string; name: string; slug: string; bio: string | null; honorific: string | null; verified: boolean; avatarKey: string | null };
 const KINDS = ["article", "poem", "story", "note"] as const;
 const LANGS = ["pck", "en", "mixed"] as const;
 const PHONE_INFO = "writing_comments.phone";
@@ -402,19 +402,19 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
   if (!m) return null;
   const c = await env.DB.prepare(`${CARD_SQL} AND w.slug = ?1`).bind(m[1]).first<Card & { lang: string }>();
   if (!c) return null;
-  const { lang, licence } = (await env.DB.prepare("SELECT lang, licence FROM writings WHERE id = ?1").bind(c.id).first<{ lang: string; licence: string }>())!;
+  const { lang, licence, honorific } = (await env.DB.prepare("SELECT w.lang, w.licence, r.honorific FROM writings w JOIN writers r ON r.id = w.writer_id WHERE w.id = ?1").bind(c.id).first<{ lang: string; licence: string; honorific: string | null }>())!;
   // Writers' own pieces are CC BY; a piece published from a wiki source shared with the author's permission is not.
   const licenceLine = licence === "CC-BY-4.0"
     ? `CC BY 4.0 — you may reuse this with credit to ${esc(c.wname)}`
-    : `Published here with the permission of ${esc(c.wname)}. All rights stay with the author; please ask before reusing it.`;
+    : `Published here with the permission of ${honorific ? esc(honorific) + " " : ""}${esc(c.wname)}. All rights stay with the author; please ask before reusing it.`;
   const { results: cs } = await env.DB.prepare("SELECT name, body, created_at FROM writing_comments WHERE writing_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id").bind(c.id).all<{ name: string; body: string; created_at: number }>();
   const comments = cs.map((x) => `<li><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${renderMarks(x.body, { block: false })}</p></li>`).join("\n");
   const plainTitle = plainMarks(c.title);
   const body = `${head("/writings", "Laikung Pa'n", renderMarks(c.title, { block: false }))}
 <main class="gl wl" data-slug="${esc(c.slug)}">
-<p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
+<div class="wpiece"><p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
-<p class="wlicence">${licenceLine}</p>
+<p class="wlicence">${licenceLine}</p></div>
 <section class="wcomments"><h2>Comments</h2>
 <ul>${comments || ""}</ul>${cs.length ? "" : '<p class="wempty">No comments yet.</p>'}
 <form id="cform" novalidate><h3>Leave a comment</h3>
