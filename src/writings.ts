@@ -402,7 +402,11 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
   if (!m) return null;
   const c = await env.DB.prepare(`${CARD_SQL} AND w.slug = ?1`).bind(m[1]).first<Card & { lang: string }>();
   if (!c) return null;
-  const lang = (await env.DB.prepare("SELECT lang FROM writings WHERE id = ?1").bind(c.id).first<{ lang: string }>())!.lang;
+  const { lang, licence } = (await env.DB.prepare("SELECT lang, licence FROM writings WHERE id = ?1").bind(c.id).first<{ lang: string; licence: string }>())!;
+  // Writers' own pieces are CC BY; a piece published from a wiki source shared with the author's permission is not.
+  const licenceLine = licence === "CC-BY-4.0"
+    ? `CC BY 4.0 — you may reuse this with credit to ${esc(c.wname)}`
+    : `Published here with the permission of ${esc(c.wname)}. All rights stay with the author; please ask before reusing it.`;
   const { results: cs } = await env.DB.prepare("SELECT name, body, created_at FROM writing_comments WHERE writing_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id").bind(c.id).all<{ name: string; body: string; created_at: number }>();
   const comments = cs.map((x) => `<li><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${renderMarks(x.body, { block: false })}</p></li>`).join("\n");
   const plainTitle = plainMarks(c.title);
@@ -410,7 +414,7 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
 <main class="gl wl" data-slug="${esc(c.slug)}">
 <p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
-<p class="wlicence">CC BY 4.0 — you may reuse this with credit to ${esc(c.wname)}</p>
+<p class="wlicence">${licenceLine}</p>
 <section class="wcomments"><h2>Comments</h2>
 <ul>${comments || ""}</ul>${cs.length ? "" : '<p class="wempty">No comments yet.</p>'}
 <form id="cform" novalidate><h3>Leave a comment</h3>

@@ -390,3 +390,18 @@ describe("Panlate and pictures", () => {
     expect(await env.DB.prepare("SELECT avatar_key FROM writers").first()).toEqual({ avatar_key: null });
   });
 });
+
+describe("licence line", () => {
+  beforeEach(bind);
+  it("says CC BY for writers' pieces and permission for pieces shared with the author's permission", async () => {
+    const cookie = await verified();
+    const id = await publish(cookie);
+    const slug = (await env.DB.prepare("SELECT slug FROM writings WHERE id = ?1").bind(id).first<{ slug: string }>())!.slug;
+    const open = await (await get(`/writings/${slug}`)).text();
+    expect(open).toContain("CC BY 4.0 — you may reuse this");
+    await env.DB.prepare("UPDATE writings SET licence = 'permission' WHERE id = ?1").bind(id).run();
+    const perm = await (await get(`/writings/${slug}`)).text();
+    expect(perm).not.toContain("CC BY 4.0");
+    expect(perm).toContain("Published here with the permission of Ada Writer");
+  });
+});
