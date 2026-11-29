@@ -26,14 +26,24 @@
     <div class="about">
       <p><strong>What it is:</strong> pieces and edits that writers have sent in.</p>
       <p><strong>How to use:</strong> read the piece as it will look. Approve publishes it and adds it to the wiki as an approved source. Reject needs a short note, which is emailed to the writer.</p>
-      <p><strong>It does not:</strong> let you change the writer's words. Reject with a note instead.</p>
+      <p><strong>It does not:</strong> let you change the writer's words here. Reject with a note, or edit the piece under Published after it is live.</p>
     </div>
     <div id="queue"></div>
   </section>
+  <section class="card" id="sec-published"><h2>Published</h2>
+    <div class="about">
+      <p><strong>What it is:</strong> every piece that is public now, newest first.</p>
+      <p><strong>How to use:</strong> search by title or writer, then Open a piece to fix spelling, formatting or the kind. Changes show on the public page at once. Every change is saved in History, and you can restore an earlier version.</p>
+      <p><strong>Good to know:</strong> the writer is emailed when you edit their piece.</p>
+    </div>
+    <form id="pubsearch"><input id="pubq" type="search" maxlength="80" placeholder="Search title or writer" aria-label="Search title or writer" data-editor="plain"> <button type="submit">Search</button></form>
+    <div id="published"></div>
+    <div id="pubeditor"></div>
+  </section>
   <section class="card" id="sec-comments"><h2>Comments</h2>
     <div class="about">
-      <p><strong>What it is:</strong> the latest comments on writings, with the commenter's WhatsApp number. Only reviewers can see the number.</p>
-      <p><strong>How to use:</strong> delete spam or abuse. Do not share the numbers.</p>
+      <p><strong>What it is:</strong> the latest comments on writings. Each comment is from a signed-in account with a confirmed email; the account email is shown here only. Reported comments come first. Old comments may also show a WhatsApp number.</p>
+      <p><strong>How to use:</strong> delete spam or abuse, or block the account. Do not share the emails or numbers.</p>
     </div>
     <div id="comments"></div>
   </section>

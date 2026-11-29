@@ -30,6 +30,10 @@
   const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); };
   const store = (fn) => { try { return fn(); } catch { return null; } };
   const say = (msg, bad) => { $status.textContent = msg || ""; $status.className = "status" + (bad ? " err" : ""); };
+  // ?next=/writings/<slug> (from the comment box): remembered in this tab so it survives create-account -> confirm-email.
+  const NEXT = "writeNext";
+  const rememberNext = () => store(() => { const n = window.WriteNext.safe(new URLSearchParams(location.search).get("next")); if (n) sessionStorage.setItem(NEXT, n); });
+  const takeNext = () => store(() => { const n = window.WriteNext.safe(sessionStorage.getItem(NEXT)); sessionStorage.removeItem(NEXT); return n; });
   const when = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 
   async function call(path, body) {
@@ -89,7 +93,7 @@
         e.preventDefault();
         const r = await call("login", { email: email.value.trim(), password: pw.value });
         if (!r.ok) return say(problem(r), true);
-        say(""); boot();
+        say(""); boot(true);
       } } }, field("Email", email), field("Password", pw), el("div", { class: "actions" }, el("button", { type: "submit", class: "primary", text: "Sign In" })));
     } else if (mode === "up") {
       const name = input({ required: true, minlength: 2, maxlength: 60, autocomplete: "name" });
@@ -370,17 +374,22 @@
   }
 
   // ---- Start
-  async function boot() {
+  async function boot(go) {
+    rememberNext();
+    const first = () => viewAuth(new URLSearchParams(location.search).get("mode") === "up" ? "up" : "in");
     const m = /^#(verify|reset)=(.+)$/.exec(location.hash);
     if (m && m[1] === "reset") return viewAuth("in", decodeURIComponent(m[2]));
     if (m && m[1] === "verify") {
       const r = await call("verify", { token: decodeURIComponent(m[2]) });
-      store(() => history.replaceState(null, "", location.pathname));
+      store(() => history.replaceState(null, "", location.pathname + location.search));
+      go = r.ok;
       say(r.ok ? "Your email is confirmed. Thank you." : "This link has expired or was already used. Use the banner to get a new one.", !r.ok);
     }
     const r = await call("me");
-    if (!r.ok) { me = null; return viewAuth("in"); }
+    if (!r.ok) { me = null; return first(); }
     me = r.data.writer;
+    const n = go ? takeNext() : null;
+    if (n) { location.assign(n); return; }
     viewList();
   }
   boot();

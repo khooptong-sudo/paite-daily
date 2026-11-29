@@ -5,7 +5,7 @@ import { json, type Deps, type Env } from "./types";
 
 const LIMIT_PER_DAY = 5;
 const OK = () => json({ ok: true });
-const owners = (env: Env) => (env.OWNER_EMAIL ?? "").split(",").map((o) => o.trim()).filter(Boolean);
+export const owners = (env: Env) => (env.OWNER_EMAIL ?? "").split(",").map((o) => o.trim()).filter(Boolean);
 const oneLine = (s: string) => s.replace(/\s+/g, " ");
 
 export async function hashIp(ip: string, secret: string): Promise<string> {

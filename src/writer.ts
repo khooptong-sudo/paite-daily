@@ -37,13 +37,19 @@ const signedIn = (token: string) => { const r = json({ ok: true }); r.headers.se
 
 type Row = { id: number; email: string; name: string; slug: string; bio: string | null; honorific: string | null; email_verified_at: number | null; blocked_at: number | null; avatar_key: string | null };
 
-/** The signed-in writer, or null (no cookie, expired session or blocked writer). */
-export async function verifyWriter(req: Request, env: Env, now: number): Promise<Writer | null> {
+/** The writer behind the cookie (blocked or not), or null (no cookie or expired session). */
+export async function findWriter(req: Request, env: Env, now: number): Promise<(Writer & { blocked: boolean }) | null> {
   const token = readCookie(req);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   const w = await env.DB.prepare("SELECT w.id, w.email, w.name, w.slug, w.bio, w.honorific, w.email_verified_at, w.blocked_at, w.avatar_key FROM writer_sessions s JOIN writers w ON w.id = s.writer_id WHERE s.token_hash = ?1 AND s.expires_at > ?2")
     .bind(await sha256(token), now).first<Row>();
-  return w && !w.blocked_at ? { id: w.id, email: w.email, name: w.name, slug: w.slug, bio: w.bio, honorific: w.honorific, verified: w.email_verified_at !== null, avatarKey: w.avatar_key } : null;
+  return w ? { id: w.id, email: w.email, name: w.name, slug: w.slug, bio: w.bio, honorific: w.honorific, verified: w.email_verified_at !== null, avatarKey: w.avatar_key, blocked: !!w.blocked_at } : null;
+}
+
+/** The signed-in writer, or null (no cookie, expired session or blocked writer). */
+export async function verifyWriter(req: Request, env: Env, now: number): Promise<Writer | null> {
+  const { blocked, ...w } = (await findWriter(req, env, now)) ?? { blocked: true };
+  return blocked ? null : (w as Writer);
 }
 
 async function createSession(env: Env, writerId: number, now: number): Promise<string> {

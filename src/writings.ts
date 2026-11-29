@@ -1,13 +1,14 @@
-import { mail } from "./apply";
+import { reviewerName } from "./access";
+import { mail, owners } from "./apply";
 import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { addChunks, addSource, chunkText, withdrawSource, type Kind } from "./kb";
 import { plainMarks, renderMarks } from "./marks";
-import { removeAvatar } from "./writer";
-import { decryptWith, encryptWith } from "./seal";
+import { findWriter, removeAvatar } from "./writer";
+import { decryptWith } from "./seal";
 import { cleanText, isId } from "./text";
 import { json, type Deps, type Env } from "./types";
-import { addressKey, placeOf, visitorCode } from "./visitors";
+import { placeOf, visitorCode } from "./visitors";
 import { istDay } from "./wordofday";
 
 /**
@@ -38,23 +39,23 @@ export function slugify(s: string, fallback: string): string {
   const t = s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
   return t || fallback;
 }
-/** Phone as `+` and 8..15 digits, or null. Spaces, dashes, dots and brackets are dropped. */
-export function normalisePhone(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  const s = v.replace(/[\s\-().]/g, "");
-  return /^\+?[0-9]{8,15}$/.test(s) ? "+" + s.replace("+", "") : null;
-}
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 function readBody(v: unknown): string | null {
   if (typeof v !== "string" || CONTROL.test(v)) return null;
   const t = v.normalize("NFC").replace(/\r\n?/g, "\n").trim();
   return t.length >= 1 && t.length <= 100_000 ? t : null;
 }
+/** A comment: keeps line breaks, rejects control characters, turns 3 or more newlines into one blank line. 1..1000 characters. */
+function commentBody(v: unknown): string | null {
+  if (typeof v !== "string" || CONTROL.test(v)) return null;
+  const t = v.normalize("NFC").replace(/\r\n?/g, "\n").trim().replace(/\n{3,}/g, "\n\n");
+  return t.length >= 1 && t.length <= 1000 ? t : null;
+}
 const MSG: Record<string, string> = {
   bad_request: "Please check what you wrote and try again.", not_found: "That was not found.", in_review: "This piece is in review and cannot be changed now.",
   verify_email: "Please confirm your email address first. Use the link we emailed you.", agree_required: "Please agree to the CC BY 4.0 licence first.",
   nothing_to_submit: "There is no edit waiting to send.", bad_state: "That cannot be done in the piece's current state.", only_drafts: "Only drafts can be deleted.",
-  turnstile_failed: "The human check failed. Please try again.", cross_site: "Cross-site request refused.", not_pending: "Nobody is waiting on that piece.", source_failed: "The text could not be added to the wiki.",
+  turnstile_failed: "The human check failed. Please try again.", sign_in: "Please sign in to comment.", blocked: "This account cannot be used.", cross_site: "Cross-site request refused.", not_pending: "Nobody is waiting on that piece.", source_failed: "The text could not be added to the wiki.",
 };
 const fail = (error: string, status = 400) => json({ error, message: MSG[error] ?? "Something went wrong." }, status);
 
@@ -155,6 +156,55 @@ export async function handleWriterPieces(env: Env, deps: Deps, w: Writer, method
 }
 
 // ---- reviewers ----
+type Old = { title: string; body: string; kind: string; lang: string };
+/** One line in the reviewer log (writing_log). `old` is the piece before an edit or restore, so it can be put back. */
+async function logAction(env: Env, email: string, now: number, a: { action: string; summary: string; writingId?: number | null; writerId?: number | null; commentId?: number | null; old?: Old }): Promise<void> {
+  await env.DB.prepare("INSERT INTO writing_log (writing_id, writer_id, comment_id, reviewer_email, reviewer_name, action, summary, old_title, old_body, old_kind, old_lang, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)")
+    .bind(a.writingId ?? null, a.writerId ?? null, a.commentId ?? null, email, (await reviewerName(env, email)) ?? email, a.action, a.summary, a.old?.title ?? null, a.old?.body ?? null, a.old?.kind ?? null, a.old?.lang ?? null, now).run();
+}
+/** Characters added and removed between two texts (common start and end ignored). */
+function delta(a: string, b: string): string {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return `+${b.length - i - j}/\u2212${a.length - i - j} characters`;
+}
+/** What changed between two versions of a piece, e.g. "title, body (+42/\u22123 characters), kind poem \u2192 article". Empty when nothing changed. */
+function changes(o: Old, n: Old): string {
+  const out: string[] = [];
+  if (o.title !== n.title) out.push("title");
+  if (o.body !== n.body) out.push(`body (${delta(o.body, n.body)})`);
+  if (o.kind !== n.kind) out.push(`kind ${o.kind} \u2192 ${n.kind}`);
+  if (o.lang !== n.lang) out.push(`language ${o.lang} \u2192 ${n.lang}`);
+  return out.join(", ");
+}
+/**
+ * Adds the piece's text to the wiki as an approved source and withdraws the previous one. Returns the new
+ * source id, or null when the text could not be stored. Only for sources made by this feature.
+ */
+async function publishSource(env: Env, p: { kb_source_id: number | null }, slug: string, o: { title: string; body: string; kind: string; lang: string; writer: string }, email: string, now: number): Promise<number | null> {
+  const sid = await addSource(env, { kind: wikiKind(o.kind), title: cleanText(plainMarks(o.title), 300) ?? "Untitled", author: o.writer, year: String(new Date(now).getUTCFullYear()), url: `/writings/${slug}`, language: o.lang as "pck" | "en" | "mixed", rights: "open", rightsNote: "CC BY 4.0, shared by the writer on Paite Daily" }, email, now);
+  const added = await addChunks(env, sid, chunkText(o.body).map((t) => ({ text: t })));
+  if ("error" in added) { await withdrawSource(env, sid, { email }, "could not store text", now); return null; }
+  await env.WIKI.prepare("UPDATE kb_sources SET status = 'approved', decided_by = ?2, decided_at = ?3, updated_at = ?3 WHERE id = ?1").bind(sid, email, now).run();
+  if (p.kb_source_id) await withdrawSource(env, p.kb_source_id, { email }, "Replaced by a newer version", now);
+  return sid;
+}
+/** Saves a reviewer's change to a published piece at once; refreshes the wiki source only when it is one made by the approval (url /writings/<slug>). */
+async function applyEdit(env: Env, p: Piece, n: Old, email: string, now: number): Promise<boolean> {
+  const writer = (await env.DB.prepare("SELECT name FROM writers WHERE id = ?1").bind(p.writer_id).first<{ name: string }>())!;
+  let sid = p.kb_source_id;
+  if (sid) {
+    const src = await env.WIKI.prepare("SELECT url FROM kb_sources WHERE id = ?1").bind(sid).first<{ url: string | null }>();
+    if (src?.url === `/writings/${p.slug}`) {
+      sid = await publishSource(env, p, p.slug!, { ...n, writer: writer.name }, email, now);
+      if (sid === null) return false;
+    }
+  }
+  await env.DB.prepare("UPDATE writings SET title = ?2, body = ?3, kind = ?4, lang = ?5, kb_source_id = ?6, updated_at = ?7 WHERE id = ?1").bind(p.id, n.title, n.body, n.kind, n.lang, sid, now).run();
+  return true;
+}
 const queued = "(status = 'pending' OR (status = 'published' AND edit_submitted_at IS NOT NULL))";
 const wikiKind = (k: string): Exclude<Kind, "site"> => (k === "article" ? "article" : "other");
 
@@ -184,50 +234,109 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
       await env.DB.prepare(edit
         ? "UPDATE writings SET pending_title = NULL, pending_body = NULL, edit_submitted_at = NULL, review_note = ?2, reviewed_by = ?3, updated_at = ?4 WHERE id = ?1"
         : "UPDATE writings SET status = 'rejected', review_note = ?2, reviewed_by = ?3, updated_at = ?4 WHERE id = ?1").bind(p.id, why, email, now).run();
+      await logAction(env, email, now, { action: "reject", writingId: p.id, writerId: p.writer_id, summary: `Rejected ${edit ? "an edit of " : ""}"${lines(p.pending_title ?? p.title)}"${why ? `. Note: ${why}` : ""}` });
       text = `Your ${edit ? "edit of " : ""}piece "${lines(p.pending_title ?? p.title)}" was not published this time.${why ? `\n\nReviewer's note: ${why}` : ""}\n\nYou can change it and send it again at ${SITE}/write/\n`;
     } else {
       const title = edit ? p.pending_title! : p.title, body = edit ? p.pending_body! : p.body;
       const slug = p.slug ?? `${slugify(plainMarks(title), "piece")}-${p.id}`;
       // The approved text becomes an approved wiki source, so Zozam AI can use it. The reviewer is the approver.
-      const sid = await addSource(env, { kind: wikiKind(p.kind), title: cleanText(plainMarks(title), 300) ?? "Untitled", author: writer.name, year: String(new Date(now).getUTCFullYear()), url: `/writings/${slug}`, language: p.lang as "pck" | "en" | "mixed", rights: "open", rightsNote: "CC BY 4.0, shared by the writer on Paite Daily" }, email, now);
-      const added = await addChunks(env, sid, chunkText(body).map((t) => ({ text: t })));
-      if ("error" in added) { await withdrawSource(env, sid, { email }, "could not store text", now); return fail("source_failed", 500); }
-      await env.WIKI.prepare("UPDATE kb_sources SET status = 'approved', decided_by = ?2, decided_at = ?3, updated_at = ?3 WHERE id = ?1").bind(sid, email, now).run();
-      if (p.kb_source_id) await withdrawSource(env, p.kb_source_id, { email }, "Replaced by a newer version", now);
+      const sid = await publishSource(env, p, slug, { title, body, kind: p.kind, lang: p.lang, writer: writer.name }, email, now);
+      if (sid === null) return fail("source_failed", 500);
       await env.DB.prepare("UPDATE writings SET status = 'published', title = ?2, body = ?3, slug = ?4, published_at = COALESCE(published_at, ?5), pending_title = NULL, pending_body = NULL, edit_submitted_at = NULL, review_note = ?6, reviewed_by = ?7, kb_source_id = ?8, updated_at = ?5 WHERE id = ?1")
         .bind(p.id, title, body, slug, now, why, email, sid).run();
+      await logAction(env, email, now, { action: "approve", writingId: p.id, writerId: p.writer_id, summary: `Approved ${edit ? "an edit of " : ""}"${lines(title)}"${why ? `. Note: ${why}` : ""}` });
       text = `Your ${edit ? "edit of " : ""}piece "${lines(title)}" is now published: ${SITE}/writings/${slug}${why ? `\n\nReviewer's note: ${why}` : ""}\n\nThank you for writing for Paite Daily.\n`;
     }
     const sent = mail(env, writer.email, `Paite Daily: your writing was ${b.decision === "approve" ? "published" : "returned"}`, text);
     if (ctx) ctx.waitUntil(sent); else await sent;
     return json({ ok: true });
   }
+  if (sub === "/published" && method === "GET") {
+    const term = (q.get("q") ?? "").trim().slice(0, 80), like = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+    const page = Math.min(Math.max(1, Math.floor(Number(q.get("page"))) || 1), 10_000);
+    const { results } = await env.DB.prepare(
+      `SELECT w.id, w.title, w.kind, w.lang, w.slug, w.published_at, w.updated_at, r.id AS wid, r.name AS wname FROM writings w JOIN writers r ON r.id = w.writer_id
+       WHERE w.status = 'published' AND (?1 = '' OR w.title LIKE ?2 ESCAPE '\\' OR r.name LIKE ?2 ESCAPE '\\') ORDER BY w.published_at DESC, w.id DESC LIMIT 31 OFFSET ?3`).bind(term, like, (page - 1) * 30).all<Record<string, unknown>>();
+    return json({ more: results.length > 30, pieces: results.slice(0, 30).map((r) => ({ id: r.id, title: r.title, kind: r.kind, lang: r.lang, slug: r.slug, writer: { id: r.wid, name: r.wname }, publishedAt: r.published_at, updatedAt: r.updated_at })) });
+  }
+  if (sub === "/piece" && method === "GET") {
+    const p = await env.DB.prepare("SELECT w.id, w.title, w.body, w.kind, w.lang, w.slug, w.status, r.id AS wid, r.name AS wname FROM writings w JOIN writers r ON r.id = w.writer_id WHERE w.id = ?1").bind(Number(q.get("id"))).first<Record<string, unknown>>();
+    return p ? json({ piece: { id: p.id, title: p.title, body: p.body, kind: p.kind, lang: p.lang, slug: p.slug, status: p.status, writer: { id: p.wid, name: p.wname } } }) : fail("not_found", 404);
+  }
+  if (sub === "/edit" && method === "POST") {
+    const title = cleanText(b.title, 160), body = readBody(b.body);
+    let note: string | null = null;
+    if (b.note !== undefined && b.note !== null && b.note !== "") { note = cleanText(b.note, 300); if (!note) return fail("bad_request"); }
+    if (!isId(b.id) || !title || !body || !KINDS.includes(b.kind as never) || !LANGS.includes(b.lang as never)) return fail("bad_request");
+    const p = await env.DB.prepare("SELECT * FROM writings WHERE id = ?1").bind(b.id).first<Piece>();
+    if (!p) return fail("not_found", 404);
+    if (p.status !== "published") return fail("bad_state", 409);
+    const old: Old = { title: p.title, body: p.body, kind: p.kind, lang: p.lang }, next: Old = { title, body, kind: b.kind as string, lang: b.lang as string };
+    const what = changes(old, next);
+    if (!what) return fail("bad_request");
+    if (!(await applyEdit(env, p, next, email, now))) return fail("source_failed", 500);
+    await logAction(env, email, now, { action: "edit", writingId: p.id, writerId: p.writer_id, old, summary: `Edited ${what}.${note ? ` Note: ${note}` : ""}` });
+    const writer = (await env.DB.prepare("SELECT email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ email: string }>())!;
+    // Placeholder authors (no real mailbox) have an address ending in .invalid.
+    if (!writer.email.endsWith(".invalid")) {
+      const sent = mail(env, writer.email, "Paite Daily: a reviewer edited your piece", `A reviewer edited your piece "${plainMarks(title).replace(/\s+/g, " ")}".\n\nSee it here: ${SITE}/writings/${p.slug}${note ? `\n\nReviewer's note: ${note}` : ""}\n`);
+      if (ctx) ctx.waitUntil(sent); else await sent;
+    }
+    return json({ ok: true });
+  }
+  if (sub === "/log" && method === "GET") {
+    const { results } = await env.DB.prepare("SELECT id, action, summary, reviewer_name, created_at, old_body IS NOT NULL AS can FROM writing_log WHERE writing_id = ?1 ORDER BY created_at DESC, id DESC LIMIT 200").bind(Number(q.get("id"))).all<Record<string, unknown>>();
+    return json({ log: results.map((r) => ({ id: r.id, action: r.action, summary: r.summary, reviewer: r.reviewer_name, createdAt: r.created_at, canRestore: r.can === 1 })) });
+  }
+  if (sub === "/restore" && method === "POST") {
+    if (!isId(b.logId)) return fail("bad_request");
+    const l = await env.DB.prepare("SELECT writing_id, old_title, old_body, old_kind, old_lang, created_at FROM writing_log WHERE id = ?1 AND old_body IS NOT NULL AND writing_id IS NOT NULL").bind(b.logId).first<{ writing_id: number; old_title: string; old_body: string; old_kind: string; old_lang: string; created_at: number }>();
+    if (!l) return fail("not_found", 404);
+    const p = await env.DB.prepare("SELECT * FROM writings WHERE id = ?1").bind(l.writing_id).first<Piece>();
+    if (!p) return fail("not_found", 404);
+    if (p.status !== "published") return fail("bad_state", 409);
+    const old: Old = { title: p.title, body: p.body, kind: p.kind, lang: p.lang }, back: Old = { title: l.old_title, body: l.old_body, kind: l.old_kind, lang: l.old_lang };
+    const what = changes(old, back);
+    if (!what) return fail("bad_request");
+    if (!(await applyEdit(env, p, back, email, now))) return fail("source_failed", 500);
+    await logAction(env, email, now, { action: "restore", writingId: p.id, writerId: p.writer_id, old, summary: `Restored the version from before the change of ${new Date(l.created_at).toISOString().slice(0, 16).replace("T", " ")} UTC: ${what}.` });
+    return json({ ok: true });
+  }
   if (sub === "/comments" && method === "GET") {
     const limit = Math.min(Math.max(1, Math.floor(Number(q.get("limit"))) || 100), 500);
+    // Reported comments first (most reports first), then newest. writerId is the commenter's account (null on old rows).
     const { results } = await env.DB.prepare(
-      `SELECT c.id, c.name, c.phone_cipher, c.phone_iv, c.body, c.created_at, w.id AS wid, w.writer_id AS writerId, w.title, w.slug FROM writing_comments c JOIN writings w ON w.id = c.writing_id
-       WHERE c.deleted_at IS NULL ORDER BY c.created_at DESC, c.id DESC LIMIT ?1`).bind(limit).all<Record<string, unknown>>();
+      `SELECT c.id, c.name, c.phone_cipher, c.phone_iv, c.body, c.created_at, c.writer_id AS writerId, a.email AS email,
+        (SELECT COUNT(*) FROM writing_comment_reports x WHERE x.comment_id = c.id) AS reports, w.id AS wid, w.title, w.slug
+       FROM writing_comments c JOIN writings w ON w.id = c.writing_id LEFT JOIN writers a ON a.id = c.writer_id
+       WHERE c.deleted_at IS NULL ORDER BY reports DESC, c.created_at DESC, c.id DESC LIMIT ?1`).bind(limit).all<Record<string, unknown>>();
     const comments = await Promise.all(results.map(async (c) => ({
-      id: c.id, name: c.name, body: c.body, createdAt: c.created_at,
-      phone: await decryptWith(env, PHONE_INFO, c.phone_cipher as string, c.phone_iv as string).catch(() => null),
-      writingId: c.wid, writerId: c.writerId, title: c.title, slug: c.slug,
+      id: c.id, name: c.name, body: c.body, createdAt: c.created_at, email: c.email ?? null, reports: c.reports, writerId: c.writerId ?? null,
+      phone: c.phone_cipher ? await decryptWith(env, PHONE_INFO, c.phone_cipher as string, c.phone_iv as string).catch(() => null) : null,
+      writingId: c.wid, title: c.title, slug: c.slug,
     })));
     return json({ comments });
   }
   if (sub === "/comment/delete" && method === "POST") {
     if (!isId(b.id)) return fail("bad_request");
-    const r = await env.DB.prepare("UPDATE writing_comments SET deleted_at = ?2, deleted_by = ?3 WHERE id = ?1 AND deleted_at IS NULL").bind(b.id, now, email).run();
-    return r.meta.changes ? json({ ok: true }) : fail("not_found", 404);
+    const c = await env.DB.prepare("SELECT writing_id, writer_id, name, body FROM writing_comments WHERE id = ?1 AND deleted_at IS NULL").bind(b.id).first<{ writing_id: number; writer_id: number | null; name: string; body: string }>();
+    if (!c) return fail("not_found", 404);
+    await env.DB.prepare("UPDATE writing_comments SET deleted_at = ?2, deleted_by = ?3 WHERE id = ?1").bind(b.id, now, email).run();
+    await logAction(env, email, now, { action: "comment_delete", writingId: c.writing_id, writerId: c.writer_id, commentId: b.id, summary: `Deleted a comment by ${c.name}: ${c.body.replace(/\s+/g, " ").slice(0, 80)}` });
+    return json({ ok: true });
   }
   if (sub === "/avatar/delete" && method === "POST") {
     if (!isId(b.writerId)) return fail("bad_request");
-    return (await removeAvatar(env, b.writerId)) ? json({ ok: true }) : fail("not_found", 404);
+    if (!(await removeAvatar(env, b.writerId))) return fail("not_found", 404);
+    await logAction(env, email, now, { action: "avatar_remove", writerId: b.writerId, summary: "Removed the profile picture" });
+    return json({ ok: true });
   }
   if (sub === "/block" && method === "POST") {
     if (!isId(b.writerId) || typeof b.blocked !== "boolean") return fail("bad_request");
     const r = await env.DB.prepare("UPDATE writers SET blocked_at = ?2 WHERE id = ?1").bind(b.writerId, b.blocked ? now : null).run();
     if (!r.meta.changes) return fail("not_found", 404);
     if (b.blocked) await env.DB.prepare("DELETE FROM writer_sessions WHERE writer_id = ?1").bind(b.writerId).run();
+    await logAction(env, email, now, { action: b.blocked ? "block" : "unblock", writerId: b.writerId, summary: b.blocked ? "Blocked the writer" : "Unblocked the writer" });
     return json({ ok: true });
   }
   return null;
@@ -266,17 +375,32 @@ export async function handleWritingsPublic(req: Request, env: Env, deps: Deps, p
     return json({ ok: true });
   }
 
-  // /api/writings/comment
-  const name = cleanText(b.name, 60), text = cleanText(b.body, 1000), phone = normalisePhone(b.phone);
-  if (!piece || !name || name.length < 2 || !text || !phone || typeof b.turnstileToken !== "string") return fail("bad_request");
-  const addr = await addressKey(env, ip, now);
-  if ((await limited(env, `comment:${addr}`, 5, HOUR, now)) || (await limited(env, `commentp:${piece.id}:${addr}`, 30, DAY, now))) return json({ error: "rate_limited", message: "Too many comments. Please try again later." }, 429);
-  if (!(await deps.verifyTurnstile(b.turnstileToken, req.headers.get("CF-Connecting-IP"), env))) return fail("turnstile_failed", 403);
-  const sealed = await encryptWith(env, PHONE_INFO, phone);
-  const r = await env.DB.prepare("INSERT INTO writing_comments (writing_id, name, phone_cipher, phone_iv, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id")
-    .bind(piece.id, name, sealed.cipher, sealed.iv, text, now).first<{ id: number }>();
-  await note(env, [`comment:${addr}`, `commentp:${piece.id}:${addr}`], now);
-  return json({ comment: { id: r!.id, name, body: text, createdAt: now } });
+  // /api/writings/comment and /api/writings/comment/report: a signed-in writer account with a confirmed email.
+  const w = await findWriter(req, env, now);
+  if (!w) return fail("sign_in", 401);
+  if (w.blocked) return fail("blocked", 403);
+  if (!w.verified) return fail("verify_email", 403);
+
+  if (pathname === "/api/writings/comment/report") {
+    const c = isId(b.id) ? await env.DB.prepare("SELECT c.id, c.name, c.body, p.title, p.slug FROM writing_comments c JOIN writings p ON p.id = c.writing_id WHERE c.id = ?1 AND c.deleted_at IS NULL AND p.status = 'published'").bind(b.id).first<{ id: number; name: string; body: string; title: string; slug: string }>() : null;
+    if (!c) return fail("not_found", 404);
+    // One report per account per comment; only the very first report of a comment emails the owners.
+    const ins = await env.DB.prepare("INSERT OR IGNORE INTO writing_comment_reports (comment_id, writer_id, created_at) VALUES (?1, ?2, ?3)").bind(c.id, w.id, now).run();
+    if (ins.meta.changes) {
+      const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM writing_comment_reports WHERE comment_id = ?1").bind(c.id).first<{ n: number }>();
+      if (n?.n === 1) await mail(env, owners(env), `Paite Daily: a comment was reported on "${plainMarks(c.title)}"`, `A comment by ${c.name} was reported.\n\nPiece: ${plainMarks(c.title)}\n${SITE}/writings/${c.slug}\n\nComment:\n${c.body}\n\nReviewers can delete it at ${SITE}/review/writings.html\n`);
+    }
+    return json({ ok: true });
+  }
+
+  const text = commentBody(b.body);
+  if (!piece || !text) return fail("bad_request");
+  if ((await limited(env, `comment:w${w.id}`, 5, HOUR, now)) || (await limited(env, `commentp:${piece.id}:w${w.id}`, 30, DAY, now))) return json({ error: "rate_limited", message: "Too many comments. Please try again later." }, 429);
+  // The name is the account's name now; it is stored with the comment so the history stays as written.
+  const r = await env.DB.prepare("INSERT INTO writing_comments (writing_id, name, body, created_at, writer_id) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id")
+    .bind(piece.id, w.name, text, now, w.id).first<{ id: number }>();
+  await note(env, [`comment:w${w.id}`, `commentp:${piece.id}:w${w.id}`], now);
+  return json({ comment: { id: r!.id, name: w.name, body: text, createdAt: now } });
 }
 
 // ---- public pages ----
@@ -327,7 +451,7 @@ const LANG_LABEL: Record<string, string> = { pck: "Paite", en: "English", mixed:
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const excerpt = (body: string, n = 200) => { const t = plainMarks(body).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).trimEnd() + "…" : t; };
 
-function shell(title: string, desc: string, canon: string, body: string, opts: { key?: string; piece?: boolean } = {}): string {
+function shell(title: string, desc: string, canon: string, body: string, opts: { piece?: boolean } = {}): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -353,15 +477,15 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
 </head>
-<body class="cp blue" data-sitekey="${esc(opts.key ?? "")}">
+<body class="cp blue">
 ${body}
 ${FOOTER}
-${opts.piece ? `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>\n<script src="/writings.js" defer></script>` : ""}
+${opts.piece ? `<script src="/writings.js" defer></script>` : ""}
 </body></html>`;
 }
 
-type Card = { id: number; kind: string; title: string; body: string; slug: string; published_at: number; wname: string; wslug: string; reads: number };
-const CARD_SQL = `SELECT w.id, w.kind, w.title, w.body, w.slug, w.published_at, r.name AS wname, r.slug AS wslug,
+type Card = { id: number; kind: string; title: string; body: string; slug: string; published_at: number; updated_at: number; wname: string; wslug: string; reads: number };
+const CARD_SQL = `SELECT w.id, w.kind, w.title, w.body, w.slug, w.published_at, w.updated_at, r.name AS wname, r.slug AS wslug,
   (SELECT COALESCE(SUM(n), 0) FROM writing_reads x WHERE x.writing_id = w.id) AS reads
   FROM writings w JOIN writers r ON r.id = w.writer_id WHERE w.status = 'published'`;
 const card = (c: Card, byline = true) => `<article class="wcard"><h2><a href="/writings/${esc(c.slug)}">${renderMarks(c.title, { block: false })}</a></h2>
@@ -407,24 +531,21 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
   const licenceLine = licence === "CC-BY-4.0"
     ? `CC BY 4.0 — you may reuse this with credit to ${esc(c.wname)}`
     : `Published here with the permission of ${honorific ? esc(honorific) + " " : ""}${esc(c.wname)}. All rights stay with the author; please ask before reusing it.`;
-  const { results: cs } = await env.DB.prepare("SELECT name, body, created_at FROM writing_comments WHERE writing_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id").bind(c.id).all<{ name: string; body: string; created_at: number }>();
-  const comments = cs.map((x) => `<li><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${renderMarks(x.body, { block: false })}</p></li>`).join("\n");
+  const { results: cs } = await env.DB.prepare("SELECT id, name, body, created_at FROM writing_comments WHERE writing_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id").bind(c.id).all<{ id: number; name: string; body: string; created_at: number }>();
+  // "Edited" only after a reviewer edit or restore; a writer saving a pending draft also bumps updated_at.
+  const editedAt = (await env.DB.prepare("SELECT MAX(created_at) AS at FROM writing_log WHERE writing_id = ?1 AND action IN ('edit','restore')").bind(c.id).first<{ at: number | null }>())?.at ?? null;
+  const lines = (t: string) => t.split("\n").map((l) => renderMarks(l, { block: false })).join("<br>");
+  const comments = cs.map((x) => `<li data-id="${x.id}"><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${lines(x.body)}</p></li>`).join("\n");
   const plainTitle = plainMarks(c.title);
   const body = `${head("/writings", "Laikung Pa'n", renderMarks(c.title, { block: false }))}
 <main class="gl wl" data-slug="${esc(c.slug)}">
-<div class="wpiece"><p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
+<div class="wpiece"><p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)}${editedAt ? ` · Edited ${dayOf(editedAt)}` : ""} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
 <p class="wlicence">${licenceLine}</p></div>
 <section class="wcomments"><h2>Comments</h2>
 <ul>${comments || ""}</ul>${cs.length ? "" : '<p class="wempty">No comments yet.</p>'}
-<form id="cform" novalidate><h3>Leave a comment</h3>
-<label>Name <input name="name" maxlength="60" autocomplete="name" required></label>
-<label>WhatsApp number <input name="phone" inputmode="tel" maxlength="30" autocomplete="tel" required></label>
-<p class="wmeta">Your number is never shown. Only the site's reviewers can see it.</p>
-<label>Comment <textarea name="body" rows="4" maxlength="1000" required></textarea></label>
-<div id="turnstile"></div>
-<button type="submit">Post Comment</button> <span id="cmsg" role="status"></span></form></section></main>`;
-  return shell(`${plainTitle} · ${c.wname} · Paite Daily`, excerpt(c.body, 160), `${SITE}/writings/${c.slug}`, body, { key: env.TURNSTILE_SITE_KEY, piece: true });
+<div id="cbox" class="wcbox"><noscript><p class="wmeta"><a href="/write/?next=/writings/${esc(c.slug)}">Sign in</a> to comment (this needs JavaScript).</p></noscript></div></section></main>`;
+  return shell(`${plainTitle} · ${c.wname} · Paite Daily`, excerpt(c.body, 160), `${SITE}/writings/${c.slug}`, body, { piece: true });
 }
 
 /** GET /avatars/<file>: a writer's picture from R2. */

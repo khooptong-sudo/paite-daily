@@ -5,6 +5,9 @@ import { addSentences, call, fakeDeps, NOW } from "./helpers";
 import { verifyWriter } from "../src/writer";
 import { decryptWith, encryptWith } from "../src/seal";
 import { encryptSecret } from "../src/ai";
+import { reviewerName } from "../src/access";
+import { addSource } from "../src/kb";
+import nextJs from "../public/write/next.js?raw";
 
 const saved = { a: env.ALERT_EMAIL };
 afterEach(() => { env.ALERT_EMAIL = saved.a; vi.restoreAllMocks(); clock = NOW; });
@@ -215,7 +218,7 @@ describe("public pages", () => {
     expect(page).not.toContain("<script>alert");
     expect(page).toContain("CC BY 4.0");
     expect(page).toContain('property="og:title"');
-    expect(page).toContain("Only the site's reviewers can see it.");
+    expect(page).toContain('id="cbox"'); expect(page).not.toMatch(/cform|WhatsApp number|turnstile/i);
     for (const s of ["secret-draft", "secret-pending", `secret-pending-${pend}`]) expect((await get(`/writings/${s}`)).status).toBe(404);
     const by = await (await get("/writings/by/ada-writer")).text();
     expect(by).toContain(slug); expect(by).not.toContain("Secret");
@@ -249,55 +252,267 @@ describe("reads", () => {
 });
 
 describe("comments", () => {
-  const comment = (slug: string, o: Record<string, unknown> = {}, ip = "7.7.7.7", d = deps()) =>
-    post("/api/writings/comment", { slug, name: "Reader", phone: "+91 (123) 456-7890", body: "Lovely *piece*", turnstileToken: "t", ...o }, { ip, d });
-  it("validates, checks Turnstile, encrypts the phone, hides it from public and writer, shows it to reviewers", async () => {
+  const comment = (slug: string, o: Record<string, unknown> = {}, cookie?: string, ip = "7.7.7.7") =>
+    post("/api/writings/comment", { slug, body: "Lovely *piece*", ...o }, { cookie, ip });
+  const report = (id: unknown, cookie?: string) => post("/api/writings/comment/report", { id }, { cookie });
+  const READER = "reader@example.org";
+  async function setup() {
     bind();
     const c = await verified();
     const id = await publish(c);
-    const slug = `my-song-${id}`;
-    expect((await comment(slug, { phone: "123" })).status).toBe(400);
-    expect((await comment(slug, { name: "R" })).status).toBe(400);
-    expect((await comment(slug, { body: "" })).status).toBe(400);
-    expect((await comment("nope-1")).status).toBe(400);
-    expect((await comment(slug, {}, "7.7.7.7", deps({ verifyTurnstile: async () => false }))).status).toBe(403);
-    const r = await comment(slug);
-    expect(r.status).toBe(200);
-    expect(await r.text()).not.toContain("1234567890");
-    const row = (await env.DB.prepare("SELECT phone_cipher, phone_iv FROM writing_comments").first<{ phone_cipher: string; phone_iv: string }>())!;
-    expect(row.phone_cipher).not.toContain("1234567890");
-    expect(await decryptWith(env, "writing_comments.phone", row.phone_cipher, row.phone_iv)).toBe("+911234567890");
-    const page = await (await get(`/writings/${slug}`)).text();
-    expect(page).toContain("Reader"); expect(page).toContain("<strong>piece</strong>"); expect(page).not.toContain("1234567890");
-    const mine = await (await get(`/write/api/comments?id=${id}`, c)).text();
-    expect(mine).toContain("Reader"); expect(mine).not.toContain("1234567890"); expect(mine).not.toContain("phone");
-    const rv = await (await get("/review/api/writings/comments?limit=50")).json<{ comments: { phone: string; slug: string; title: string; writerId: number }[] }>();
-    expect(rv.comments[0]).toMatchObject({ phone: "+911234567890", slug, title: "My *Song*" });
-    expect(typeof rv.comments[0].writerId).toBe("number");
+    const reader = await verified(READER, "Reader One");
+    return { c, id, slug: `my-song-${id}`, reader };
+  }
+
+  it("needs a signed-in account (401), a confirmed email (403) and not blocked (403), same-site only", async () => {
+    bind();
+    const c = await verified();
+    const id = await publish(c), slug = `my-song-${id}`;
+    const r0 = await comment(slug);
+    expect(r0.status).toBe(401); expect((await r0.json<{ error: string }>()).error).toBe("sign_in");
+    const un = (await signup("new@example.org", "New Reader")).cookie;
+    const r1 = await comment(slug, {}, un);
+    expect(r1.status).toBe(403); expect((await r1.json<{ error: string }>()).error).toBe("verify_email");
+    expect((await report(1, un)).status).toBe(403);
+    expect((await report(1)).status).toBe(401);
+    const ok = await verified("ok@example.org", "Okay Reader");
+    expect((await post("/api/writings/comment", { slug, body: "x" }, { cookie: ok, origin: "https://evil.example" })).status).toBe(403);
+    await env.DB.prepare("UPDATE writers SET blocked_at = 1 WHERE email = 'ok@example.org'").run();
+    const r2 = await comment(slug, {}, ok);
+    expect(r2.status).toBe(403); expect((await r2.json<{ error: string }>()).error).toBe("blocked");
+    expect((await report(1, ok)).status).toBe(403);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM writing_comments").first<{ n: number }>())!.n).toBe(0);
   });
-  it("limits to 5 an hour per address", async () => {
-    bind();
-    const c = await verified();
-    const id = await publish(c);
-    for (let i = 0; i < 5; i++) expect((await comment(`my-song-${id}`)).status).toBe(200);
-    const r = await comment(`my-song-${id}`);
+  it("takes the name from the account, keeps line breaks, rejects bad bodies, shows no email or phone anywhere public", async () => {
+    const { c, id, slug, reader } = await setup();
+    for (const body of ["", "   ", "x".repeat(1001), "bad \u0001 char", 5]) expect((await comment(slug, { body }, reader)).status, String(body)).toBe(400);
+    expect((await comment("nope-1", {}, reader)).status).toBe(400);
+    const r = await comment(slug, { name: "Spoofed", phone: "+911234567890", body: "line *one*\r\nline two\n\n\n\n\nthird" }, reader);
+    expect(r.status).toBe(200);
+    const got = (await r.json<{ comment: { name: string; body: string; id: number } }>()).comment;
+    expect(got).toMatchObject({ name: "Reader One", body: "line *one*\nline two\n\nthird" });
+    const row = (await env.DB.prepare("SELECT name, phone_cipher, writer_id FROM writing_comments").first<{ name: string; phone_cipher: string | null; writer_id: number }>())!;
+    expect(row).toMatchObject({ name: "Reader One", phone_cipher: null });
+    expect(row.writer_id).toBe((await env.DB.prepare("SELECT id FROM writers WHERE email = ?1").bind(READER).first<{ id: number }>())!.id);
+    // A later name change does not rewrite what was stored.
+    await post("/write/api/profile", { name: "Renamed Reader", bio: "" }, { cookie: reader });
+    const page = await (await get(`/writings/${slug}`)).text();
+    expect(page).toContain("Reader One"); expect(page).not.toContain("Renamed Reader"); expect(page).not.toContain("Spoofed");
+  });
+  it("renders breaks on the public page and keeps email and phone out of public HTML and the writer API", async () => {
+    const { c, id, slug, reader } = await setup();
+    await comment(slug, { body: "line *one*\nline two" }, reader);
+    const page = await (await get(`/writings/${slug}`)).text();
+    expect(page).toContain("line <strong>one</strong><br>line two");
+    expect(page).toContain('data-id="1"');
+    for (const t of [page, await (await get("/writings")).text(), await (await get(`/write/api/comments?id=${id}`, c)).text(), await (await get(`/write/api/pieces`, c)).text()]) {
+      expect(t).not.toContain(READER); expect(t).not.toContain("@example.org"); expect(t).not.toContain("1234567890"); expect(t).not.toContain("phone");
+    }
+    expect(await (await get(`/write/api/comments?id=${id}`, c)).text()).toContain("Reader One");
+  });
+  it("limits to 5 an hour and 30 a day per piece, per account", async () => {
+    const { slug, reader } = await setup();
+    for (let i = 0; i < 5; i++) expect((await comment(slug, {}, reader)).status).toBe(200);
+    const r = await comment(slug, {}, reader);
     expect(r.status).toBe(429);
     expect((await r.json<{ error: string }>()).error).toBe("rate_limited");
-    expect((await comment(`my-song-${id}`, {}, "8.8.8.8")).status).toBe(200);
+    const other = await verified("two@example.org", "Reader Two");
+    expect((await comment(slug, {}, other)).status).toBe(200);
+    clock += 61 * 60_000;
+    for (let k = 0; k < 5; k++) { clock += 61 * 60_000; for (let i = 0; i < 5; i++) await comment(slug, {}, reader); }
+    clock += 61 * 60_000;
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM writing_comments WHERE writer_id = (SELECT id FROM writers WHERE email = ?1)").bind(READER).first<{ n: number }>())!.n).toBe(30);
+    expect((await comment(slug, {}, reader)).status).toBe(429);
+  });
+  it("reports are one per account; only the first report emails the owners", async () => {
+    const { c, slug, reader } = await setup();
+    const cid = (await (await comment(slug, { body: "rude words" }, reader)).json<{ comment: { id: number } }>()).comment.id;
+    const before = mails.length;
+    expect((await report(cid, c)).status).toBe(200);
+    expect((await report(cid, c)).status).toBe(200);
+    const sent = mails.slice(before);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toEqual(["owner@example.org"]);
+    expect(sent[0].subject).toMatch(/reported/);
+    expect(sent[0].text).toContain("rude words"); expect(sent[0].text).toContain(`/writings/${slug}`); expect(sent[0].text).toContain("My Song");
+    expect((await report(cid, reader)).status).toBe(200);
+    expect(mails.slice(before)).toHaveLength(1);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM writing_comment_reports").first<{ n: number }>())!.n).toBe(2);
+    expect((await report(9999, c)).status).toBe(404);
+    expect((await report("x", c)).status).toBe(404);
+  });
+  it("reviewers see email and report counts, reported first, then newest; old rows keep a readable phone", async () => {
+    const { c, id, slug, reader } = await setup();
+    const sealed = await encryptWith(env, "writing_comments.phone", "+911234567890");
+    await env.DB.prepare("INSERT INTO writing_comments (writing_id, name, phone_cipher, phone_iv, body, created_at) VALUES (?1, 'Old Timer', ?2, ?3, 'old row', ?4)").bind(id, sealed.cipher, sealed.iv, NOW - 100_000).run();
+    await comment(slug, { body: "first" }, reader); clock += 1000;
+    const second = (await (await comment(slug, { body: "second" }, reader)).json<{ comment: { id: number } }>()).comment.id;
+    clock += 1000;
+    const third = (await (await comment(slug, { body: "third" }, reader)).json<{ comment: { id: number } }>()).comment.id;
+    await report(second, c);
+    const rv = (await (await get("/review/api/writings/comments?limit=50")).json<{ comments: { body: string; email: string | null; reports: number; phone: string | null; writerId: number | null }[] }>()).comments;
+    expect(rv.map((x) => x.body)).toEqual(["second", "third", "first", "old row"]);
+    expect(rv[0]).toMatchObject({ email: READER, reports: 1, phone: null });
+    expect(typeof rv[0].writerId).toBe("number");
+    expect(rv[3]).toMatchObject({ email: null, reports: 0, phone: "+911234567890", writerId: null });
+    expect(third).toBeGreaterThan(second);
+    const rw = await (await get(`/write/api/comments?id=${id}`, c)).text();
+    expect(rw).not.toContain("1234567890"); expect(rw).not.toContain(READER);
   });
   it("the writer deletes comments on their own pieces only; reviewers delete any", async () => {
     bind();
     const a = await verified();
     const b = await verified("bo@example.org", "Bo Writer");
     const ia = await publish(a);
-    await comment(`my-song-${ia}`);
-    await comment(`my-song-${ia}`, { body: "second" }, "8.8.8.8");
+    await comment(`my-song-${ia}`, {}, b);
+    await comment(`my-song-${ia}`, { body: "second" }, b);
     const cid = (await env.DB.prepare("SELECT id FROM writing_comments ORDER BY id").all<{ id: number }>()).results.map((x) => x.id);
     expect((await post("/write/api/comment/delete", { id: cid[0] }, { cookie: b })).status).toBe(404);
     expect((await post("/write/api/comment/delete", { id: cid[0] }, { cookie: a })).status).toBe(200);
     expect((await post("/review/api/writings/comment/delete", { id: cid[1] })).status).toBe(200);
-    expect(await (await get(`/writings/my-song-${ia}`)).text()).not.toContain("Reader");
+    expect(await (await get(`/writings/my-song-${ia}`)).text()).not.toContain("Bo Writer");
     expect((await (await get(`/write/api/comments?id=${ia}`, a)).json<{ comments: unknown[] }>()).comments).toHaveLength(0);
+  });
+});
+
+describe("sign-in redirect (?next=)", () => {
+  const win: { WriteNext?: { safe: (v: unknown) => string | null } } = {};
+  new Function("window", nextJs)(win);
+  it("accepts only /writings/ paths on this site", () => {
+    const safe = win.WriteNext!.safe;
+    expect(safe("/writings/my-song-3")).toBe("/writings/my-song-3");
+    expect(safe("/writings/my-song-3#comment")).toBe("/writings/my-song-3#comment");
+    expect(safe("/writings/by/ada-writer")).toBe("/writings/by/ada-writer");
+    for (const bad of ["/writings", "/writings/", "//evil.example/writings/x", "https://evil.example/writings/x", "/write/", "/review", "/writings/x?y=1", "/writings/../review", "/writings/x#<script>", "javascript:alert(1)", "/\\evil.example", null, 5, ""]) expect(safe(bad), String(bad)).toBeNull();
+  });
+});
+
+describe("reviewer edits and the log", () => {
+  const rev = (path: string, body: unknown, o: Parameters<typeof post>[2] = {}) => post("/review/api/writings/" + path, body, o);
+  const edit = (id: number, o: Record<string, unknown> = {}) => rev("edit", { id, title: "My *Song*", body: "line one\nline two\nline three", kind: "article", lang: "pck", note: "fixed list", ...o });
+  const row = (id: number) => env.DB.prepare("SELECT * FROM writings WHERE id = ?1").bind(id).first<Record<string, unknown>>();
+  const logs = async () => (await env.DB.prepare("SELECT * FROM writing_log ORDER BY id").all<Record<string, unknown>>()).results;
+  const src = (id: unknown) => env.WIKI.prepare("SELECT status, url FROM kb_sources WHERE id = ?1").bind(id).first<{ status: string; url: string | null }>();
+  beforeEach(bind);
+
+  it("only reviewers can edit, only published pieces", async () => {
+    const c = await verified();
+    const id = await publish(c), draft = await save(c, { title: "Draft" });
+    const body = { id, title: "T", body: "b", kind: "poem", lang: "pck" };
+    expect((await rev("edit", body, { cookie: c, d: deps({ verifyReviewer: async () => null }) })).status).toBe(401);
+    expect((await rev("edit", body, { d: deps({ verifyReviewer: async () => null }) })).status).toBe(401);
+    for (const bad of [{ title: "" }, { body: "" }, { kind: "essay" }, { lang: "xx" }, { id: "1" }, { note: "x".repeat(301) }]) expect((await edit(id, bad)).status, JSON.stringify(bad)).toBe(400);
+    expect((await edit(id, { title: "My *Song*", body: "line one\nline two", kind: "poem" })).status).toBe(400);
+    expect((await edit(draft)).status).toBe(409);
+    expect((await edit(9999)).status).toBe(404);
+    expect((await row(id))!.body).toBe("line one\nline two");
+  });
+  it("saves at once and logs a readable summary with the old values and the reviewer's name", async () => {
+    const c = await verified();
+    const id = await publish(c);
+    clock += 5000;
+    expect((await edit(id)).status).toBe(200);
+    expect(await row(id)).toMatchObject({ title: "My *Song*", body: "line one\nline two\nline three", kind: "article", updated_at: NOW + 5000 });
+    const l = (await logs()).find((x) => x.action === "edit")!;
+    expect(l).toMatchObject({ writing_id: id, reviewer_email: REV, old_title: "My *Song*", old_body: "line one\nline two", old_kind: "poem", old_lang: "pck", created_at: NOW + 5000,
+      summary: "Edited body (+11/\u22120 characters), kind poem \u2192 article. Note: fixed list" });
+    expect(l.reviewer_name).toBe(await reviewerName(env, REV));
+    const log = (await (await get(`/review/api/writings/log?id=${id}`)).json<{ log: { action: string; reviewer: string; canRestore: boolean }[] }>()).log;
+    expect(log.map((x) => x.action)).toEqual(["edit", "approve"]);
+    expect(log.map((x) => x.canRestore)).toEqual([true, false]);
+    expect(log[0].reviewer).toBe(l.reviewer_name);
+  });
+  it("lists and finds published pieces and opens any piece", async () => {
+    const c = await verified();
+    const id = await publish(c), draft = await save(c, { title: "Hidden draft" });
+    const found = async (q: string) => (await (await get(`/review/api/writings/published?q=${encodeURIComponent(q)}`)).json<{ pieces: { id: number; writer: { name: string }; slug: string }[] }>()).pieces;
+    expect((await found("")).map((p) => p.id)).toEqual([id]);
+    expect((await found("song")).map((p) => p.id)).toEqual([id]);
+    expect((await found("Ada")).map((p) => p.id)).toEqual([id]);
+    expect(await found("zzz")).toEqual([]); expect(await found("%")).toEqual([]);
+    expect((await (await get(`/review/api/writings/piece?id=${draft}`)).json<{ piece: { status: string; body: string } }>()).piece.status).toBe("draft");
+    expect((await get("/review/api/writings/piece?id=9999")).status).toBe(404);
+  });
+  it("refreshes the wiki source only for sources made by the approval; leaves external sources alone", async () => {
+    const c = await verified();
+    const id = await publish(c), before = (await row(id))!.kb_source_id as number;
+    expect((await edit(id, { body: "brand new text here" })).status).toBe(200);
+    const after = (await row(id))!.kb_source_id as number;
+    expect(after).not.toBe(before);
+    expect(await src(before)).toMatchObject({ status: "withdrawn" });
+    expect(await src(after)).toMatchObject({ status: "approved", url: `/writings/my-song-${id}` });
+    expect((await env.WIKI.prepare("SELECT text FROM kb_chunks WHERE source_id = ?1").bind(after).first<{ text: string }>())!.text).toContain("brand new text");
+    const ext = await addSource(env, { kind: "article", title: "External", language: "pck", rights: "open", url: "https://example.org/x" }, REV, NOW);
+    await env.WIKI.prepare("UPDATE kb_sources SET status = 'approved' WHERE id = ?1").bind(ext).run();
+    await env.DB.prepare("UPDATE writings SET kb_source_id = ?2 WHERE id = ?1").bind(id, ext).run();
+    expect((await edit(id, { body: "yet another text" })).status).toBe(200);
+    expect((await row(id))!.kb_source_id).toBe(ext);
+    expect(await src(ext)).toMatchObject({ status: "approved", url: "https://example.org/x" });
+  });
+  it("emails the writer except placeholder .invalid addresses", async () => {
+    const c = await verified();
+    const id = await publish(c);
+    const n = mails.length;
+    await edit(id);
+    expect(mails).toHaveLength(n + 1);
+    expect(mails.at(-1)).toMatchObject({ to: "ada@example.org", subject: expect.stringMatching(/reviewer edited/) });
+    expect(mails.at(-1)!.text).toContain(`/writings/my-song-${id}`); expect(mails.at(-1)!.text).toContain("fixed list");
+    await env.DB.prepare("UPDATE writers SET email = 'ghost@placeholder.invalid'").run();
+    await edit(id, { body: "again different" });
+    expect(mails).toHaveLength(n + 1);
+    expect((await row(id))!.body).toBe("again different");
+  });
+  it("restores an earlier version and logs the restore, which can be restored too", async () => {
+    const c = await verified();
+    const id = await publish(c);
+    await edit(id);
+    const editLog = (await logs()).find((x) => x.action === "edit")!;
+    expect((await rev("restore", { logId: (await logs()).find((x) => x.action === "approve")!.id })).status).toBe(404);
+    expect((await rev("restore", { logId: "x" })).status).toBe(400);
+    expect((await rev("restore", { logId: editLog.id })).status).toBe(200);
+    expect(await row(id)).toMatchObject({ title: "My *Song*", body: "line one\nline two", kind: "poem", lang: "pck" });
+    const r = (await logs()).find((x) => x.action === "restore")!;
+    expect(r).toMatchObject({ writing_id: id, old_body: "line one\nline two\nline three", old_kind: "article", reviewer_email: REV });
+    expect(r.summary).toMatch(/^Restored /);
+    expect((await rev("restore", { logId: r.id })).status).toBe(200);
+    expect(await row(id)).toMatchObject({ body: "line one\nline two\nline three", kind: "article" });
+    await post("/write/api/piece/withdraw", { id }, { cookie: c });
+    expect((await rev("restore", { logId: r.id })).status).toBe(409);
+  });
+  it("logs every other reviewer action", async () => {
+    const c = await verified();
+    const id = await publish(c);
+    const n = await verified("nell@example.org", "Nell Reader");
+    const cid = (await (await post("/api/writings/comment", { slug: `my-song-${id}`, body: "x".repeat(120) }, { cookie: n })).json<{ comment: { id: number } }>()).comment.id;
+    const wid = (await env.DB.prepare("SELECT id FROM writers WHERE email = 'nell@example.org'").first<{ id: number }>())!.id;
+    await rev("comment/delete", { id: cid });
+    await rev("block", { writerId: wid, blocked: true });
+    await rev("block", { writerId: wid, blocked: false });
+    await rev("avatar/delete", { writerId: wid });
+    const p2 = await save(c, { title: "Second" });
+    await post("/write/api/piece/submit", { id: p2, agree: true }, { cookie: c });
+    await rev("decide", { id: p2, decision: "reject", note: "Too short" });
+    const all = await logs();
+    expect(all.map((x) => x.action)).toEqual(["approve", "comment_delete", "block", "unblock", "avatar_remove", "reject"]);
+    expect(all[1]).toMatchObject({ writing_id: id, writer_id: wid, comment_id: cid });
+    expect(all[1].summary).toBe("Deleted a comment by Nell Reader: " + "x".repeat(80));
+    expect(all[2]).toMatchObject({ writer_id: wid, writing_id: null });
+    expect(all[5].summary).toContain("Too short");
+    expect(all[5]).toMatchObject({ writing_id: p2 });
+    for (const x of all) expect(x.reviewer_name).toBe(await reviewerName(env, REV));
+  });
+  it("the public page says Edited after a reviewer edit, with no reviewer name or email", async () => {
+    const c = await verified();
+    const id = await publish(c), slug = `my-song-${id}`;
+    expect(await (await get(`/writings/${slug}`)).text()).not.toContain("Edited");
+    clock += 86_400_000 * 2;
+    await edit(id);
+    const page = await (await get(`/writings/${slug}`)).text();
+    expect(page).toContain(`Edited ${new Date(clock).toISOString().slice(0, 10)}`);
+    expect(page).not.toContain(REV);
+    const name = await reviewerName(env, REV);
+    if (name && name.length > 4) expect(page).not.toContain(name);
+    expect(page).not.toContain("fixed list");
   });
 });
 
