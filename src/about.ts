@@ -154,7 +154,7 @@ ${STYLE}
 
 <section aria-labelledby="people">
 <p class="kicker"><b>01</b> The people</p>
-<h2 id="people">Who the Paites are</h2>
+<h2 id="people">Who the Paites Are</h2>
 <p>The name <em>Paite</em> means “the people who marched”. It comes from <em>pai</em> (to march) and <em>te</em> (people, more than one).</p>
 <p>The Paites are one of the Zo (Zomi) peoples who live where India, Myanmar and Bangladesh meet. They are a recognised tribe in Manipur and in Mizoram. Most Paites live in Manipur. In Lamka, the main town of Churachandpur district, Paite is what you hear on the street and in the market.</p>
 <p>Paites started reading and writing early. Missionaries came in the 1800s, and schools and books came with them. That is why a language with about 79,000 speakers already has dictionaries, a grammar book, a university course and a daily radio programme.</p>
@@ -163,7 +163,7 @@ ${STYLE}
 
 <section aria-labelledby="language">
 <p class="kicker"><b>02</b> The language</p>
-<h2 id="language">What Paite is</h2>
+<h2 id="language">What Paite Is</h2>
 <p>Paite is an independent Tibeto-Burman language: a language of its own, from the same big family as Burmese and Tibetan. Most speakers live in Churachandpur district, Manipur. There are also Paite communities in Mizoram and Assam, and Paite families in Myanmar. The 2011 Census of India counted <strong>78,725 people whose mother tongue is Paite</strong>.</p>
 <p>Paite is a non-scheduled language of India, which means it is not on the Constitution’s list of official languages. Even so, All India Radio Imphal broadcasts in Paite every day. People have been writing Paite for more than a hundred years:</p>
 <ol class="timeline">
@@ -184,7 +184,7 @@ ${STYLE}
 
 <section aria-labelledby="why">
 <p class="kicker"><b>03</b> The gap</p>
-<h2 id="why">Why this site exists</h2>
+<h2 id="why">Why This Site Exists</h2>
 <p>You can write Paite on paper, but phones and computers do not help you with it. There is no spellchecker for Paite, no keyboard that guesses your next word, and no translation app.</p>
 <p>Tools like these are built from many sentences written in two languages side by side, so a computer can learn from them. For Paite, nobody has gathered those sentences yet. This site is gathering them.</p>
 <p class="note">So the problem is not a lack of speakers. Paite has plenty of those. It just needs its sentences written down in a form a computer can use, and that is something we can fix together.</p>
@@ -192,15 +192,15 @@ ${STYLE}
 
 <section aria-labelledby="verify">
 <p class="kicker"><b>04</b> How it works</p>
-<h2 id="verify">How a sentence gets checked</h2>
+<h2 id="verify">How a Sentence Gets Checked</h2>
 <ol class="steps">
-<li><h3>You send it</h3><p>You translate a sentence and say whether it is how people talk (<em>Gen Thoh</em>), how people write (<em>Gelh Thoh</em>), or both (<em>Anih In</em>). A quick check stops robots from sending answers.</p></li>
-<li><h3>A reviewer checks it</h3><p>Another Paite speaker reads your translation and compares it with the original. Nothing goes on the site before this check.</p></li>
-<li><h3>It joins the collection</h3><p>Once approved, your sentence joins the checked sentences, and it can be shown to the next person who comes to translate.</p></li>
+<li><h3>You Send It</h3><p>You translate a sentence and say whether it is how people talk (<em>Gen Thoh</em>), how people write (<em>Gelh Thoh</em>), or both (<em>Anih In</em>). A quick check stops robots from sending answers.</p></li>
+<li><h3>A Reviewer Checks It</h3><p>Another Paite speaker reads your translation and compares it with the original. Nothing goes on the site before this check.</p></li>
+<li><h3>It Joins the Collection</h3><p>Once approved, your sentence joins the checked sentences, and it can be shown to the next person who comes to translate.</p></li>
 </ol>
 <p>Sayings and idioms (<em>pau upa</em>) are checked the same way, in both directions. A reviewer approves each one before anyone sees it. No computer writes our Paite, and no computer decides what good Paite is.</p>
 
-<h3 style="margin-top:2rem">Where AI helps</h3>
+<h3 style="margin-top:2rem">Where AI Helps</h3>
 <p>We do use ${aiName ? `an AI program (${aiName})` : "an AI model"} behind the scenes. Part of what the coffee button pays for is this AI. It never writes, corrects or approves Paite. This is what it does:</p>
 <ul class="plain">
 <li>It suggests new everyday English sentences for people to translate.</li>
@@ -211,7 +211,7 @@ ${STYLE}
 <li>If there is no match and you ask for that line to be added, it makes sure your line is clear everyday English before it goes to people to translate.</li>
 </ul>
 
-<h3 style="margin-top:2rem">What we count</h3>
+<h3 style="margin-top:2rem">What We Count</h3>
 <p>To see whether the site is reaching people, it counts visits itself. There are no cookies, and no outside company sees anything. It notes:</p>
 <ul class="plain">
 <li>which page you opened, and which site or app the link came from;</li>
@@ -227,7 +227,7 @@ ${publicWiki ? `<h3 style="margin-top:2rem">Tongdot | Tongsan and the Paite Wiki
 
 <section aria-labelledby="open">
 <p class="kicker"><b>05</b> Open data</p>
-<h2 id="open">Free to use, and safe if this site ever stops</h2>
+<h2 id="open">Free to Use, and Safe if This Site Ever Stops</h2>
 <p>All of it is kept in two public places on GitHub. Every night, the site copies its newly checked sentences and voice recordings to the first one. The second one holds the code that runs this site.</p>
 <div class="cards">
 <a class="card2" href="https://github.com/khooptong-sudo/paite-open-language-data" target="_blank" rel="noopener"><small>The sentences, on GitHub</small><strong>khooptong-sudo/paite-open-language-data</strong><span>The checked sentences and voice recordings from this site, along with the Paite Bible, the checked word list, corrections and files ready for training translation tools.</span></a>
@@ -236,7 +236,7 @@ ${publicWiki ? `<h3 style="margin-top:2rem">Tongdot | Tongsan and the Paite Wiki
 <a class="card2" href="https://doi.org/10.5281/zenodo.23349155" target="_blank" rel="noopener"><small>Saved releases on Zenodo</small><strong>doi.org/10.5281/zenodo.23349155</strong><span>A permanent link you can cite. It always points to the newest release (now v1.2.0).</span></a>
 </div>
 
-<h3 id="rights" style="margin-top:2rem">What you may do with each part</h3>
+<h3 id="rights" style="margin-top:2rem">What You May Do with Each Part</h3>
 <p>Different parts have different rules. The <a href="https://github.com/khooptong-sudo/paite-open-language-data/blob/master/LICENSE" target="_blank" rel="noopener">LICENSE file</a> on GitHub has the full details. In short:</p>
 <dl class="rights">
 <dt>Checked sentences from this site <code>community/</code></dt>
@@ -260,7 +260,7 @@ ${publicWiki ? `<h3 style="margin-top:2rem">Tongdot | Tongsan and the Paite Wiki
 
 <section aria-labelledby="who">
 <p class="kicker"><b>06</b> The people behind it</p>
-<h2 id="who">Who runs this</h2>
+<h2 id="who">Who Runs This</h2>
 <p><a class="lab" href="https://lamkalabs.com" target="_blank" rel="noopener">Lamka <span>Labs</span></a> builds and looks after Paite Daily from Lamka, with five volunteer reviewers. It is not a company, and it has no funding. The reviewers give their time for free, and the running costs are paid out of pocket.</p>
 <p>This site carries no advertising and never will. Ads on a site for a small language would earn only a few dollars a month, and you would pay for them with your attention.</p>
 <p>If you would like to help with the running costs, there is a UPI code at the bottom of the page. It is completely optional.</p>

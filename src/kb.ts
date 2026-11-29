@@ -239,7 +239,7 @@ export async function listSources(env: Env, status: SourceStatus, limit = 200): 
 export async function getSource(env: Env, id: number): Promise<(Omit<SourceRow, "chunks"> & { chunks: { id: number; ordinal: number; locator: string | null; text: string }[] }) | null> {
   const row = await env.WIKI.prepare(`SELECT ${FIELDS} FROM kb_sources s WHERE s.id = ?1`).bind(id).first<SourceRow>();
   if (!row) return null;
-  const { results } = await env.WIKI.prepare("SELECT id, ordinal, locator, text FROM kb_chunks WHERE source_id = ?1 ORDER BY ordinal LIMIT 500")
+  const { results } = await env.WIKI.prepare("SELECT id, ordinal, locator, text FROM kb_chunks WHERE source_id = ?1 ORDER BY ordinal")
     .bind(id).all<{ id: number; ordinal: number; locator: string | null; text: string }>();
   return { ...row, chunks: results };
 }

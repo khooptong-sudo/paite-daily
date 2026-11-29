@@ -130,7 +130,7 @@ type Fail = { error: string; reason?: string };
 export async function draftArticle(env: Env, fetcher: typeof fetch, b: { title: unknown; topic: unknown }, who: { email: string }, now: number): Promise<{ id: number } | Fail> {
   const title = typeof b.title === "string" ? b.title.trim() : "";
   const topic = typeof b.topic === "string" ? b.topic.trim() : "";
-  if (title.length < 3 || title.length > 120 || topic.length < 3 || topic.length > 500) return { error: "bad_request" };
+  if (title.length < 3 || title.length > 120 || topic.length < 3) return { error: "bad_request" };
   if (!(await bump(env, `art:d:${new Date(now).toISOString().slice(0, 10)}`, ART.draftsPerDay))) return { error: "limited" };
   const lex = await lexicon(env);
   const hits = (await hybridSearch(env, expandTerms(title + " " + topic, lex), title + ". " + topic, 30)).hits;
@@ -356,13 +356,13 @@ export function renderWikiHow(): string {
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/wiki"><span aria-hidden="true">&larr;</span> Paite Wiki</a></div><h1>How the Paite Wiki Works</h1></header>
 <main class="gl wiki">
 <p>The Paite Wiki answers questions about Paite words, sayings, culture and history. It is not a search engine and not a chatbot that knows everything. It only uses what the Paite community has given and checked.</p>
-<h2>Where the knowledge comes from</h2>
+<h2>Where the Knowledge Comes From</h2>
 <ul>
 <li><strong>From Paite Daily.</strong> Every checked saying, every word in the word list, and every sentence pair a reviewer has verified. When something changes on Paite Daily, the wiki follows within minutes.</li>
 <li><strong>From books, articles and websites.</strong> A reviewer adds the text, and a second reviewer must approve it before the wiki can use it. Nobody approves their own.</li>
 <li><strong>Only with permission.</strong> Each source is marked with what we may do with it. Some may be quoted. Some may only be pointed to, never quoted. If a source asks us to take it down, its text is removed.</li>
 </ul>
-<h2>How a question gets answered</h2>
+<h2>How a Question Gets Answered</h2>
 <ol>
 <li><strong>The wiki looks for passages</strong> that match your question, by the words you use and by what they mean. It also looks for the Paite or English for your words, using our word list.</li>
 <li><strong>An AI writes a short answer in English, from those passages only.</strong> It may not add what it knows from elsewhere. If the passages do not answer your question, it says so instead of guessing.</li>
@@ -375,7 +375,7 @@ export function renderWikiHow(): string {
 If a check fails, you get no answer rather than a wrong one.</li>
 <li><strong>You see the answer with its sources,</strong> numbered, so you can read them yourself.</li>
 </ol>
-<h2>Human checks</h2>
+<h2>Human Checks</h2>
 <ul>
 <li><strong>You can tell us when an answer is wrong.</strong> Every answer asks "Was this right?". A reviewer reads every "no".</li>
 <li><strong>Unanswered questions are not wasted.</strong> When the wiki cannot answer, reviewers see the question. It tells us what is missing, so we know what to gather next.</li>
@@ -383,7 +383,7 @@ If a check fails, you get no answer rather than a wrong one.</li>
 </ul>
 <h2>Articles</h2>
 <p>Some topics have a full article. An AI drafts it from approved sources only, with the same checks as answers. A reviewer then reads and edits it, and a second reviewer publishes it. Each article says who checked it and when. If a source it relies on changes or is withdrawn, the article is taken down until it is checked again. Articles are free to share under CC BY 4.0.</p>
-<h2>What it will not do</h2>
+<h2>What It Will Not Do</h2>
 <ul>
 <li>Write or translate into Paite. For that, ask a Paite speaker, or add a sentence on Paite Daily.</li>
 <li>Answer from outside its sources, even when you ask it to.</li>

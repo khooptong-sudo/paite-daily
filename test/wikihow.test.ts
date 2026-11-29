@@ -17,7 +17,7 @@ describe("wiki how page", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("public, max-age=300");
     const html = await res.text();
-    for (const h of ["How the Paite Wiki Works", "How a question gets answered", "Human checks"]) expect(html).toContain(h);
+    for (const h of ["How the Paite Wiki Works", "How a Question Gets Answered", "Human Checks"]) expect(html).toContain(h);
     expect(html).toContain('<link rel="canonical" href="https://paite.lamkalabs.com/wiki/how">');
     for (const bad of ["DeepSeek", "Claude", "OpenAI", "kb_", "Vectorize", "300", "Zomi", "Tedim", "Chin", "Kuki"]) expect(html).not.toContain(bad);
   });

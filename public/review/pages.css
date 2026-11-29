@@ -49,3 +49,22 @@ body.rv .vote { font-size: .85rem; margin: 2px 0; }
 /* Pau Upa: the floating status toast. */
 body.rv .status { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; background: var(--fg); color: var(--bg); padding: 9px 16px; border-radius: 99px; font-size: .86rem; opacity: 0; transition: opacity .2s; z-index: 9; }
 body.rv .status.on { opacity: 1; }
+
+/* Collapsible cards on the wiki page */
+details.card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::marker { content: ""; }
+details.card > summary h2 { margin: 0; }
+details.card > summary::after { content: ""; width: 10px; height: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .2s; opacity: .7; flex: none; margin-right: 4px; }
+details.card[open] > summary::after { transform: rotate(-135deg); }
+details.card[open] > summary { margin-bottom: 12px; }
+.card .about { font-size: .92em; opacity: .9; margin: 4px 0 14px; padding: 10px 12px; border-left: 3px solid currentColor; border-radius: 4px; }
+.card .about p { margin: 4px 0; }
+@media (prefers-reduced-motion: reduce) { details.card > summary::after { transition: none; } }
+
+/* Long guide inside a wiki card */
+.card .guide { margin: 0 0 14px; }
+.card .guide > summary { cursor: pointer; font-weight: 600; }
+.card .guide h3 { font-size: 1em; margin: 14px 0 4px; }
+.card .guide ul, .card .guide ol { margin: 4px 0; padding-left: 1.3em; }
+.card .guide li { margin: 3px 0; }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import html from "../public/index.html?raw";
 
 // Raw-file checks on public/index.html (plan 022).
@@ -27,7 +27,7 @@ describe("calmer front page (raw html checks)", () => {
     const f0 = at('<form id="form"');
     const form = html.slice(f0, at("</form>", f0));
     const fold = form.slice(form.indexOf('<details class="more-box fold"'), form.indexOf("</details>"));
-    expect(fold).toContain("Add Details (optional)");
+    expect(fold).toContain("Add Details (Optional)");
     for (const k of ['id="explanation"', 'class="register"', 'id="place"']) expect(fold).toContain(k);
     expect(fold).toContain('value="both" checked');
     expect(form.indexOf("Add Details")).toBeLessThan(form.indexOf('id="send"'));

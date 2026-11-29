@@ -89,10 +89,9 @@
         ? el("p", null, el("a", { href: s.url, target: "_blank", rel: "noopener", text: s.url }))
         : el("p", { class: "meta", text: s.url }));
     }
-    for (const c of (s.chunks || []).slice(0, 20)) {
+    for (const c of (s.chunks || [])) {
       box.append(el("div", { class: "block" }, el("p", { class: "meta", text: c.locator || "#" + c.ordinal }), el("div", { class: "pre", text: c.text })));
     }
-    if ((s.chunks || []).length > 20) box.append(el("p", { class: "meta", text: "Showing the first 20 passages." }));
     const actions = el("div", { class: "row" });
     const done = async (r) => {
       if (r.ok) { await loadSources(); return; }
@@ -109,7 +108,7 @@
       const form = el("div");
       actions.append(el("button", { class: "danger", type: "button", text: "Withdraw", on: { click: () => {
         if (form.firstChild) return;
-        const reason = el("textarea", { maxlength: "500", "aria-label": "Reason", placeholder: "Reason (optional, at most 500 characters)" });
+        const reason = el("textarea", { "aria-label": "Reason", placeholder: "Reason (optional)" });
         form.append(reason, el("div", { class: "row" }, el("button", { class: "danger", type: "button", text: "Confirm withdraw", on: { click: async () => done(await call("/withdraw", { id: s.id, reason: reason.value.trim() || undefined })) } })));
       } } }));
       box.append(actions, form);
@@ -238,13 +237,13 @@
   const secArt = $("sec-articles");
   const artDraftMsg = el("div");
   const artTitle = el("input", { maxlength: "120" });
-  const artTopic = el("textarea", { maxlength: "500", rows: "3" });
+  const artTopic = el("textarea", { rows: "3" });
   const artDraftBtn = el("button", { class: "go", type: "button", text: "Draft" });
   const artList = el("div");
   const artView = el("div");
   secArt.append(
     el("p", { class: "eyebrow", text: "Draft with AI" }),
-    ...field("Article title", artTitle), ...field("Topic (what it should cover, at most 500 characters)", artTopic),
+    ...field("Article title", artTitle), ...field("Topic (what it should cover)", artTopic),
     el("div", { class: "row" }, artDraftBtn), artDraftMsg, artList, artView,
   );
   const STATUS_TEXT = { draft: "draft", pending: "waiting for another reviewer", published: "published", withdrawn: "withdrawn" };
@@ -272,7 +271,7 @@
     const e = r.data.error;
     note(artDraftMsg,
       e === "draft_failed" ? "The draft did not pass the checks (" + (r.data.reason || "unknown") + "). Try a narrower topic."
-      : e === "bad_request" ? "The title needs 3 to 120 characters and the topic 3 to 500."
+      : e === "bad_request" ? "The title needs 3 to 120 characters and the topic at least 3."
       : e === "limited" ? "The daily limit for drafts is used up. Try again tomorrow."
       : e === "no_passages" ? "No approved passages match this topic."
       : e === "no_ai" ? "The AI helper is not set up."
@@ -394,7 +393,7 @@
   const tRunPick = el("select", { "aria-label": "Earlier test runs" });
   const tReport = el("div");
   secTests.append(
-    el("p", { class: "eyebrow", text: "Add questions" }),
+    el("p", { class: "eyebrow", text: "Add Questions" }),
     ...field("Questions to add", tLines),
     el("div", { class: "row" }, tAddBtn, tAutoBtn, tAttackBtn), tAddMsg,
     el("p", { class: "eyebrow", text: "Questions" }), tList,

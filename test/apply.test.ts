@@ -140,7 +140,7 @@ describe("/api/apply", () => {
   it("contributors page hides the invitation while the endpoint and site key stay ready", async () => {
     const t = await (await call("/contributors")).text();
     expect(t).not.toContain("id=\"apply\"");
-    expect(t).not.toContain("Become a reviewer");
+    expect(t).not.toContain("Become a Reviewer");
     expect(t).toContain("data-sitekey=\"");
   });
 });

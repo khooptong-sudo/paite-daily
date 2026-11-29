@@ -331,7 +331,7 @@
         h("span", { class: "vz-sv" }, h("b", { text: num(st.visits) }), h("small", { text: `${Math.round((st.visits / top) * 100)}%` })),
         h("span", { class: "vz-sbar", "aria-hidden": "true" })));
     });
-    $("vz-funnel").replaceChildren(h("header", null, h("h3", null, "The contributor path", h("small", { text: "Visits that reach each step" }))), h("ol", { class: "vz-fun" }, steps));
+    $("vz-funnel").replaceChildren(h("header", null, h("h3", null, "The Contributor Path", h("small", { text: "Visits That Reach Each Step" }))), h("ol", { class: "vz-fun" }, steps));
   }
 
   function actions() {
@@ -343,7 +343,7 @@
     const items = data.actions;
     const top = Math.max(1, ...items.map((a) => a.hits));
     $("vz-actions").replaceChildren(
-      h("header", null, h("h3", null, "What they did", h("small", { text: "Beyond reading" }))),
+      h("header", null, h("h3", null, "What They Did", h("small", { text: "Beyond Reading" }))),
       h("ol", { class: "vz-rows vz-acts" }, items.length ? items.map((a) => h("li", { style: `--w:${(a.hits / top) * 100}%` },
         h("span", { class: "vz-bar", "aria-hidden": "true" }),
         h("span", { class: "vz-l" }, h("span", { class: "vz-lt", text: KINDS[a.key] || a.key }), h("small", { text: `${num(a.visits)} visits · ${num(a.visitors)} visitors` })),
@@ -355,7 +355,7 @@
 
   function heat() {
     const el = $("vz-heat");
-    const head = h("header", null, h("h3", null, "Rhythm of the week", h("small", { text: "When visits start, India time" })));
+    const head = h("header", null, h("h3", null, "Rhythm of the Week", h("small", { text: "When Visits Start, India Time" })));
     if (!data.heatmap) { el.replaceChildren(head, h("p", { class: "vz-empty", text: "Pick 7, 30 or 90 days to see the week." })); return; }
     const max = Math.max(1, ...data.heatmap.flat());
     const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -453,7 +453,7 @@
   function explorer() {
     const el = $("vz-explorer");
     el.replaceChildren(
-      h("header", null, h("h3", null, "Explorer", h("small", { text: "Any measure, sorted and searched; add a second to cross them" })),
+      h("header", null, h("h3", null, "Explorer", h("small", { text: "Any Measure, Sorted and Searched; Add a Second to Cross Them" })),
         h("div", { class: "vz-dl" }, h("a", { class: "vz-btn", href: exportUrl("table", ex.dim), download: "", text: "Download table (CSV)" }), h("a", { class: "vz-btn", href: exportUrl("visits"), download: "", text: "Download visits (CSV)" }))),
       h("div", { class: "vz-exctl" },
         select("Rows", ex.dim, (v) => { ex.dim = v; if (ex.dim2 === v || !PIVOTABLE.has(v)) ex.dim2 = ""; ex.pivot = null; explorer(); }),
@@ -511,7 +511,7 @@
     const sp = detail.speed;
     const any = SPEED.some(([k]) => sp[k].n);
     putKids($("vz-speed"),
-      h("header", null, h("h3", null, "Speed", h("small", { text: "What people felt; the figures are about, from coarse buckets" }))),
+      h("header", null, h("h3", null, "Speed", h("small", { text: "What People Felt; the Figures Are About, from Coarse Buckets" }))),
       any ? h("ul", { class: "vz-sp" }, SPEED.filter(([k]) => sp[k].n).map(([k, name, what]) => {
         const x = sp[k];
         const dev = Object.entries(x.byDevice).map(([d, y]) => `${cap(d)} about ${fmtV(k, y.p75)}`).join(" · ");
@@ -520,7 +520,7 @@
           tri(x),
           h("small", { class: "vz-spn", text: `${what}. Good ${x.good}% · Needs work ${x.needs}% · Poor ${x.poor}% · ${num(x.n)} page views${dev ? ` · ${dev}` : ""}` }));
       })) : h("p", { class: "vz-empty", text: "No speed readings yet in this period. They arrive as pages are left." }),
-      detail.slowPages.length ? h("div", { class: "vz-slow" }, h("h4", { text: "Slowest pages, by largest paint" }), h("ol", { class: "vz-rows" }, detail.slowPages.map((p) => h("li", { class: "vz-flat" },
+      detail.slowPages.length ? h("div", { class: "vz-slow" }, h("h4", { text: "Slowest Pages, by Largest Paint" }), h("ol", { class: "vz-rows" }, detail.slowPages.map((p) => h("li", { class: "vz-flat" },
         h("span", { class: "vz-l" }, h("span", { class: "vz-lt", text: pageName(p.page) }), h("small", { text: `${p.page} · ${num(p.n)} page views` })),
         h("span", { class: "vz-v", text: `about ${fmtV("lcp", p.p75)}` }), h("span", { class: "vz-p", text: "" }))))) : null);
   }
@@ -586,7 +586,7 @@
     const list = before ? $("vz-vlist") : h("ol", { class: "vz-vlist", id: "vz-vlist" });
     if (!before) {
       more = h("button", { type: "button", class: "vz-more", text: "Show more visits" });
-      $("vz-visits").replaceChildren(h("header", null, h("h3", null, "Recent visits", h("small", { text: "Open one to see its path" }))), list, more);
+      $("vz-visits").replaceChildren(h("header", null, h("h3", null, "Recent Visits", h("small", { text: "Open One to See Its Path" }))), list, more);
     }
     if (!d.visits.length && !before) list.append(h("li", { class: "vz-empty", text: "No visits in the last 30 days." }));
     list.append(...d.visits.map((v) => visitRow(v, false)));
@@ -601,7 +601,7 @@
       const d = await r.json();
       $("vz-now").textContent = num(d.count);
       $("vz-live").classList.toggle("on", d.count > 0);
-      $("vz-livepanel").replaceChildren(h("header", null, h("h3", null, "Right now", h("small", { text: "Last five minutes, refreshed every 20 seconds" }))),
+      $("vz-livepanel").replaceChildren(h("header", null, h("h3", null, "Right Now", h("small", { text: "Last Five Minutes, Refreshed Every 20 Seconds" }))),
         d.visits.length ? h("ol", { class: "vz-vlist" }, d.visits.map((v) => visitRow(v, true))) : h("p", { class: "vz-empty", text: "Nobody on the site this minute." }));
     } catch {}
   }

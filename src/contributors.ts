@@ -160,20 +160,20 @@ export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="
     // Past the top ten: one box, names and scores only, folded until asked for.
     const more = xs.slice(TOP);
     const folded = more.length
-      ? `<details class="more"><summary><span data-s="moreContributors">More contributors</span><span class="cnt">${more.length}</span></summary><ol class="pack">${more.map((x, i) => `<li><span class="rk">${i + TOP + 1}</span><span class="nm">${esc(x.name)}</span><span class="sc">${x.n}</span></li>`).join("")}</ol></details>`
+      ? `<details class="more"><summary><span data-s="moreContributors">More Contributors</span><span class="cnt">${more.length}</span></summary><ol class="pack">${more.map((x, i) => `<li><span class="rk">${i + TOP + 1}</span><span class="nm">${esc(x.name)}</span><span class="sc">${x.n}</span></li>`).join("")}</ol></details>`
       : "";
     return `<ol class="podium">${podium}</ol>${rest ? `<ol class="rows" start="4">${rest}</ol>` : ""}${folded}`;
   };
   const reviewers = (xs: Row[]) => xs.length
     ? `<h3 data-s="reviewers">Reviewers</h3><ol class="rows">${xs.map((x, i) => `<li style="--i:${i}">${SEAL}<span class="nm">${esc(x.name)}</span>${count(x.n, "reviewed", "reviewed")}</li>`).join("")}</ol>`
     : "";
-  const view = (k: "thisWeek" | "allTime") => `<section class="view" data-view="${k}" aria-labelledby="h-${k}"><h2 id="h-${k}" data-s="${k}">${k === "thisWeek" ? "This week" : "All time"}</h2>${contributors(d[k].contributors, k === "thisWeek" ? "emptyWeek" : "emptyAll")}${reviewers(d[k].reviewers)}</section>`;
+  const view = (k: "thisWeek" | "allTime") => `<section class="view" data-view="${k}" aria-labelledby="h-${k}"><h2 id="h-${k}" data-s="${k}">${k === "thisWeek" ? "This Week" : "All Time"}</h2>${contributors(d[k].contributors, k === "thisWeek" ? "emptyWeek" : "emptyAll")}${reviewers(d[k].reviewers)}</section>`;
   const wall = names.length
-    ? `<section class="wall-sec" id="wall" aria-labelledby="h-wall"><p class="wk">Kipahthu Aw &middot; With thanks</p><h2 id="h-wall">The people who wove this</h2><p class="ws"><b>${names.length}</b> ${names.length === 1 ? "person has" : "people have"} given their Paite to this site. Every name, A&nbsp;to&nbsp;Z.</p><p class="wall">${names.map((n) => `<span>${esc(n)}</span>`).join(" ")}</p></section>`
+    ? `<section class="wall-sec" id="wall" aria-labelledby="h-wall"><p class="wk">Kipahthu Aw &middot; With Thanks</p><h2 id="h-wall">The People Who Wove This</h2><p class="ws"><b>${names.length}</b> ${names.length === 1 ? "person has" : "people have"} given their Paite to this site. Every name, A&nbsp;to&nbsp;Z.</p><p class="wall">${names.map((n) => `<span>${esc(n)}</span>`).join(" ")}</p></section>`
     : "";
   const start = d.thisWeek.contributors.length + d.thisWeek.reviewers.length ? "thisWeek" : "allTime";
   // Kept whole so the invitation can come back with one flag, but not shown for now.
-  const applyCard = `<section class="card apply" aria-labelledby="h-apply"><h2 id="h-apply" data-s="applyTitle">Become a reviewer</h2><p data-s="applyNote">Reviewers check translations. Tell us who you are.</p>
+  const applyCard = `<section class="card apply" aria-labelledby="h-apply"><h2 id="h-apply" data-s="applyTitle">Become a Reviewer</h2><p data-s="applyNote">Reviewers check translations. Tell us who you are.</p>
 <form id="apply" novalidate>
 <label><span data-s="applyName">Your name</span><input name="name" required maxlength="80" autocomplete="name"></label>
 <label><span data-s="applyEmail">Your email</span><input name="email" type="email" required maxlength="120" autocomplete="email"></label>

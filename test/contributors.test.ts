@@ -91,7 +91,7 @@ describe("contributors", () => {
     expect(rows.split("</ol>")[0]).toContain('<span class="rk">10</span><span class="nm">C10');
     // ranks 11 to 13 only, each with its score
     expect(names).toEqual(["C11:10", "C12:9", "C13:8"]);
-    expect(page).not.toContain("Become a reviewer");
+    expect(page).not.toContain("Become a Reviewer");
     expect(page).not.toContain('id="apply"');
     expect(page).not.toContain("challenges.cloudflare.com/turnstile");
   });

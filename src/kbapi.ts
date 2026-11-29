@@ -74,7 +74,7 @@ export async function handleWikiApi(
     if (!isId(b.id)) return json({ error: "bad_request" }, 400);
     let reason: string | null = null;
     if (b.reason !== undefined && b.reason !== null && b.reason !== "") {
-      reason = cleanText(b.reason, 500);
+      reason = cleanText(b.reason, MAX_TEXT);
       if (!reason) return json({ error: "bad_request" }, 400);
     }
     const r = await withdrawSource(env, b.id, who, reason, now);
