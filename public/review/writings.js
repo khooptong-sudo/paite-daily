@@ -1,4 +1,4 @@
-// Reviewer page for Writings: the approval queue, comment moderation and blocking writers.
+// Reviewer page for Laikung Pa'n: the approval queue, comment moderation and blocking writers.
 // DOM building with textContent only. The one innerHTML use is Marks.renderMarks output (it escapes first).
 (() => {
   "use strict";

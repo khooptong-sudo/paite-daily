@@ -64,7 +64,7 @@ window.STRINGS = {
   gotIt: { pai: "Awle, Theisiam", en: "Got it" },
   invite: { pai: "", en: "Send to a Friend" },
   inviteText: { pai: "", en: "Help write Paite into the future. One sentence a day:" },
-  writingsTitle: { pai: "", en: "Writings" },
+  writingsTitle: { pai: "Laikung Pa'n", en: "Laikung Pa'n" },
   writingsSub: { pai: "", en: "Articles, poems and notes by the Paite community" },
   glossaryTitle: { pai: "Paite Kammal Kaihkhawm", en: "Paite Word List" },
   getApp: { pai: "", en: "Get the Android App" },

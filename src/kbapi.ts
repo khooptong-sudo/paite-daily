@@ -62,7 +62,47 @@ export async function handleWikiApi(
       chunks = ok;
     }
     const id = await addSource(env, s, who.email, now);
-    return json({ id, chunks: await addAll(env, id, chunks) });
+    const added = await addAll(env, id, chunks);
+    if (isId(b.draftId)) await env.WIKI.prepare("DELETE FROM kb_source_drafts WHERE id = ?1 AND owner = ?2").bind(b.draftId, who.email).run();
+    return json({ id, chunks: added });
+  }
+  // Drafts of the Add a Source form: private to the reviewer who saved them, never read by the wiki.
+  if (sub === "/source-drafts" && method === "GET") {
+    const rows = (await env.WIKI.prepare("SELECT id, fields, updated_at FROM kb_source_drafts WHERE owner = ?1 ORDER BY updated_at DESC, id DESC").bind(who.email).all<{ id: number; fields: string; updated_at: number }>()).results;
+    return json({ drafts: rows.map((r) => { const f = JSON.parse(r.fields); return { id: r.id, title: f.title ?? "", kind: f.kind ?? "", chars: (f.text ?? "").length, updatedAt: r.updated_at }; }) });
+  }
+  if (sub === "/source-draft" && method === "GET") {
+    const id = Number(q.get("id"));
+    const r = isId(id) ? await env.WIKI.prepare("SELECT id, fields, updated_at FROM kb_source_drafts WHERE id = ?1 AND owner = ?2").bind(id, who.email).first<{ id: number; fields: string; updated_at: number }>() : null;
+    if (!r) return json({ error: "not_found" }, 404);
+    return json({ draft: { id: r.id, fields: JSON.parse(r.fields), updatedAt: r.updated_at } });
+  }
+  if (sub === "/source-draft/save" && method === "POST") {
+    const f = b.fields;
+    if (!f || typeof f !== "object" || Array.isArray(f) || (b.id !== undefined && !isId(b.id))) return json({ error: "bad_request" }, 400);
+    const caps: Record<string, number> = { kind: 20, rights: 20, title: 300, author: 200, publisher: 200, year: 20, url: 2000, language: 20, rightsNote: 1000, text: MAX_TEXT };
+    const clean: Record<string, string> = {};
+    for (const [k, max] of Object.entries(caps)) {
+      const v = (f as Record<string, unknown>)[k];
+      if (v === undefined || v === null) continue;
+      if (typeof v !== "string" || v.length > max) return json({ error: "bad_request" }, 400);
+      clean[k] = v;
+    }
+    const fields = JSON.stringify(clean);
+    if (b.id !== undefined) {
+      const r = await env.WIKI.prepare("UPDATE kb_source_drafts SET fields = ?1, updated_at = ?2 WHERE id = ?3 AND owner = ?4").bind(fields, now, b.id, who.email).run();
+      if (!r.meta.changes) return json({ error: "not_found" }, 404);
+      return json({ id: b.id, updatedAt: now });
+    }
+    const n = await env.WIKI.prepare("SELECT COUNT(*) AS n FROM kb_source_drafts WHERE owner = ?1").bind(who.email).first<{ n: number }>();
+    if ((n?.n ?? 0) >= 50) return json({ error: "too_many_drafts" }, 409);
+    const row = await env.WIKI.prepare("INSERT INTO kb_source_drafts (owner, fields, created_at, updated_at) VALUES (?1, ?2, ?3, ?3) RETURNING id").bind(who.email, fields, now).first<{ id: number }>();
+    return json({ id: row!.id, updatedAt: now });
+  }
+  if (sub === "/source-draft/delete" && method === "POST") {
+    if (!isId(b.id)) return json({ error: "bad_request" }, 400);
+    const r = await env.WIKI.prepare("DELETE FROM kb_source_drafts WHERE id = ?1 AND owner = ?2").bind(b.id, who.email).run();
+    return r.meta.changes ? json({ ok: true }) : json({ error: "not_found" }, 404);
   }
   if (sub === "/sync" && method === "POST") return json({ result: await syncSiteSources(env, now) });
   if (sub === "/decide" && method === "POST") {

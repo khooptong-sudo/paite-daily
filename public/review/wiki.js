@@ -133,23 +133,129 @@
   const inputs = { title: el("input", { maxlength: "300" }), author: el("input", { maxlength: "200" }), publisher: el("input", { maxlength: "200" }), year: el("input", { maxlength: "20" }), url: el("input", { type: "url", placeholder: "https://" }), language: pick([["mixed", "Paite and English"], ["en", "English"], ["pck", "Paite"]]), rightsNote: el("input", { maxlength: "1000" }), text: el("textarea", { rows: "8" }) };
   const addMsg = el("div");
   const addBtn = el("button", { class: "go", type: "button", text: "Add source" });
+  const saveBtn = el("button", { type: "button", text: "Save draft" });
+  const draftStatus = el("p", { class: "meta", "aria-live": "polite" });
+  const draftList = el("div");
+  const restoreBox = el("div");
   secAdd.append(
+    el("h3", { text: "Your Drafts" }), draftList, restoreBox,
     ...field("Kind", kind), ...field("Rights", rights), rightsHelp,
     ...field("Title", inputs.title), ...field("Author", inputs.author), ...field("Publisher", inputs.publisher), ...field("Year", inputs.year),
     ...field("URL", inputs.url), ...field("Language", inputs.language), ...field("Rights note", inputs.rightsNote), ...field("Text (pasted)", inputs.text),
-    el("div", { class: "row" }, addBtn), addMsg,
+    el("div", { class: "row" }, addBtn, saveBtn), draftStatus, addMsg,
   );
+
+  // Drafts: saved on the server (private to this reviewer) so work can go on later from any device.
+  const FIELD_KEYS = ["kind", "rights", "title", "author", "publisher", "year", "url", "language", "rightsNote", "text"];
+  const TYPED_KEYS = ["title", "author", "publisher", "year", "url", "rightsNote", "text"];
+  const ctl = { kind, rights, ...inputs };
+  const BACKUP = "paite.wikiAddSource";
+  let draftId = null, dirty = false, saving = false, again = false, timer = 0;
+  const readForm = () => Object.fromEntries(FIELD_KEYS.map((k) => [k, ctl[k].value]));
+  const hasContent = () => TYPED_KEYS.some((k) => ctl[k].value.trim());
+  function fillForm(f) {
+    for (const k of FIELD_KEYS) {
+      if (typeof f[k] !== "string") continue;
+      ctl[k].value = f[k];
+      ctl[k].dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    rightsHelp.textContent = RIGHTS_HELP[rights.value] || "";
+  }
+  const backup = (saved) => { try { localStorage.setItem(BACKUP, JSON.stringify({ fields: readForm(), id: draftId, at: Date.now(), saved: !!saved })); } catch { /* storage unavailable */ } };
+  const unbackup = () => { try { localStorage.removeItem(BACKUP); } catch { /* storage unavailable */ } };
+  const timeText = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+  async function saveDraft() {
+    clearTimeout(timer);
+    if (saving) { again = true; return; }
+    saving = true; again = false;
+    draftStatus.textContent = "Saving…";
+    const sent = JSON.stringify(readForm());
+    const r = await call("/source-draft/save", { id: draftId ?? undefined, fields: JSON.parse(sent) });
+    saving = false;
+    if (!r.ok) {
+      draftStatus.textContent = "Not saved: " + (r.data.error === "too_many_drafts" ? "you have 50 drafts; delete some first." : r.status === 0 ? "no connection." : problem(r));
+      return;
+    }
+    draftId = r.data.id;
+    if (JSON.stringify(readForm()) === sent) { dirty = false; backup(true); } else dirty = true;
+    draftStatus.textContent = "Saved " + timeText(r.data.updatedAt);
+    if (again || dirty) schedule();
+    loadDrafts();
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(saveDraft, 20000); }
+  function changed() {
+    dirty = true;
+    backup(false);
+    if (draftId || hasContent()) schedule();
+  }
+  for (const c of Object.values(ctl)) { c.addEventListener("input", changed); c.addEventListener("change", changed); }
+  saveBtn.addEventListener("click", () => {
+    if (!hasContent() && !draftId) { draftStatus.textContent = "Not saved: nothing to save yet."; return; }
+    saveDraft();
+  });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && dirty && (draftId || hasContent())) saveDraft(); });
+  addEventListener("beforeunload", (e) => { if (dirty && hasContent()) { e.preventDefault(); e.returnValue = ""; } });
+
+  async function loadDrafts() {
+    const r = await call("/source-drafts");
+    clear(draftList);
+    if (!r.ok) { note(draftList, problem(r)); return; }
+    if (!r.data.drafts.length) { draftList.append(el("p", { class: "empty", text: "No drafts." })); return; }
+    for (const d of r.data.drafts) {
+      const meta = [KIND_TEXT[d.kind] || d.kind, d.chars.toLocaleString() + " characters", "saved " + new Date(d.updatedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })].filter(Boolean).join(" · ");
+      const row = el("div", { class: "item" }, el("p", { class: "title", text: d.title || "Untitled" }), el("p", { class: "meta", text: meta }));
+      row.append(el("div", { class: "row" },
+        el("button", { type: "button", text: "Open", on: { click: async () => {
+          const g = await call("/source-draft?id=" + d.id);
+          if (!g.ok) { note(row, problem(g)); return; }
+          clearTimeout(timer);
+          fillForm(g.data.draft.fields);
+          clearTimeout(timer); draftId = g.data.draft.id; dirty = false; clear(restoreBox); clear(addMsg);
+          backup(true);
+          draftStatus.textContent = "Saved " + timeText(g.data.draft.updatedAt);
+        } } }),
+        el("button", { class: "danger", type: "button", text: "Delete", on: { click: async () => {
+          if (!confirm("Delete this draft?")) return;
+          const x = await call("/source-draft/delete", { id: d.id });
+          if (!x.ok && x.data.error !== "not_found") { note(row, problem(x)); return; }
+          if (draftId === d.id) { draftId = null; dirty = hasContent(); }
+          loadDrafts();
+        } } }),
+      ));
+      draftList.append(row);
+    }
+  }
+
+  // A backup kept on this device is offered back when its last change never reached the server.
+  try {
+    const b = JSON.parse(localStorage.getItem(BACKUP) || "null");
+    if (b && b.fields && !b.saved && TYPED_KEYS.some((k) => typeof b.fields[k] === "string" && b.fields[k].trim())) {
+      restoreBox.append(el("div", { class: "block" },
+        el("p", { text: "There is unsaved text from this device (" + new Date(b.at).toLocaleString() + ")." }),
+        el("div", { class: "row" },
+          el("button", { type: "button", text: "Restore unsaved text from this device", on: { click: () => { fillForm(b.fields); draftId = b.id || null; dirty = true; clear(restoreBox); schedule(); } } }),
+          el("button", { type: "button", text: "Discard", on: { click: () => { unbackup(); clear(restoreBox); } } }),
+        )));
+    }
+  } catch { /* unreadable backup */ }
+  loadDrafts();
+
   addBtn.addEventListener("click", async () => {
     const body = { kind: kind.value, rights: rights.value, language: inputs.language.value };
     for (const k of ["title", "author", "publisher", "year", "url", "rightsNote"]) if (inputs[k].value.trim()) body[k] = inputs[k].value.trim();
     if (inputs.text.value.trim()) body.text = inputs.text.value;
+    if (draftId) body.draftId = draftId;
     addBtn.disabled = true;
+    clearTimeout(timer);
     const r = await call("/source", body);
     addBtn.disabled = false;
     clear(addMsg);
-    if (!r.ok) { note(addMsg, r.data.error === "bad_request" ? "Check the fields: kind, rights and title are needed; the URL must start with http." : problem(r)); return; }
+    if (!r.ok) { note(addMsg, r.data.error === "bad_request" ? "Check the fields: kind, rights and title are needed; the URL must start with http." : problem(r)); if (dirty) schedule(); return; }
     note(addMsg, "Added. Another reviewer must approve it.", true);
-    for (const k of ["title", "author", "publisher", "year", "url", "rightsNote", "text"]) inputs[k].value = "";
+    for (const k of TYPED_KEYS) { inputs[k].value = ""; inputs[k].dispatchEvent(new Event("input", { bubbles: true })); }
+    clearTimeout(timer); draftId = null; dirty = false; unbackup(); clear(restoreBox); draftStatus.textContent = "";
+    loadDrafts();
     picker.value = "pending";
     loadSources();
   });

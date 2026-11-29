@@ -10,7 +10,7 @@ import { addressKey, placeOf, visitorCode } from "./visitors";
 import { istDay } from "./wordofday";
 
 /**
- * Writings: pieces by community writers. Writer routes (/write/api/...) get a signed-in writer from
+ * Laikung Pa'n: pieces by community writers. Writer routes (/write/api/...) get a signed-in writer from
  * writer.ts; reviewer routes (/review/api/writings/...) are called from review.ts after its own checks;
  * the public pages and the read and comment endpoints need no sign-in. See plans/writings.md.
  */
@@ -334,8 +334,8 @@ export async function renderWritings(env: Env, url: URL, now: number): Promise<s
     const tabs = ["", ...KINDS].map((x) => `<a href="${q(x, 1)}"${x === k ? ' aria-current="true"' : ""}>${x ? (x === "story" ? "Stories" : KIND_LABEL[x] + "s") : "All"}</a>`).join("");
     const cards = results.slice(0, PAGE).map((c) => card(c)).join("\n") || '<p class="wempty">Nothing here yet.</p>';
     const nav = `${page > 1 ? `<a href="${q(k, page - 1)}">&larr; Newer</a>` : ""}${results.length > PAGE ? `<a href="${q(k, page + 1)}">Older &rarr;</a>` : ""}`;
-    return shell("Writings · Paite Daily", "Articles, poems and notes by the Paite community.", `${SITE}/writings`,
-      `${head("/", "Paite Daily", "Writings", '<p>Articles, poems and notes by the Paite community</p>')}
+    return shell("Laikung Pa'n · Paite Daily", "Articles, poems and notes by the Paite community.", `${SITE}/writings`,
+      `${head("/", "Paite Daily", "Laikung Pa'n", '<p>Articles, poems and notes by the Paite community</p>')}
 <main class="gl wl"><nav class="wtabs" aria-label="Kind">${tabs}</nav>
 ${cards}
 <nav class="wpager">${nav}</nav>
@@ -346,8 +346,8 @@ ${cards}
     const w = await env.DB.prepare("SELECT id, name, bio FROM writers WHERE slug = ?1").bind(by[1]).first<{ id: number; name: string; bio: string | null }>();
     if (!w) return null;
     const { results } = await env.DB.prepare(`${CARD_SQL} AND w.writer_id = ?1 ORDER BY w.published_at DESC, w.id DESC LIMIT 200`).bind(w.id).all<Card>();
-    return shell(`${w.name} · Writings · Paite Daily`, w.bio ?? `Writings by ${w.name} on Paite Daily.`, `${SITE}${p}`,
-      `${head("/writings", "Writings", esc(w.name))}
+    return shell(`${w.name} · Laikung Pa'n · Paite Daily`, w.bio ?? `Laikung Pa'n by ${w.name} on Paite Daily.`, `${SITE}${p}`,
+      `${head("/writings", "Laikung Pa'n", esc(w.name))}
 <main class="gl wl">${w.bio ? `<p class="wbio">${esc(w.bio)}</p>` : ""}
 ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No published writing yet.</p>'}</main>`);
   }
@@ -359,7 +359,7 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
   const { results: cs } = await env.DB.prepare("SELECT name, body, created_at FROM writing_comments WHERE writing_id = ?1 AND deleted_at IS NULL ORDER BY created_at, id").bind(c.id).all<{ name: string; body: string; created_at: number }>();
   const comments = cs.map((x) => `<li><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${renderMarks(x.body, { block: false })}</p></li>`).join("\n");
   const plainTitle = plainMarks(c.title);
-  const body = `${head("/writings", "Writings", renderMarks(c.title, { block: false }))}
+  const body = `${head("/writings", "Laikung Pa'n", renderMarks(c.title, { block: false }))}
 <main class="gl wl" data-slug="${esc(c.slug)}">
 <p class="wmeta">${esc(KIND_LABEL[c.kind] ?? c.kind)} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
