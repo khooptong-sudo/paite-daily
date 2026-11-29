@@ -2,6 +2,7 @@ import { buildScenes, matchChat, recordWant } from "./chat";
 import { handleApply, hashIp } from "./apply";
 import { reviewerName } from "./access";
 import { ask, flagAnswer } from "./kbask";
+import { converse, correct } from "./converse";
 import { getGoal } from "./goal";
 import { contributorOfTheDay } from "./today";
 import { badgeFor, getContributors } from "./contributors";
@@ -73,6 +74,13 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
   if (pathname === "/api/chat/want" && req.method === "POST") {
     const b = await body(req);
     return (await recordWant(env, b.q)) ? json({ ok: true }) : json({ error: "bad_request" }, 400);
+  }
+
+  // The AI-led chat: works with or without the wiki being public. Same visitor key as /api/ask.
+  if ((pathname === "/api/converse" || pathname === "/api/converse/correct") && req.method === "POST") {
+    const b = await body(req);
+    const key = "ip:" + (await hashIp(req.headers.get("CF-Connecting-IP") ?? "unknown", env.SESSION_SECRET));
+    return pathname === "/api/converse" ? converse(env, deps.fetch ?? fetch, b, key, deps.now()) : correct(env, b, key, deps.now());
   }
 
   // Which ask endpoint this visitor may use: everyone once WIKI_PUBLIC is "1", before that signed-in reviewers only.

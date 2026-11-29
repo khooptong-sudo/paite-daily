@@ -23,7 +23,7 @@ const SCENES: { key: string; label: string; lines: string[] }[] = [
 ];
 
 /** Compared without case, punctuation or doubled spaces. */
-const key = (s: string) => normaliseEnglish(s).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, " ").replace(/\s+/g, " ").trim();
+export const key = (s: string) => normaliseEnglish(s).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, " ").replace(/\s+/g, " ").trim();
 
 // Words that carry no meaning on their own; matching on them produces noise.
 // Question words stay in: "how much is this" must not collapse to nothing. Pronouns and "not"
@@ -32,7 +32,7 @@ export const STOP = new Set(
   "a an the is are am was were be been being do does did done to of in on at for from by with and or but if this that these those have has had can could will would should shall may might must please there here".split(" "),
 );
 
-const tokens = (s: string) => key(s).split(" ").filter((w) => w && !STOP.has(w));
+export const tokens = (s: string) => key(s).split(" ").filter((w) => w && !STOP.has(w));
 const NEG = ["not", "no", "never", "don't", "doesn't", "didn't", "isn't", "aren't", "can't", "won't", "nothing", "nobody"];
 
 /**
@@ -40,7 +40,7 @@ const NEG = ["not", "no", "never", "don't", "doesn't", "didn't", "isn't", "aren'
  * no untranslated leftovers, no "either/or" strings.
  */
 // audio: the newest accepted recording of the line, played from /audio/<id>.
-const PAIRS = `SELECT s.english, ${finalPaite("a")} AS paite,
+const PAIRS = `SELECT s.id, s.english, ${finalPaite("a")} AS paite,
     (SELECT rc.id FROM recordings rc WHERE rc.sentence_id = s.id AND rc.status = 'accepted' ORDER BY rc.id DESC LIMIT 1) AS audio
   FROM sentences s
   JOIN answers a ON a.id = (SELECT r.accepted_answer_id FROM reviews r
@@ -48,7 +48,7 @@ const PAIRS = `SELECT s.english, ${finalPaite("a")} AS paite,
                               ORDER BY r.id DESC LIMIT 1)
   WHERE s.status = 'verified'`;
 
-export type Pair = { english: string; paite: string; audio: number | null };
+export type Pair = { id: number; english: string; paite: string; audio: number | null };
 
 export async function verifiedPairs(env: Env): Promise<Pair[]> {
   const { results } = await env.DB.prepare(PAIRS).all<Pair>();
@@ -56,7 +56,7 @@ export async function verifiedPairs(env: Env): Promise<Pair[]> {
   // means two alternatives were accepted at once. Neither belongs in a demo.
   return (results ?? [])
     .filter((p) => key(p.paite) !== key(p.english) && !p.paite.includes("/") && (p.paite.match(/\?/g) ?? []).length <= 1)
-    .map((p) => ({ english: cap(p.english), paite: cap(p.paite), audio: p.audio }));
+    .map((p) => ({ id: p.id, english: cap(p.english), paite: cap(p.paite), audio: p.audio }));
 }
 
 export async function buildScenes(env: Env): Promise<Scene[]> {

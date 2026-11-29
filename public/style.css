@@ -237,6 +237,24 @@ body:has(.foot .reach) { padding-bottom: 0; }
 .chat-body { display: grid; gap: 16px; margin-top: 16px; }
 @media (prefers-reduced-motion: reduce) { .chat-chev { transition: none; } }
 .want { display: block; margin-top: 6px; background: none; border: 0; padding: 0; color: var(--fg); font: inherit; font-size: .9rem; text-decoration: underline; cursor: pointer; }
+/* AI conversation (chat.js): reply bubbles, badges, inline correction form. */
+.convo { display: grid; gap: 9px; }
+.convo .bub { display: grid; gap: 6px; }
+.convo .part-en { margin: 0; font-size: .92rem; }
+.badge { display: inline-block; justify-self: start; font-size: .72rem; padding: .15em .6em; border-radius: 1em; border: 1px solid var(--fg); color: var(--fg); }
+.badge.ok { background: var(--accent); color: var(--accent-fg); }
+.badge.warn { border-style: dashed; background: transparent; }
+.fix { background: none; border: 0; padding: 0 .4em; min-height: 44px; min-width: 44px; justify-self: start; color: var(--fg); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+.fix-form { display: grid; gap: 6px; }
+.fix-form label { font-size: .78rem; color: var(--muted); }
+.fix-form textarea { width: 100%; box-sizing: border-box; min-height: 44px; font: inherit; }
+.fix-form button { min-height: 44px; min-width: 44px; justify-self: start; }
+.convo .srcs { font-size: .78rem; color: var(--muted); margin: 0; }
+.convo .srcs a { color: var(--fg); }
+.chat-left { font-size: .8rem; color: var(--muted); margin: 0; }
+.convo .turn { animation: convo-in .2s ease-out; }
+@keyframes convo-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .convo .turn { animation: none; } }
 .chat-note .answer { display: grid; gap: 2px; padding: .6em .85em; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
 .chat-note .answer .pai { font: 400 1.15rem/1.35 var(--display); color: var(--fg); }
 .chat-note .answer .eng { font-size: .84rem; color: var(--muted); }
