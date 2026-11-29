@@ -4,7 +4,7 @@
 CREATE TABLE chat_replies (
   id INTEGER PRIMARY KEY,
   visitor_key TEXT NOT NULL,
-  mode TEXT NOT NULL CHECK (mode IN ('line', 'ask')),
+  mode TEXT NOT NULL CHECK (mode IN ('line', 'ask', 'chat')),
   q TEXT NOT NULL,
   parts_json TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))

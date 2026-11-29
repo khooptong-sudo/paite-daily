@@ -48,7 +48,7 @@ function topPairs(all: Pair[], text: string, n: number): Pair[] {
 export async function converse(env: Env, fetcher: typeof fetch, b: Record<string, unknown>, visitor: string, now: number): Promise<Response> {
   const q = typeof b.q === "string" ? b.q.normalize("NFC").trim() : "";
   const mode = b.mode;
-  if ((mode !== "line" && mode !== "ask") || q.length < 1 || q.length > 300 || (b.history !== undefined && !Array.isArray(b.history))) return json({ error: "bad_request" }, 400);
+  if ((mode !== "line" && mode !== "ask" && mode !== "chat") || q.length < 1 || q.length > 300 || (b.history !== undefined && !Array.isArray(b.history))) return json({ error: "bad_request" }, 400);
   const history: Turn[] = (Array.isArray(b.history) ? b.history : []).slice(-8)
     .filter((h: any) => h && (h.who === "me" || h.who === "ai") && typeof h.text === "string")
     .map((h: any) => ({ who: h.who, text: clip(h.text, 600) }));
@@ -69,13 +69,13 @@ export async function converse(env: Env, fetcher: typeof fetch, b: Record<string
   const lastMine = [...history].reverse().find((h) => h.who === "me")?.text ?? "";
   let all: Pair[] = [];
   try { all = await verifiedPairs(env); } catch (e) { console.error("converse pairs", e); }
-  const pairs = topPairs(all, `${q} ${lastMine}`, line ? 20 : 8);
+  const pairs = topPairs(all, `${q} ${lastMine}`, mode === "chat" ? 14 : line ? 20 : 8);
   const passages = new Map<number, { text: string; title: string; url: string | null }>();
   if (env.WIKI_PUBLIC === "1" && env.WIKI) {
     try {
       const lex = buildLexicon(await getGlossary(env), all.map((p) => p.english));
       const { hits } = await hybridSearch(env, expandTerms(`${q} ${lastMine}`, lex), q, 30);
-      for (const h of hits.filter((h) => h.rights !== "index-only").slice(0, line ? 4 : 10)) passages.set(h.chunkId, { text: h.text.slice(0, CONVERSE.passageChars), title: h.title, url: h.url });
+      for (const h of hits.filter((h) => h.rights !== "index-only").slice(0, mode === "chat" ? 8 : line ? 4 : 10)) passages.set(h.chunkId, { text: h.text.slice(0, CONVERSE.passageChars), title: h.title, url: h.url });
     } catch (e) { console.error("converse passages", e); }
   }
 

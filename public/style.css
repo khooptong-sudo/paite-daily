@@ -912,7 +912,6 @@ body:has(.xmas-mute) .totop { bottom: max(76px, calc(env(safe-area-inset-bottom)
 @media print { .totop { display: none; } }
 
 /* Tongdot | Tongsan: the ask mode of the chat. */
-.modes { margin-bottom: -6px; }
 .ask-who { font-size: .8rem; color: var(--muted); margin: -8px 0 0; }
 .ask-card { display: grid; gap: 8px; padding: .7em .9em; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--fg); overflow-wrap: anywhere; }
 .ask-card p, .ask-card h4, .ask-card ol, .ask-card ul { margin: 0; }

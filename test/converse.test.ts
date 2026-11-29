@@ -67,6 +67,12 @@ describe("converse", () => {
     expect(r.sources).toEqual([{ title: "Good morning.", url: null }]);
   });
 
+  it("accepts mode chat", async () => {
+    keyed();
+    const r = await ask("hello", model({ offTopic: false, parts: [{ type: "en", text: "Hi" }] }), { mode: "chat" });
+    expect(r.status).toBe("reply");
+  });
+
   it("accepts a chunk quote only from the passages it was given", async () => {
     keyed();
     (env as any).WIKI_PUBLIC = "1";

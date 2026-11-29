@@ -28,17 +28,16 @@ describe("ask mode", () => {
     const r = await createApp(fakeDeps())(new Request("https://paite.lamkalabs.com/api/ask/mode"), { ...env, WIKI_PUBLIC: "1" });
     expect(await r.json()).toEqual({ mode: "public" });
   });
-  it("5. the switch is in the page, hidden", () => {
-    expect(index).toMatch(/id="chat-modes"[^>]*\bhidden\b/);
-    expect(index).toContain("Tongdot | Tongsan");
+  it("5. the mode switch is gone from the page", () => {
+    expect(index).not.toContain("chat-modes");
   });
   it("6. chat.js uses the endpoints and no innerHTML", () => {
     for (const s of ["/api/ask/mode", "/review/api/ask", "/api/ask/flag"]) expect(chatJs).toContain(s);
     expect(chatJs).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
   });
-  it("7. new labels carry no Paite but the mode name", () => {
+  it("7. new labels carry no Paite", () => {
     const keys = [...strings.matchAll(/^\s*(ask\w+): \{ pai: "([^"]*)"/gm)].filter((m) => m[1] !== "askName" && m[1] !== "askHelp");
-    expect(keys.length).toBe(18);
-    for (const [, k, pai] of keys) expect(pai).toBe(k === "askMode" ? "Tongdot | Tongsan" : "");
+    expect(keys.length).toBe(12);
+    for (const [, , pai] of keys) expect(pai).toBe("");
   });
 });

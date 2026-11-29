@@ -20,7 +20,7 @@
 
   let scenes = [];
 
-  input.placeholder = t("chatPlaceholder") || "Type an English line…";
+  input.placeholder = t("chatPlaceholder") || "Say something in Paite or English, or ask about Paite";
 
   function draw(i) {
     thread.replaceChildren(
@@ -123,9 +123,8 @@
   }
 
   // Tongdot | Tongsan: ask mode. Answers come from the checked ask engine; nothing here composes text.
-  const modes = $("chat-modes");
   const submitBtn = form.querySelector("button[type=submit]");
-  let mode = "line", askUrl = "", flagUrl = "";
+  let askUrl = "", flagUrl = "";
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -135,27 +134,7 @@
 
   const how = el("a", "ask-who", t("askHow"));
   how.href = "/wiki/how";
-  how.hidden = true;
   note.after(how);
-
-  function setMode(m) {
-    mode = m;
-    [...modes.querySelectorAll("[data-mode]")].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
-    if (m === "ask") {
-      input.maxLength = 300;
-      input.placeholder = t("askPlaceholder");
-      submitBtn.textContent = t("askButton");
-      note.textContent = t("askNote");
-      how.hidden = false;
-    } else {
-      input.maxLength = 300;
-      input.placeholder = t("chatPlaceholder") || "Type an English line…";
-      submitBtn.textContent = t("chatAsk");
-      note.textContent = t("chatNote");
-      how.hidden = true;
-    }
-    store.set("chatMode", m);
-  }
 
   fetch("/api/ask/mode", { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : { mode: null }))
@@ -164,13 +143,6 @@
       const review = d.mode === "review";
       askUrl = review ? "/review/api/ask" : "/api/ask";
       flagUrl = review ? "/review/api/ask/flag" : "/api/ask/flag";
-      modes.querySelectorAll("[data-mode]").forEach((b) => {
-        b.textContent = b.dataset.mode === "ask" ? t("askMode") : t("askModeLine");
-        b.addEventListener("click", () => setMode(b.dataset.mode));
-      });
-      if (review) modes.after(el("p", "ask-who", t("askReviewers")));
-      modes.hidden = false;
-      if (store.get("chatMode", "line") === "ask") setMode("ask");
     })
     .catch(() => { /* stays as it is today */ });
 
@@ -273,7 +245,7 @@
   async function converse(text) {
     let d;
     try {
-      const r = await post("/api/converse", { mode, q: text, history: hist.slice(-8) });
+      const r = await post("/api/converse", { mode: "chat", q: text, history: hist.slice(-8) });
       if (!r.ok) return false;
       d = await r.json();
     } catch { return false; }
@@ -301,14 +273,14 @@
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
-    if (window.pdTrack) window.pdTrack(mode === "ask" ? "ask" : "chat");
+    if (window.pdTrack) window.pdTrack("chat");
     note.textContent = "…";
     const mine = ++seq;
     const handled = await converse(text);
     if (mine !== seq) return;
     if (handled) return;
     leftEl.hidden = true;
-    if (mode === "ask") {
+    if (askUrl) {
       try {
         const r = await fetch(askUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: text }), credentials: "same-origin" });
         if (!r.ok) throw new Error();
