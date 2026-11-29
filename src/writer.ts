@@ -13,6 +13,18 @@ const MIN = 60_000, HOUR = 60 * MIN, VERIFY_MS = 24 * HOUR, RESET_MS = HOUR;
 const EMAIL = /^[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+$/;
 const SITE = "https://paite.lamkalabs.com";
 
+const AVATAR_MAX = 200 * 1024;
+export const avatarUrl = (key: string) => "/" + key;
+
+/** Clears a writer's picture and deletes the object. */
+export async function removeAvatar(env: Env, writerId: number): Promise<boolean> {
+  const r = await env.DB.prepare("SELECT avatar_key FROM writers WHERE id = ?1").bind(writerId).first<{ avatar_key: string | null }>();
+  if (!r) return false;
+  await env.DB.prepare("UPDATE writers SET avatar_key = NULL WHERE id = ?1").bind(writerId).run();
+  if (r.avatar_key) await env.WIKI_FILES.delete(r.avatar_key);
+  return true;
+}
+
 function readCookie(req: Request): string | null {
   for (const part of (req.headers.get("Cookie") ?? "").split(";")) {
     const i = part.indexOf("=");
@@ -23,15 +35,15 @@ function readCookie(req: Request): string | null {
 const cookie = (token: string, maxAge: number) => `${WRITER_COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
 const signedIn = (token: string) => { const r = json({ ok: true }); r.headers.set("Set-Cookie", cookie(token, SESSION_MS / 1000)); return r; };
 
-type Row = { id: number; email: string; name: string; slug: string; bio: string | null; email_verified_at: number | null; blocked_at: number | null };
+type Row = { id: number; email: string; name: string; slug: string; bio: string | null; email_verified_at: number | null; blocked_at: number | null; avatar_key: string | null };
 
 /** The signed-in writer, or null (no cookie, expired session or blocked writer). */
 export async function verifyWriter(req: Request, env: Env, now: number): Promise<Writer | null> {
   const token = readCookie(req);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const w = await env.DB.prepare("SELECT w.id, w.email, w.name, w.slug, w.bio, w.email_verified_at, w.blocked_at FROM writer_sessions s JOIN writers w ON w.id = s.writer_id WHERE s.token_hash = ?1 AND s.expires_at > ?2")
+  const w = await env.DB.prepare("SELECT w.id, w.email, w.name, w.slug, w.bio, w.email_verified_at, w.blocked_at, w.avatar_key FROM writer_sessions s JOIN writers w ON w.id = s.writer_id WHERE s.token_hash = ?1 AND s.expires_at > ?2")
     .bind(await sha256(token), now).first<Row>();
-  return w && !w.blocked_at ? { id: w.id, email: w.email, name: w.name, slug: w.slug, bio: w.bio, verified: w.email_verified_at !== null } : null;
+  return w && !w.blocked_at ? { id: w.id, email: w.email, name: w.name, slug: w.slug, bio: w.bio, verified: w.email_verified_at !== null, avatarKey: w.avatar_key } : null;
 }
 
 async function createSession(env: Env, writerId: number, now: number): Promise<string> {
@@ -88,7 +100,8 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
   const from = req.headers.get("Origin");
   if (req.method === "POST" && from !== null && from !== origin) return json({ error: "cross_site" }, 403);
   let b: Record<string, unknown> = {};
-  if (req.method === "POST") { try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {} }
+  // The picture upload is raw bytes, read below; every other POST is JSON.
+  if (req.method === "POST" && sub !== "/avatar") { try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {} }
   const now = deps.now();
   const later = async (p: Promise<unknown>) => { if (ctx) ctx.waitUntil(p); else await p; };
   const rawIp = req.headers.get("CF-Connecting-IP");
@@ -175,13 +188,33 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
   // Everything below needs a signed-in writer.
   const w = await verifyWriter(req, env, now);
   if (!w) return json({ error: "sign_in", message: "Please sign in." }, 401);
-  if (sub === "/me" && req.method === "GET") return json({ writer: { id: w.id, name: w.name, slug: w.slug, email: w.email, bio: w.bio, verified: w.verified } });
+  if (sub === "/me" && req.method === "GET") return json({ writer: { id: w.id, name: w.name, slug: w.slug, email: w.email, bio: w.bio, verified: w.verified, avatar: w.avatarKey ? avatarUrl(w.avatarKey) : null } });
   if (sub === "/profile" && req.method === "POST") {
     const name = cleanText(b.name, 60);
     const blank = b.bio === undefined || b.bio === null || (typeof b.bio === "string" && !b.bio.trim());
     const bio = blank ? null : cleanText(b.bio, 300);
     if (!name || name.length < 2 || (!blank && !bio)) return json({ error: "bad_request", message: "Please check what you wrote and try again." }, 400);
     await env.DB.prepare("UPDATE writers SET name = ?2, bio = ?3 WHERE id = ?1").bind(w.id, name, bio).run();
+    return json({ ok: true });
+  }
+  if (sub === "/avatar" && req.method === "POST") {
+    if ((await limited(env, `avatar:${w.id}`, 10, HOUR, now))) return json({ error: "rate_limited", message: "Too many picture changes. Please try again later." }, 429);
+    await note(env, [`avatar:${w.id}`], now);
+    const declared = Number(req.headers.get("content-length"));
+    if ((req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase() !== "image/webp") return json({ error: "bad_request", message: "The picture must be a WebP image." }, 400);
+    if (declared > AVATAR_MAX) return json({ error: "too_large", message: "The picture is too big." }, 413);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length > AVATAR_MAX) return json({ error: "too_large", message: "The picture is too big." }, 413);
+    const tag = (i: number, s: string) => [...s].every((c, k) => bytes[i + k] === c.charCodeAt(0));
+    if (bytes.length < 16 || !tag(0, "RIFF") || !tag(8, "WEBP")) return json({ error: "bad_request", message: "The picture must be a WebP image." }, 400);
+    const key = `avatars/w${w.id}-${hex(crypto.getRandomValues(new Uint8Array(8)))}.webp`;
+    await env.WIKI_FILES.put(key, bytes, { httpMetadata: { contentType: "image/webp" } });
+    await env.DB.prepare("UPDATE writers SET avatar_key = ?2 WHERE id = ?1").bind(w.id, key).run();
+    if (w.avatarKey) await env.WIKI_FILES.delete(w.avatarKey);
+    return json({ ok: true, avatar: avatarUrl(key) });
+  }
+  if (sub === "/avatar/delete" && req.method === "POST") {
+    await removeAvatar(env, w.id);
     return json({ ok: true });
   }
   const r = await handleWriterPieces(env, deps, w, req.method, sub, searchParams, b);

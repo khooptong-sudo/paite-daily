@@ -25,7 +25,7 @@ import { handleIngest } from "./kbapi";
 import { renderArticlePage, renderWikiHow, renderWikiIndex } from "./kbarticle";
 import { verifyTurnstile } from "./turnstile";
 import { handleWriter } from "./writer";
-import { handleWritingsPublic, renderWritings } from "./writings";
+import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
 
 export function createApp(deps: Deps) {
@@ -56,6 +56,7 @@ export function createApp(deps: Deps) {
         const page = await renderWritings(env, new URL(req.url), deps.now());
         if (page !== null) return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       }
+      if (pathname.startsWith("/avatars/") && req.method === "GET") return await publicAvatar(env, pathname);
       if (pathname.startsWith("/write/api/")) return await handleWriter(req, env, deps, ctx);
       if (pathname.startsWith("/api/writings/")) return await handleWritingsPublic(req, env, deps, pathname);
       if (pathname === "/write" || pathname === "/write/" || pathname === "/write/index.html") {

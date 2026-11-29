@@ -3,6 +3,7 @@ import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { addChunks, addSource, chunkText, withdrawSource, type Kind } from "./kb";
 import { plainMarks, renderMarks } from "./marks";
+import { removeAvatar } from "./writer";
 import { decryptWith, encryptWith } from "./seal";
 import { cleanText, isId } from "./text";
 import { json, type Deps, type Env } from "./types";
@@ -14,7 +15,7 @@ import { istDay } from "./wordofday";
  * writer.ts; reviewer routes (/review/api/writings/...) are called from review.ts after its own checks;
  * the public pages and the read and comment endpoints need no sign-in. See plans/writings.md.
  */
-export type Writer = { id: number; email: string; name: string; slug: string; bio: string | null; verified: boolean };
+export type Writer = { id: number; email: string; name: string; slug: string; bio: string | null; verified: boolean; avatarKey: string | null };
 const KINDS = ["article", "poem", "story", "note"] as const;
 const LANGS = ["pck", "en", "mixed"] as const;
 const PHONE_INFO = "writing_comments.phone";
@@ -218,6 +219,10 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
     const r = await env.DB.prepare("UPDATE writing_comments SET deleted_at = ?2, deleted_by = ?3 WHERE id = ?1 AND deleted_at IS NULL").bind(b.id, now, email).run();
     return r.meta.changes ? json({ ok: true }) : fail("not_found", 404);
   }
+  if (sub === "/avatar/delete" && method === "POST") {
+    if (!isId(b.writerId)) return fail("bad_request");
+    return (await removeAvatar(env, b.writerId)) ? json({ ok: true }) : fail("not_found", 404);
+  }
   if (sub === "/block" && method === "POST") {
     if (!isId(b.writerId) || typeof b.blocked !== "boolean") return fail("bad_request");
     const r = await env.DB.prepare("UPDATE writers SET blocked_at = ?2 WHERE id = ?1").bind(b.writerId, b.blocked ? now : null).run();
@@ -276,6 +281,48 @@ export async function handleWritingsPublic(req: Request, env: Env, deps: Deps, p
 
 // ---- public pages ----
 const KIND_LABEL: Record<string, string> = { article: "Article", poem: "Poem", story: "Story", note: "Note" };
+// Paite names for the two main kinds, shown first with the English after a middot.
+const KIND_PAITE: Record<string, string> = { poem: "Lavui", article: "Laigelh" };
+const kindText = (k: string) => (KIND_PAITE[k] ? `${KIND_PAITE[k]} · ${KIND_LABEL[k]}` : KIND_LABEL[k] ?? k);
+
+// ---- Panlate: the people behind the page ----
+const ROW_MAX = 24;
+type Person = { name: string; slug: string | null; avatar: string | null; n: number; unit: [string, string] };
+const initials = (name: string) => [...name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase()].join("") || "?";
+const hue = (name: string) => { let h = 0; for (const c of name.toLowerCase()) h = (h * 31 + c.codePointAt(0)!) % 360; return h; };
+const person = (x: Person) => {
+  const pic = x.avatar
+    ? `<img src="${esc(x.avatar)}" alt="${esc(x.name)}" width="64" height="64" loading="lazy" decoding="async">`
+    : `<span class="pav" style="--h:${hue(x.name)}" aria-hidden="true">${esc(initials(x.name))}</span>`;
+  const inner = `${pic}<b>${esc(x.name)}</b><small>${x.n} ${x.n === 1 ? x.unit[0] : x.unit[1]}</small>`;
+  return `<li>${x.slug ? `<a class="pp" href="/writings/by/${esc(x.slug)}">${inner}</a>` : `<span class="pp">${inner}</span>`}</li>`;
+};
+const prow = (title: string, xs: Person[]) => xs.length
+  ? `<section class="prow" aria-label="${esc(title)}"><h3>${esc(title)}</h3><ul>${xs.slice(0, ROW_MAX).map(person).join("")}</ul>${xs.length > ROW_MAX ? `<p class="wmeta">+${xs.length - ROW_MAX} more</p>` : ""}</section>` : "";
+
+async function writerRow(env: Env, kinds: string[], unit: [string, string]): Promise<Person[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT r.name, r.slug, r.avatar_key AS av, COUNT(*) AS n FROM writings w JOIN writers r ON r.id = w.writer_id
+     WHERE w.status = 'published' AND w.kind IN (SELECT value FROM json_each(?1)) GROUP BY r.id ORDER BY MAX(w.published_at) DESC, r.id DESC`).bind(JSON.stringify(kinds)).all<{ name: string; slug: string; av: string | null; n: number }>();
+  return results.map((r) => ({ name: r.name, slug: r.slug, avatar: r.av ? "/" + r.av : null, n: r.n, unit }));
+}
+/** Voice: people with accepted recordings, by the name stored with the recording (as /listen shows it; blank names are left out). Phone ids are never read. */
+async function voiceRow(env: Env): Promise<Person[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT trim(contributor_name) AS name, COUNT(*) AS n, MAX(created_at) AS last FROM recordings WHERE status = 'accepted' AND trim(COALESCE(contributor_name, '')) <> '' GROUP BY trim(contributor_name) ORDER BY last DESC`).all<{ name: string; n: number; last: string }>();
+  // Spellings that differ only by case or spacing are one person; the busiest spelling is shown.
+  const people = new Map<string, { name: string; top: number; n: number; last: string }>();
+  for (const r of results) {
+    const name = r.name.replace(/\s+/g, " "), key = name.toLowerCase(), p = people.get(key);
+    if (!p) people.set(key, { name, top: r.n, n: r.n, last: r.last });
+    else { p.n += r.n; if (r.n > p.top) { p.top = r.n; p.name = name; } if (r.last > p.last) p.last = r.last; }
+  }
+  return [...people.values()].sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : 0)).map((p) => ({ name: p.name, slug: null, avatar: null, n: p.n, unit: ["recording", "recordings"] }));
+}
+async function panlate(env: Env): Promise<string> {
+  const rows = [prow("Lavui · Poems", await writerRow(env, ["poem"], ["poem", "poems"])), prow("Laigelh / Thugelh · Articles", await writerRow(env, ["article", "story", "note"], ["piece", "pieces"])), prow("Aw · Voice", await voiceRow(env))].join("");
+  return rows ? `<section class="panlate" aria-labelledby="h-panlate"><h2 id="h-panlate">Panlate</h2><p class="wmeta">The people behind Laikung Pa'n</p>${rows}</section>` : "";
+}
 const LANG_LABEL: Record<string, string> = { pck: "Paite", en: "English", mixed: "Paite and English" };
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const excerpt = (body: string, n = 200) => { const t = plainMarks(body).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).trimEnd() + "…" : t; };
@@ -318,7 +365,7 @@ const CARD_SQL = `SELECT w.id, w.kind, w.title, w.body, w.slug, w.published_at, 
   (SELECT COALESCE(SUM(n), 0) FROM writing_reads x WHERE x.writing_id = w.id) AS reads
   FROM writings w JOIN writers r ON r.id = w.writer_id WHERE w.status = 'published'`;
 const card = (c: Card, byline = true) => `<article class="wcard"><h2><a href="/writings/${esc(c.slug)}">${renderMarks(c.title, { block: false })}</a></h2>
-<p class="wmeta">${esc(KIND_LABEL[c.kind] ?? c.kind)}${byline ? ` · <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a>` : ""} · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
+<p class="wmeta">${esc(kindText(c.kind))}${byline ? ` · <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a>` : ""} · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <p class="wex">${esc(excerpt(c.body))}</p></article>`;
 const head = (back: string, label: string, h1: string, sub = "") => `<header class="hero"><div class="hero-nav"><a class="back" href="${back}"><span aria-hidden="true">&larr;</span> ${label}</a></div><h1>${h1}</h1>${sub}</header>`;
 
@@ -331,12 +378,12 @@ export async function renderWritings(env: Env, url: URL, now: number): Promise<s
     const page = Math.min(Math.max(1, Math.floor(Number(url.searchParams.get("page"))) || 1), 10_000);
     const { results } = await env.DB.prepare(`${CARD_SQL} ${k ? "AND w.kind = ?3" : "AND ?3 = ?3"} ORDER BY w.published_at DESC, w.id DESC LIMIT ?1 OFFSET ?2`).bind(PAGE + 1, (page - 1) * PAGE, k).all<Card>();
     const q = (kk: string, pg: number) => `/writings?${[kk && `kind=${kk}`, pg > 1 && `page=${pg}`].filter(Boolean).join("&")}`.replace(/\?$/, "");
-    const tabs = ["", ...KINDS].map((x) => `<a href="${q(x, 1)}"${x === k ? ' aria-current="true"' : ""}>${x ? (x === "story" ? "Stories" : KIND_LABEL[x] + "s") : "All"}</a>`).join("");
+    const tabs = ["", ...KINDS].map((x) => `<a href="${q(x, 1)}"${x === k ? ' aria-current="true"' : ""}>${x ? (KIND_PAITE[x] ? esc(`${KIND_PAITE[x]} · ${KIND_LABEL[x]}s`) : x === "story" ? "Stories" : KIND_LABEL[x] + "s") : "All"}</a>`).join("");
     const cards = results.slice(0, PAGE).map((c) => card(c)).join("\n") || '<p class="wempty">Nothing here yet.</p>';
     const nav = `${page > 1 ? `<a href="${q(k, page - 1)}">&larr; Newer</a>` : ""}${results.length > PAGE ? `<a href="${q(k, page + 1)}">Older &rarr;</a>` : ""}`;
     return shell("Laikung Pa'n · Paite Daily", "Articles, poems and notes by the Paite community.", `${SITE}/writings`,
       `${head("/", "Paite Daily", "Laikung Pa'n", '<p>Articles, poems and notes by the Paite community</p>')}
-<main class="gl wl"><nav class="wtabs" aria-label="Kind">${tabs}</nav>
+<main class="gl wl">${await panlate(env)}<nav class="wtabs" aria-label="Kind">${tabs}</nav>
 ${cards}
 <nav class="wpager">${nav}</nav>
 <p class="wmeta"><a href="/write/">Write for this page</a></p></main>`);
@@ -361,7 +408,7 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
   const plainTitle = plainMarks(c.title);
   const body = `${head("/writings", "Laikung Pa'n", renderMarks(c.title, { block: false }))}
 <main class="gl wl" data-slug="${esc(c.slug)}">
-<p class="wmeta">${esc(KIND_LABEL[c.kind] ?? c.kind)} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
+<p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
 <p class="wlicence">CC BY 4.0 — you may reuse this with credit to ${esc(c.wname)}</p>
 <section class="wcomments"><h2>Comments</h2>
@@ -374,4 +421,11 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
 <div id="turnstile"></div>
 <button type="submit">Post Comment</button> <span id="cmsg" role="status"></span></form></section></main>`;
   return shell(`${plainTitle} · ${c.wname} · Paite Daily`, excerpt(c.body, 160), `${SITE}/writings/${c.slug}`, body, { key: env.TURNSTILE_SITE_KEY, piece: true });
+}
+
+/** GET /avatars/<file>: a writer's picture from R2. */
+export async function publicAvatar(env: Env, pathname: string): Promise<Response> {
+  const m = /^\/avatars\/(w[0-9]+-[0-9a-f]{16}\.webp)$/.exec(pathname);
+  const obj = m ? await env.WIKI_FILES.get("avatars/" + m[1]) : null;
+  return obj ? new Response(obj.body, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } }) : json({ error: "not_found" }, 404);
 }

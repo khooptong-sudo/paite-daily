@@ -307,13 +307,57 @@
       el("h3", { text: "Comments" }), comments));
   }
 
+  // ---- Profile picture: cropped to a 256x256 WebP in the browser, then uploaded as raw bytes.
+  function squareWebp(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas"); c.width = c.height = 256;
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+        URL.revokeObjectURL(url);
+        const go = (q) => c.toBlob((b) => (!b || b.type !== "image/webp" ? reject(new Error("webp")) : b.size > 200 * 1024 && q > 0.3 ? go(q - 0.2) : resolve(b)), "image/webp", q);
+        go(0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image")); };
+      img.src = url;
+    });
+  }
+  function pictureBox() {
+    const out = el("p", { class: "meta", role: "status" });
+    const holder = el("div");
+    const draw = () => {
+      clear(holder);
+      holder.append(me.avatar ? el("img", { src: me.avatar, alt: me.name, width: 96, height: 96, style: "border-radius:50%;object-fit:cover" }) : el("p", { class: "muted", text: "No picture yet." }));
+      if (me.avatar) holder.append(el("div", { class: "actions" }, el("button", { type: "button", class: "danger", text: "Remove", on: { click: async () => {
+        const r = await call("avatar/delete", {});
+        if (!r.ok) { out.textContent = problem(r); return; }
+        me.avatar = null; out.textContent = "Picture removed."; draw();
+      } } })));
+    };
+    const file = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", "aria-label": "Choose Image" });
+    file.addEventListener("change", async () => {
+      const f = file.files && file.files[0]; file.value = "";
+      if (!f) return;
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024) { out.textContent = "Choose a JPEG, PNG or WebP image up to 5 MB."; return; }
+      let blob;
+      try { blob = await squareWebp(f); } catch { out.textContent = "That image could not be read."; return; }
+      let r;
+      try { const x = await fetch("/write/api/avatar", { method: "POST", headers: { "content-type": "image/webp" }, body: blob }); r = { ok: x.ok, status: x.status, data: await x.json().catch(() => ({})) }; } catch { r = { ok: false, status: 0, data: {} }; }
+      if (!r.ok) { out.textContent = problem(r); return; }
+      me.avatar = r.data.avatar + "?v=" + Date.now(); out.textContent = "Picture saved."; draw();
+    });
+    draw();
+    return el("div", { class: "field" }, el("h3", { text: "Profile Picture" }), holder, el("label", null, "Choose Image", file), out);
+  }
+
   // ---- Profile
   function viewProfile() {
     const name = input({ required: true, minlength: 2, maxlength: 60, value: me.name });
     const bio = el("textarea", { "data-editor": "plain", maxlength: 300, rows: 3 });
     bio.value = me.bio || "";
     const out = el("p", { class: "meta", role: "status" });
-    shell(el("section", { class: "card" }, el("h2", { text: "Profile" }), el("p", { class: "muted", text: "Email: " + me.email }),
+    shell(el("section", { class: "card" }, el("h2", { text: "Profile" }), el("p", { class: "muted", text: "Email: " + me.email }), pictureBox(),
       el("form", { on: { submit: async (e) => {
         e.preventDefault();
         const r = await call("profile", { name: name.value.trim(), bio: bio.value.trim() });

@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/index";
-import { call, fakeDeps, NOW } from "./helpers";
+import { addSentences, call, fakeDeps, NOW } from "./helpers";
 import { verifyWriter } from "../src/writer";
 import { decryptWith, encryptWith } from "../src/seal";
 import { encryptSecret } from "../src/ai";
@@ -298,5 +298,95 @@ describe("comments", () => {
     expect((await post("/review/api/writings/comment/delete", { id: cid[1] })).status).toBe(200);
     expect(await (await get(`/writings/my-song-${ia}`)).text()).not.toContain("Reader");
     expect((await (await get(`/write/api/comments?id=${ia}`, a)).json<{ comments: unknown[] }>()).comments).toHaveLength(0);
+  });
+});
+
+describe("Panlate and pictures", () => {
+  const webp = (n = 1000) => { const b = new Uint8Array(n).fill(1); b.set([..."RIFF"].map((c) => c.charCodeAt(0)), 0); b.set([..."WEBP"].map((c) => c.charCodeAt(0)), 8); return b; };
+  const up = (cookie: string, body: BodyInit, type = "image/webp") => call("/write/api/avatar", { method: "POST", headers: { "content-type": type, "CF-Connecting-IP": "1.1.1.1", Cookie: cookie }, body }, deps());
+  let seq = 0;
+  async function clip(name: string | null, status: string, phone = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa") {
+    const n = ++seq;
+    const [sid] = await addSentences("s" + n), s = { id: sid };
+    const r = await env.DB.prepare("INSERT INTO reviews (sentence_id, reviewer_email, decision, final_paite) VALUES (?1, 'rev@example.org', 'accept', 'x') RETURNING id").bind(s.id).first<{ id: number }>();
+    await env.DB.prepare("INSERT INTO recordings (review_id, sentence_id, paite, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent, status, created_at) VALUES (?1, ?2, 'x', ?3, ?4, ?5, 'audio/webm', 10, 1000, 'CC-BY-4.0', ?6, ?7)")
+      .bind(r!.id, s.id, phone, name, "k" + n, status, `2026-11-${String(10 + (n % 20)).padStart(2, "0")} 00:00:00`).run();
+  }
+  beforeEach(bind);
+  const page = async () => (await get("/writings")).text();
+
+  it("groups published writers, counts, orders by latest, ignores drafts and pending", async () => {
+    const a = await verified("ada@example.org", "Ada Poet");
+    const b = await verified("bo@example.org", "Bo <b>Essay</b>");
+    await publish(a); clock += 1000; await publish(a, { title: "Two" });
+    clock += 1000; await publish(b, { kind: "article", title: "Think" });
+    await save(a, { kind: "poem", title: "Draft only" });
+    const pend = await save(b, { kind: "poem", title: "Pending" });
+    await post("/write/api/piece/submit", { id: pend, agree: true }, { cookie: b });
+    const h = await page();
+    const lavui = h.slice(h.indexOf("Lavui · Poems</h3>"), h.indexOf("Laigelh / Thugelh · Articles</h3>"));
+    expect(lavui).toContain("Ada Poet"); expect(lavui).toContain("2 poems"); expect(lavui).not.toContain("Essay");
+    const art = h.slice(h.indexOf("Laigelh / Thugelh · Articles</h3>"));
+    expect(art).toContain("1 piece"); expect(art).toContain("Bo &lt;b&gt;Essay&lt;/b&gt;"); expect(art).not.toContain("<b>Essay</b>");
+    expect(art).toContain('href="/writings/by/'); expect(h).toContain("Panlate"); expect(h).toContain("The people behind Laikung Pa'n");
+    expect(h.indexOf("Panlate")).toBeLessThan(h.indexOf('class="wtabs"'));
+    expect(h).toContain("Lavui · Poems</a>");
+    expect(h).toContain('class="pav"'); expect(h).toContain(">AP<");
+  });
+  it("lists voice contributors by accepted recordings and public name only; no phone ids", async () => {
+    await clip("Zam  Lian", "accepted", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"); await clip("zam lian", "accepted"); await clip("Pending Pat", "pending"); await clip("Rejected Rae", "rejected"); await clip(null, "accepted"); await clip("  ", "accepted");
+    const h = await page();
+    const aw = h.slice(h.indexOf("Aw · Voice</h3>"));
+    expect(aw).toContain("2 recordings"); expect(aw).not.toMatch(/Pending Pat|Rejected Rae/);
+    expect((aw.match(/<li>/g) ?? []).length).toBe(1);
+    expect(h).not.toMatch(/aaaaaaaa-aaaa|bbbbbbbb-bbbb/);
+  });
+  it("shows no Panlate when nobody contributed, and caps a row at 24 with +N more", async () => {
+    expect(await page()).not.toContain("Panlate");
+    for (let i = 0; i < 26; i++) await clip("Voice " + String.fromCharCode(65 + i) + String.fromCharCode(97 + i), "accepted", `p${i}`);
+    const aw = (await page()).split("Aw · Voice</h3>")[1];
+    expect((aw.match(/<li>/g) ?? []).length).toBe(24); expect(aw).toContain("+2 more");
+  });
+  it("takes a WebP picture, replaces the old object, serves it publicly, shows it in Panlate", async () => {
+    const c = await verified("ada@example.org", "Ada Poet");
+    await publish(c);
+    expect((await up(c, webp())).status).toBe(200);
+    const k1 = (await env.DB.prepare("SELECT avatar_key FROM writers").first<{ avatar_key: string }>())!.avatar_key;
+    expect(k1).toMatch(/^avatars\/w\d+-[0-9a-f]{16}\.webp$/);
+    const g = await get("/" + k1);
+    expect(g.status).toBe(200); expect(g.headers.get("content-type")).toBe("image/webp"); expect(g.headers.get("cache-control")).toContain("max-age=31536000");
+    expect((await g.arrayBuffer()).byteLength).toBe(1000);
+    expect(await page()).toContain(`<img src="/${k1}" alt="Ada Poet" width="64" height="64" loading="lazy"`);
+    expect((await (await get("/write/api/me", c)).json<{ writer: { avatar: string } }>()).writer.avatar).toBe("/" + k1);
+    expect((await up(c, webp())).status).toBe(200);
+    const k2 = (await env.DB.prepare("SELECT avatar_key FROM writers").first<{ avatar_key: string }>())!.avatar_key;
+    expect(k2).not.toBe(k1);
+    expect(await env.WIKI_FILES.get(k1)).toBeNull(); expect(await env.WIKI_FILES.get(k2)).not.toBeNull();
+    expect((await get("/" + k1)).status).toBe(404);
+    expect((await post("/write/api/avatar/delete", {}, { cookie: c })).status).toBe(200);
+    expect(await env.WIKI_FILES.get(k2)).toBeNull();
+    expect((await env.DB.prepare("SELECT avatar_key FROM writers").first<{ avatar_key: string | null }>())!.avatar_key).toBeNull();
+  });
+  it("refuses wrong type, wrong magic bytes, oversize, signed-out and over-limit uploads", async () => {
+    const c = await verified();
+    expect((await up(c, webp(), "image/png")).status).toBe(400);
+    expect((await up(c, new Uint8Array(1000).fill(1))).status).toBe(400);
+    expect((await up(c, webp(200 * 1024 + 1))).status).toBe(413);
+    expect((await call("/write/api/avatar", { method: "POST", headers: { "content-type": "image/webp" }, body: webp() }, deps())).status).toBe(401);
+    expect((await get("/avatars/w1-0123456789abcdef.webp")).status).toBe(404);
+    expect((await get("/avatars/..%2Fx")).status).toBe(404);
+    expect(await env.DB.prepare("SELECT avatar_key FROM writers").first()).toEqual({ avatar_key: null });
+    for (let i = 0; i < 7; i++) await up(c, webp());
+    expect((await up(c, webp())).status).toBe(429);
+  });
+  it("lets a reviewer remove a picture", async () => {
+    const c = await verified();
+    await up(c, webp());
+    const w = (await env.DB.prepare("SELECT id, avatar_key FROM writers").first<{ id: number; avatar_key: string }>())!;
+    expect((await post("/review/api/writings/avatar/delete", { writerId: "x" })).status).toBe(400);
+    expect((await post("/review/api/writings/avatar/delete", { writerId: 9999 })).status).toBe(404);
+    expect((await post("/review/api/writings/avatar/delete", { writerId: w.id })).status).toBe(200);
+    expect(await env.WIKI_FILES.get(w.avatar_key)).toBeNull();
+    expect(await env.DB.prepare("SELECT avatar_key FROM writers").first()).toEqual({ avatar_key: null });
   });
 });

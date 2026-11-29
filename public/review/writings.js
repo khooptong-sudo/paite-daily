@@ -75,8 +75,16 @@
     card.append(el("div", { class: "actions" },
       el("button", { type: "button", class: "accept", text: "Approve", on: { click: () => decide("approve") } }),
       el("button", { type: "button", class: "danger", text: "Reject", on: { click: () => decide("reject") } }),
+      wid !== undefined ? pictureButton(wid, card) : null,
       wid !== undefined ? blockButton(wid, card) : null));
     return card;
+  }
+  function pictureButton(writerId, card) {
+    return el("button", { type: "button", class: "danger", text: "Remove Picture", on: { click: async () => {
+      if (!confirm("Remove this writer's profile picture?")) return;
+      const r = await call("/avatar/delete", { writerId });
+      note(card, r.ok ? "Picture removed." : problem(r), r.ok);
+    } } });
   }
   function blockButton(writerId, card) {
     return el("button", { type: "button", class: "danger", text: "Block Writer", on: { click: async () => {
@@ -108,6 +116,7 @@
             const d = await call("/comment/delete", { id: m.id });
             if (d.ok) row.remove(); else note(row, problem(d));
           } } }),
+          m.writerId !== undefined ? pictureButton(m.writerId, row) : null,
           m.writerId !== undefined ? blockButton(m.writerId, row) : null));
       box.append(row);
     }
