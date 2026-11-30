@@ -7,7 +7,7 @@
 // later deploy. Do not go back to that order. Raise CACHE when the shell
 // changes, so the old store is dropped on activate.
 
-const CACHE = "paite-daily-v145";
+const CACHE = "paite-daily-v146";
 
 const SHELL = [
   "/",
@@ -80,7 +80,8 @@ self.addEventListener("fetch", (event) => {
       if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
       return response;
     } catch (error) {
-      const hit = await caches.match(request);
+      // Pages ask for files with a version tag (/style.css?v=146); offline, any stored copy of the file will do.
+      const hit = (await caches.match(request)) || (await caches.match(request, { ignoreSearch: true }));
       if (hit) return hit;
       if (request.mode === "navigate") return (await caches.match("/index.html")) || Response.error();
       throw error;

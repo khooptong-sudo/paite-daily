@@ -83,6 +83,8 @@
 
   function showDetail(box, s, status) {
     clear(box);
+    // Publishing on Laikung Pa'n comes first, above the passages, so it is easy to find.
+    if (status === "approved" && !ADMIN) box.append(publishPanel(s));
     if (s.rights_note) box.append(el("p", { text: s.rights_note }));
     if (s.url) {
       box.append(s.url.startsWith("https://")
@@ -113,7 +115,6 @@
       } } }));
       box.append(actions, form);
     } else box.append(actions);
-    if (status === "approved" && !ADMIN) box.append(publishPanel(s));
   }
 
   // ---- Publish an approved source on Laikung Pa'n, under its author's name (the owner only). ----

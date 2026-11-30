@@ -1,4 +1,4 @@
-// Christmas, loaded by theme.js in December only. A big "Christmas Chibai!" with bells,
+// Christmas, loaded by theme.js in December only. A big "Season's Greetings!" with bells,
 // a Santa hat on the title, stars twinkling in the dark sky, snow falling, strings of
 // lights, holly and snow caps on the cards, a row of trees and presents above the footer,
 // and Santa's sleigh drawn here (so the reindeer face the way they fly on every phone)
@@ -63,7 +63,7 @@
   function swing(bells) { bells.forEach((b) => { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }); }
 
   function greeting() {
-    const g = make("p", "xmas-greet", '<button type="button" class="bell" aria-label="Ring the bells">🔔</button> Christmas Chibai! <button type="button" class="bell" tabindex="-1" aria-hidden="true">🔔</button>');
+    const g = make("p", "xmas-greet", '<button type="button" class="bell" aria-label="Ring the bells">🔔</button> Season&#39;s Greetings! <button type="button" class="bell" tabindex="-1" aria-hidden="true">🔔</button>');
     const bells = [...g.querySelectorAll(".bell")];
     bells.forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); jingle(); swing(bells); }));
     // The first touch anywhere on the page rings them once (a first tap on a bell rings on its own).

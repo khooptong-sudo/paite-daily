@@ -105,9 +105,9 @@ describe("wiki review page", () => {
     expect(wikiJs.replace(/^.*Marks.renderMarks escapes.*$/m, "").replace("node.innerHTML = window.Marks.renderMarks(", "")).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
   });
   it("9. both pages load the script with the right api, are noindex, and the review index links the page", () => {
-    expect(reviewWiki).toContain('src="/review/wiki.js"');
+    expect(reviewWiki).toMatch(/src="\/review\/wiki\.js(\?v=\d+)?"/);
     expect(reviewWiki).toContain('data-api="/review/api/wiki"');
-    expect(adminWiki).toContain('src="/review/wiki.js"');
+    expect(adminWiki).toMatch(/src="\/review\/wiki\.js(\?v=\d+)?"/);
     expect(adminWiki).toContain('data-api="/admin/api/wiki"');
     expect(reviewWiki).toContain("noindex");
     expect(adminWiki).toContain("noindex");
