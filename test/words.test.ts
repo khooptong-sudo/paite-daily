@@ -147,12 +147,12 @@ describe("review word endpoints", () => {
     expect(renderGlossary(await getGlossary(env))).toContain("Added by Thangboi · Reviewed by Lianpu");
   });
 
-  it("falls back to the reviewer's email when no name is on file", async () => {
+  it("credits the reviewer by the name on file in the reviewer settings, not the email", async () => {
     asReviewer();
     await word({ paite: "Tui", english: "Water" });
     const id = (await env.DB.prepare("SELECT id FROM word_submissions").first<{ id: number }>())!.id;
     await rev("/review/api/words/decide", { id, decision: "approve" });
-    expect((await env.DB.prepare("SELECT reviewed_by FROM glossary").first<any>()).reviewed_by).toBe("rev@example.org");
+    expect((await env.DB.prepare("SELECT reviewed_by FROM glossary").first<any>()).reviewed_by).toBe("Rev");
   });
   it("stores a reviewer's correction when a word is approved, and refuses a half-filled one", async () => {
     asReviewer();

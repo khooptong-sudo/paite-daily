@@ -2,6 +2,7 @@ import { cap, cleanText, isId } from "./text";
 import { json, type Env } from "./types";
 import { ownBinds, ownSql, type Me } from "./own";
 import { getSameOpposite } from "./sameopposite";
+import { publicReviewerNames, reviewerName as nameOf } from "./access";
 
 const opt = (v: unknown, max: number) => (v === undefined || v === null || v === "" ? null : cleanText(v, max));
 
@@ -106,8 +107,9 @@ const corrections = (b: Record<string, unknown>): { paite: string; english: stri
 };
 
 const pairKey = (a: string, b: string) => [fold(a), fold(b)].sort().join("\u0001");
+/** The name a reviewer is credited by: the owner's from OWNER_NAME, others' from the reviewers list. */
 async function reviewerName(env: Env, email: string): Promise<string> {
-  return (await env.DB.prepare("SELECT name FROM reviewers WHERE lower(email) = lower(?1) LIMIT 1").bind(email).first<{ name: string }>())?.name ?? email;
+  return (await nameOf(env, email)) ?? email;
 }
 async function logLink(env: Env, email: string, a: { linkId?: number | null; action: string; old?: { paite: string; other: string; kind: string } | null; note?: string | null }): Promise<void> {
   await env.DB.prepare("INSERT INTO link_log (link_id, reviewer_email, reviewer_name, action, old_paite, old_other, old_kind, note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
@@ -117,8 +119,9 @@ async function logLink(env: Env, email: string, a: { linkId?: number | null; act
 /** After approval: list, correct or remove checked pairs; check the groups sharing an English meaning. */
 async function handleCheckedLinks(pathname: string, method: string, b: Record<string, unknown>, env: Env, email: string): Promise<Response | null> {
   if (pathname === "/review/api/links/approved" && method === "GET") {
-    const { results } = await env.DB.prepare("SELECT id, paite, other, kind, contributor_name AS name, reviewed_by FROM word_links WHERE status = 'approved' ORDER BY id DESC LIMIT 1000").all();
-    return json({ links: results });
+    const { results } = await env.DB.prepare("SELECT id, paite, other, kind, contributor_name AS name, reviewed_by FROM word_links WHERE status = 'approved' ORDER BY id DESC LIMIT 1000").all<{ reviewed_by: string | null }>();
+    const shown = await publicReviewerNames(env);
+    return json({ links: results.map((r) => ({ ...r, reviewed_by: shown(r.reviewed_by) })) });
   }
   if (pathname === "/review/api/links/edit" && method === "POST") {
     const paite = cleanText(b.paite, 60), other = cleanText(b.other, 60);
@@ -203,8 +206,7 @@ export async function handleWords(pathname: string, method: string, b: Record<st
     if (!r.meta.changes) return json({ error: "already_decided" }, 409);
     if (approve) {
       // Credit the reviewer by name, the same way a saying is credited.
-      const rv = await env.DB.prepare("SELECT name FROM reviewers WHERE lower(email) = lower(?1) LIMIT 1").bind(email).first<{ name: string }>();
-      const by = rv?.name ?? email;
+      const by = await reviewerName(env, email);
       if (fix) {
         await env.DB.prepare("INSERT OR IGNORE INTO glossary (paite, english, note, source, contributor_name, reviewed_by) SELECT ?1, ?2, ?3, 'contributed', contributor_name, ?5 FROM word_submissions WHERE id = ?4")
           .bind(cap(fix.paite), cap(fix.english), fix.note, b.id, by).run();
@@ -238,9 +240,9 @@ export async function handleWords(pathname: string, method: string, b: Record<st
         if (dup) return json({ error: "duplicate" }, 409);
       }
     }
-    const rv = approve ? await env.DB.prepare("SELECT name FROM reviewers WHERE lower(email) = lower(?1) LIMIT 1").bind(email).first<{ name: string }>() : null;
+    const rvName = approve ? await reviewerName(env, email) : null;
     const r = await env.DB.prepare("UPDATE word_links SET status = ?1, decided_at = datetime('now'), decided_by = ?2, reviewed_by = ?3, other = COALESCE(?4, other) WHERE id = ?5 AND status = 'pending'")
-      .bind(approve ? "approved" : "rejected", email, approve ? (rv?.name ?? email) : null, approve && fix ? cap(fix) : null, b.id).run();
+      .bind(approve ? "approved" : "rejected", email, rvName, approve && fix ? cap(fix) : null, b.id).run();
     if (!r.meta.changes) return json({ error: "already_decided" }, 409);
     return json({ ok: true });
   }

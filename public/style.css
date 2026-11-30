@@ -1047,3 +1047,6 @@ body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-in
 .rv-n { font: 500 .8rem/1 var(--body); color: var(--muted); }
 .answer .pick { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
 .answer .pick input { width: auto; margin: 0; }
+/* Nothing may make a page scroll sideways (the footer's full-width canvases kept their old width after a resize).
+   clip, not hidden: hidden would make the body a scroll box and break the sticky top bar. */
+html, body { overflow-x: clip; }

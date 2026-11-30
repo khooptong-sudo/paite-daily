@@ -160,9 +160,11 @@ export async function handleBooksReview(req: Request, env: Env, deps: Deps, emai
     const bytes = new Uint8Array(await req.arrayBuffer());
     const webp = bytes.length > 16 && new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP";
     if (!webp || bytes.length > 1024 * 1024) return fail("bad_image");
-    const key = `books/${r.id}-cover.webp`;
+    // A new name each time: the shelf links the cover by its name, so a remade cover shows at once.
+    const key = `books/${r.id}-cover-${Date.now().toString(36)}.webp`;
     await env.WIKI_FILES.put(key, bytes, { httpMetadata: { contentType: "image/webp" } });
     await env.DB.prepare("UPDATE books SET cover_key = ?2 WHERE id = ?1").bind(r.id, key).run();
+    if (r.cover_key && r.cover_key !== key) await env.WIKI_FILES.delete(r.cover_key);
     return json({ ok: true });
   }
   if (sub === "/text" && req.method === "POST") {
@@ -201,7 +203,7 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=154">
+<link rel="stylesheet" href="/reader.css?v=155">
 ${extraHead}
 </head>
 <body class="cp blue books">
@@ -225,7 +227,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
     const { results } = await env.DB.prepare("SELECT * FROM books WHERE status = 'ready' AND readable = 1 ORDER BY id DESC").all<Book>();
     const shelf: Book[] = [];
     for (const r of results) if (await visible(env, r)) shelf.push(r);
-    const cards = shelf.map((r) => `<a class="bk" href="/books/${esc(r.slug!)}"><span class="bk-cover">${r.cover_key ? `<img src="/books/${esc(r.slug!)}/cover" alt="" loading="lazy" width="240" height="320">` : `<span class="bk-blank">${esc(r.title)}</span>`}</span><b>${esc(r.title)}</b><small>${esc(r.author)}${r.year ? ` · ${esc(r.year)}` : ""}</small></a>`).join("");
+    const cards = shelf.map((r) => `<a class="bk" href="/books/${esc(r.slug!)}"><span class="bk-cover">${r.cover_key ? `<img src="/books/${esc(r.slug!)}/cover?v=${esc(r.cover_key.replace(/^.*-cover-?|\.webp$/g, "") || "1")}" alt="" loading="lazy" width="240" height="320">` : `<span class="bk-blank">${esc(r.title)}</span>`}</span><b>${esc(r.title)}</b><small>${esc(r.author)}${r.year ? ` · ${esc(r.year)}` : ""}</small></a>`).join("");
     return html(shell("Laibu · Books · Paite Daily", "Paite books to read online, shared by their authors.", `${SITE}/books`,
       `<header class="hero"><div class="hero-nav"><a class="back" href="/writings"><span aria-hidden="true">&larr;</span> Laikung Pa'n</a></div><h1>Laibu</h1><p>Paite books to read online, shared by their authors</p></header>
 <main class="bk-shelf">${cards || '<p class="wempty">No books yet.</p>'}</main>`));
@@ -251,7 +253,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
 <p class="rd-note">Shared by the author for the Paite community, to read here. It cannot be downloaded.</p>
 </main>
-<script type="module" src="/reader.js?v=154"></script>`));
+<script type="module" src="/reader.js?v=155"></script>`));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 

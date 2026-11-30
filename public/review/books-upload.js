@@ -42,8 +42,9 @@ async function pageJpeg(doc, n, width) {
   await page.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp }).promise;
   return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.82));
 }
-async function coverWebp(doc, spreads) {
-  const page = await doc.getPage(1);
+async function coverWebp(doc, spreads, printed = 1) {
+  // Printed page n: in a spread PDF, PDF page ceil(n/2), left half for odd n, right half for even n.
+  const page = await doc.getPage(spreads ? Math.ceil(printed / 2) : printed);
   const base = page.getViewport({ scale: 1 });
   const vp = page.getViewport({ scale: (spreads ? 960 : 480) / base.width });
   const c = document.createElement("canvas");
@@ -51,7 +52,7 @@ async function coverWebp(doc, spreads) {
   await page.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp }).promise;
   let out = c;
   // A spread holds two printed pages; the book's cover is printed page 1, its left half.
-  if (spreads) { out = document.createElement("canvas"); out.width = Math.round(c.width / 2); out.height = c.height; out.getContext("2d").drawImage(c, 0, 0, out.width, out.height, 0, 0, out.width, out.height); }
+  if (spreads) { out = document.createElement("canvas"); out.width = Math.round(c.width / 2); out.height = c.height; out.getContext("2d").drawImage(c, printed % 2 ? 0 : c.width - out.width, 0, out.width, out.height, 0, 0, out.width, out.height); }
   return await new Promise((r) => out.toBlob(r, "image/webp", 0.82));
 }
 
@@ -183,10 +184,15 @@ async function list(box) {
     if (b.status === "ready") li.append(" ", el("a", { href: `/books/${b.slug}`, target: "_blank", rel: "noopener", text: "Preview" }));
     // Draw the shelf cover again from the book's first printed page (for a spread PDF, the left half).
     if (b.status === "ready") li.append(" ", el("button", { type: "button", text: "Remake Cover", on: { click: async (e) => {
+      const total = b.spreads ? b.pages * 2 : b.pages;
+      const asked = window.prompt(`Which page is the cover? Type its number as the reader shows it (1 to ${total}).`, "1");
+      if (asked === null) return;
+      const at = Math.trunc(Number(asked));
+      if (!(at >= 1 && at <= total)) { window.alert(`Type a page number from 1 to ${total}.`); return; }
       const btn = e.target; btn.disabled = true; btn.textContent = "Drawing the cover…";
       try {
         const d = await pdfjs.getDocument({ url: `/books/${b.slug}/file`, disableAutoFetch: true, disableStream: true, ...OPTS }).promise;
-        const cover = await coverWebp(d, !!b.spreads);
+        const cover = await coverWebp(d, !!b.spreads, at);
         const r = cover ? await api(`/cover?id=${b.id}`, undefined, cover) : { ok: false, data: {} };
         btn.textContent = r.ok ? "Cover remade" : "Could not save the cover";
       } catch { btn.textContent = "Could not draw the cover"; }
