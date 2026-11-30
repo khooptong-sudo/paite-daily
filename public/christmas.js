@@ -152,10 +152,11 @@
     setInterval(fly, 20000);
   }
 
-  // Minimal December (owner, 1 Dec 2026): only the snow here; the red-and-green garland with holly on
-  // the cards comes from style.css. The greeting, bells and their sound button, the Santa hat, sleigh,
-  // lights, stars and trees stay in this file but are not shown.
+  // December (owner, 1 Dec 2026): the Santa hat on the title, stars, the trees and presents above the
+  // footer, and snow; the red-and-green garland with holly on the cards comes from style.css. The
+  // greeting, bells and their sound button, the sleigh and the lights stay in this file but are not shown.
   const start = () => {
+    hat(); stars(); trees();
     if (!still) snow();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
