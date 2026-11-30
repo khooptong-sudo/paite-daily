@@ -113,6 +113,73 @@
       } } }));
       box.append(actions, form);
     } else box.append(actions);
+    if (status === "approved" && !ADMIN) box.append(publishPanel(s));
+  }
+
+  // ---- Publish an approved source on Laikung Pa'n, under its author's name (the owner only). ----
+  const WAPI = API.replace(/\/wiki$/, "/writings");
+  async function wcall(path, body) {
+    const init = body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+    let r;
+    try { r = await fetch(WAPI + path, init); } catch { return { ok: false, status: 0, data: {} }; }
+    let data = {};
+    try { data = await r.json(); } catch { /* not JSON */ }
+    return { ok: r.ok, status: r.status, data };
+  }
+  const lab = (label, input) => el("label", { class: "pubsrc-f" }, el("span", { text: label }), input);
+  function publishPanel(s) {
+    const wrap = el("section", { class: "block pubsrc" });
+    const open = el("button", { type: "button", class: "go", text: "Publish on Laikung Pa'n" });
+    wrap.append(el("h3", { text: "Laikung Pa'n" }), el("p", { class: "meta", text: "Put this article on Laikung Pa'n under its author's name. It stays shared with permission (all rights with the author) and stays linked to this source." }), open);
+    open.addEventListener("click", async () => {
+      open.disabled = true;
+      const [src, au] = await Promise.all([wcall(`/from-source?id=${s.id}`), wcall("/authors")]);
+      open.remove();
+      if (!src.ok) { wrap.append(el("p", { class: "meta", text: src.data.error === "not_approved" ? "Only an approved source can be published." : problem(src) })); return; }
+      if (src.data.published) { wrap.append(el("p", null, "Already on Laikung Pa'n: ", el("a", { href: `/writings/${src.data.published}`, target: "_blank", rel: "noopener", text: `/writings/${src.data.published}` }))); return; }
+      if (!src.data.owner) { wrap.append(el("p", { class: "meta", text: "Only the site owner can publish a source on Laikung Pa'n." })); return; }
+      const authors = (au.data && au.data.authors) || [];
+      const guess = (s.author || "").toLowerCase().replace(/^(pu|pi)\s+/, "");
+      const who = el("select", { "aria-label": "Author" },
+        el("option", { value: "new", text: "New author…" }),
+        ...authors.map((a) => el("option", { value: String(a.id), text: `${a.honorific ? a.honorific + " " : ""}${a.name}${a.profile ? " (author profile)" : " (writer account)"} · ${a.pieces} ${a.pieces === 1 ? "piece" : "pieces"}` })));
+      const match = authors.find((a) => guess && a.name.toLowerCase() === guess);
+      if (match) who.value = String(match.id);
+      const name = el("input", { maxlength: "60", placeholder: "Author's name, as it should appear", "aria-label": "Author's name" });
+      name.value = (s.author || "").replace(/^(Pu|Pi)\s+/i, "");
+      const hon = el("select", { "aria-label": "Honorific" }, el("option", { value: "", text: "No honorific" }), el("option", { value: "Pu", text: "Pu" }), el("option", { value: "Pi", text: "Pi" }));
+      if (/^Pu\s/i.test(s.author || "")) hon.value = "Pu"; else if (/^Pi\s/i.test(s.author || "")) hon.value = "Pi";
+      const newRow = el("div", { class: "row" }, name, hon);
+      const sync = () => { newRow.hidden = who.value !== "new"; };
+      who.addEventListener("change", sync); sync();
+      const title = el("input", { maxlength: "160", "aria-label": "Title" });
+      title.value = src.data.source.title || "";
+      const kind = el("select", { "aria-label": "Kind" }, ...[["article", "Laigelh · Article"], ["poem", "Lavui · Poem"], ["story", "Story"], ["note", "Note"]].map(([v, t]) => el("option", { value: v, text: t })));
+      const lang = el("select", { "aria-label": "Language" }, ...[["pck", "Paite"], ["en", "English"], ["mixed", "Paite and English"]].map(([v, t]) => el("option", { value: v, text: t })));
+      lang.value = src.data.source.language || "pck";
+      const body = el("textarea", { rows: "16", maxlength: "100000", "data-editor": "desk", "data-upload": "/review/api/img", "aria-label": "Text" });
+      body.value = src.data.body || "";
+      const msg = el("p", { class: "meta", role: "status" });
+      const go = el("button", { type: "button", class: "go", text: "Publish now" });
+      go.addEventListener("click", async () => {
+        if (!title.value.trim() || !body.value.trim()) { msg.textContent = "A title and the text are needed."; return; }
+        if (who.value === "new" && name.value.trim().length < 2) { msg.textContent = "Write the author's name."; return; }
+        if (!confirm(`Publish "${title.value.trim()}" on Laikung Pa'n now? Readers will see it straight away.`)) return;
+        go.disabled = true; msg.textContent = "Publishing…";
+        const r = await wcall("/from-source", { sourceId: s.id, title: title.value.trim(), body: body.value, kind: kind.value, lang: lang.value, ...(who.value === "new" ? { authorName: name.value.trim(), honorific: hon.value || null } : { writerId: Number(who.value) }) });
+        if (r.ok) { clear(wrap); wrap.append(el("h3", { text: "Published on Laikung Pa'n" }), el("p", null, el("a", { href: `/writings/${r.data.slug}`, target: "_blank", rel: "noopener", text: `Open /writings/${r.data.slug}` }))); return; }
+        go.disabled = false;
+        msg.textContent = r.data.error === "already_published" ? "This source is already on Laikung Pa'n." : r.data.error === "owner_only" ? "Only the site owner can publish a source." : problem(r);
+      });
+      wrap.append(
+        lab("Author", who), newRow,
+        lab("Title", title),
+        el("div", { class: "row" }, lab("Kind", kind), lab("Language", lang)),
+        el("p", { class: "meta", text: "The text below is joined from the source's passages. Check the line breaks of songs, lists and poems before publishing; use the toolbar to fix them." }),
+        lab("Text", body),
+        el("div", { class: "row" }, go), msg);
+    });
+    return wrap;
   }
 
   // ---- 2. Add a source

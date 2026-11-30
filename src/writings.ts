@@ -1,8 +1,8 @@
-import { reviewerName } from "./access";
+import { isOwner, reviewerName } from "./access";
 import { mail, owners } from "./apply";
 import { esc } from "./contributors";
 import { FOOTER } from "./footer";
-import { addChunks, addSource, chunkText, withdrawSource, type Kind } from "./kb";
+import { addChunks, addSource, chunkText, getSource, withdrawSource, type Kind } from "./kb";
 import { plainMarks, renderMarks } from "./marks";
 import { findWriter, removeAvatar } from "./writer";
 import { decryptWith } from "./seal";
@@ -209,8 +209,77 @@ async function applyEdit(env: Env, p: Piece, n: Old, email: string, now: number)
 const queued = "(status = 'pending' OR (status = 'published' AND edit_submitted_at IS NOT NULL))";
 const wikiKind = (k: string): Exclude<Kind, "site"> => (k === "article" ? "article" : "other");
 
+// ---- Publishing an approved wiki source as a Laikung Pa'n piece (the owner only) ----
+// Articles sent to the owner by their authors arrive as wiki sources (Rights: Permission). This puts
+// one on Laikung Pa'n under its author's name: an existing writer, or a new author profile that nobody
+// can sign in to (email at authors.invalid, no password). The piece keeps licence 'permission' and is
+// linked to its source (kb_source_id), so no second wiki source is made.
+const AUTHOR_DOMAIN = "@authors.invalid";
+async function uniqueWriterSlug(env: Env, name: string): Promise<string> {
+  const base = slugify(name, "author");
+  for (let n = 1; n < 500; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    if (!(await env.DB.prepare("SELECT 1 AS x FROM writers WHERE slug = ?1").bind(slug).first())) return slug;
+  }
+  return `${base}-${Date.now()}`;
+}
+async function publishFromSource(env: Env, email: string, method: string, sub: string, q: URLSearchParams, b: Record<string, unknown>, now: number): Promise<Response | null> {
+  if (sub === "/authors" && method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT r.id, r.name, r.honorific, r.slug, (r.email LIKE '%' || ?1) AS profile,
+         (SELECT COUNT(*) FROM writings w WHERE w.writer_id = r.id AND w.status = 'published') AS pieces
+       FROM writers r WHERE r.blocked_at IS NULL ORDER BY r.name COLLATE NOCASE`).bind(AUTHOR_DOMAIN).all<{ id: number; name: string; honorific: string | null; slug: string; profile: number; pieces: number }>();
+    return json({ authors: results.map((r) => ({ ...r, profile: !!r.profile })), owner: isOwner(env, email) });
+  }
+  if (sub === "/from-source" && method === "GET") {
+    const id = Number(q.get("id"));
+    if (!isId(id)) return fail("bad_request");
+    const src = await getSource(env, id);
+    if (!src || src.status !== "approved") return fail("not_approved", 409);
+    const done = await env.DB.prepare("SELECT slug FROM writings WHERE kb_source_id = ?1 AND status = 'published' ORDER BY id DESC LIMIT 1").bind(id).first<{ slug: string }>();
+    const body = src.chunks.slice().sort((a, c) => a.ordinal - c.ordinal).map((c) => c.text.trim()).filter(Boolean).join("\n\n");
+    return json({ source: { id, title: src.title, author: src.author, language: src.language, rights: src.rights }, body, published: done ? done.slug : null, owner: isOwner(env, email) });
+  }
+  if (sub === "/from-source" && method === "POST") {
+    if (!isOwner(env, email)) return fail("owner_only", 403);
+    if (!isId(b.sourceId)) return fail("bad_request");
+    const src = await getSource(env, b.sourceId as number);
+    if (!src || src.status !== "approved") return fail("not_approved", 409);
+    const done = await env.DB.prepare("SELECT slug FROM writings WHERE kb_source_id = ?1 AND status = 'published' LIMIT 1").bind(b.sourceId).first<{ slug: string }>();
+    if (done) return json({ error: "already_published", slug: done.slug }, 409);
+    const title = cleanText(b.title, 160), body = readBody(b.body);
+    const kind = KINDS.includes(b.kind as never) ? (b.kind as string) : null;
+    const lang = ["pck", "en", "mixed"].includes(b.lang as string) ? (b.lang as string) : null;
+    if (!title || !body || !kind || !lang) return fail("bad_request");
+    let writerId: number;
+    if (isId(b.writerId)) {
+      const w = await env.DB.prepare("SELECT id FROM writers WHERE id = ?1 AND blocked_at IS NULL").bind(b.writerId).first<{ id: number }>();
+      if (!w) return fail("no_writer", 404);
+      writerId = w.id;
+    } else {
+      const name = cleanText(b.authorName, 60);
+      const honorific = b.honorific === "Pu" || b.honorific === "Pi" ? b.honorific : null;
+      if (!name || name.length < 2) return fail("bad_request");
+      const tag = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      const row = await env.DB.prepare("INSERT INTO writers (email, name, slug, honorific, created_at) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id")
+        .bind(`author-${tag}${AUTHOR_DOMAIN}`, name, await uniqueWriterSlug(env, name), honorific, now).first<{ id: number }>();
+      writerId = row!.id;
+    }
+    const piece = await env.DB.prepare(
+      "INSERT INTO writings (writer_id, kind, title, body, lang, status, licence, agreed_at, reviewed_by, kb_source_id, created_at, updated_at, published_at) VALUES (?1, ?2, ?3, ?4, ?5, 'published', 'permission', ?6, ?7, ?8, ?6, ?6, ?6) RETURNING id")
+      .bind(writerId, kind, title, body, lang, now, email, b.sourceId).first<{ id: number }>();
+    const slug = `${slugify(plainMarks(title), "piece")}-${piece!.id}`;
+    await env.DB.prepare("UPDATE writings SET slug = ?2 WHERE id = ?1").bind(piece!.id, slug).run();
+    await logAction(env, email, now, { action: "approve", writingId: piece!.id, writerId, summary: `Published "${plainMarks(title).replace(/\s+/g, " ")}" from wiki source ${b.sourceId}` });
+    return json({ id: piece!.id, slug });
+  }
+  return null;
+}
+
 export async function handleWritingsReview(env: Env, deps: Deps, email: string, method: string, sub: string, q: URLSearchParams, b: Record<string, unknown>, ctx?: ExecutionContext): Promise<Response | null> {
   const now = deps.now();
+  const fromSource = await publishFromSource(env, email, method, sub, q, b, now);
+  if (fromSource) return fromSource;
   if (sub === "/queue" && method === "GET") {
     const { results } = await env.DB.prepare(
       `SELECT w.id, w.kind, w.title, w.body, w.lang, w.status, w.pending_title, w.pending_body, w.edit_submitted_at, w.updated_at, w.agreed_at, r.name AS wname, r.email AS wemail, r.id AS wid
@@ -478,7 +547,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=144">
+<link rel="stylesheet" href="/marks.css?v=145">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">
