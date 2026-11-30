@@ -151,7 +151,7 @@ window.STRINGS = {
   coffeeNote: { pai: "", en: "Helps cover the AI and server costs, so the data stays free for everyone." },
   scanUpi: { pai: "", en: "Scan with Any UPI App" },
   tooFast: { pai: "Hon awl deuh hiau in, kin law zezen.", en: "Slow down a little, then try again." },
-  chatTitle: { pai: "Paite Pau In - Tongdot | Tongsan", en: "Paite Pau In - Tongdot | Tongsan" },
+  chatTitle: { pai: "Zozam AI · Paite Pau In - Tongdot | Tongsan", en: "Zozam AI · Paite Pau In - Tongdot | Tongsan" },
   chatAsk: { pai: "", en: "Look it up" },
   chatNote: { pai: "", en: "Zozam AI answers only from the site's collection. Lines marked ✓ Verified come from it; the rest are AI-written and may be wrong." },
   chatMiss: { pai: "", en: "No reviewed pair for that yet." },

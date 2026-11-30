@@ -28,19 +28,38 @@ async function sourceStatus(env: Env, id: number | null): Promise<string | null>
   if (!id) return null;
   return (await env.WIKI.prepare("SELECT status FROM kb_sources WHERE id = ?1").bind(id).first<{ status: string }>())?.status ?? null;
 }
-async function pagesDone(env: Env, sourceId: number | null): Promise<number[]> {
+/** Pages with text in the book's wiki source, plus pages recorded as blank. */
+async function pagesDone(env: Env, sourceId: number | null, bookId?: number): Promise<number[]> {
   if (!sourceId) return [];
   const { results } = await env.WIKI.prepare("SELECT DISTINCT locator FROM kb_chunks WHERE source_id = ?1").bind(sourceId).all<{ locator: string | null }>();
-  return results.map((r) => Number(/^page (\d+)$/.exec(r.locator ?? "")?.[1])).filter((n) => n > 0).sort((a, b) => a - b);
+  const done = new Set(results.map((r) => Number(/^page (\d+)$/.exec(r.locator ?? "")?.[1])).filter((n) => n > 0));
+  if (bookId) for (const r of (await env.DB.prepare("SELECT page FROM book_blank_pages WHERE book_id = ?1").bind(bookId).all<{ page: number }>()).results) done.add(r.page);
+  return [...done].sort((a, b) => a - b);
 }
 /** One page's text into the book's pending wiki source, split into wiki-sized passages. */
 async function addPageText(env: Env, b: Book, page: number, text: string): Promise<Response | null> {
   if (!b.kb_source_id) return fail("no_source", 409);
-  if ((await pagesDone(env, b.kb_source_id)).includes(page)) return null;
+  if ((await pagesDone(env, b.kb_source_id, b.id)).includes(page)) return null;
   const t = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
-  if (!t) return null;
-  const r = await addChunks(env, b.kb_source_id, chunkText(t, 1200).map((c) => ({ text: c, locator: `page ${page}` })));
-  if ("error" in r) return fail(r.error === "not_pending" ? "source_decided" : r.error, 409);
+  if (!t || /^\[?(blank|no text)[^\]]*\]?\.?$/i.test(t)) {
+    // A page with nothing to read is recorded, so it is not read again and the book can count as done.
+    await env.DB.prepare("INSERT OR IGNORE INTO book_blank_pages (book_id, page) VALUES (?1, ?2)").bind(b.id, page).run();
+    return null;
+  }
+  const chunks = chunkText(t, 1200).map((c) => ({ text: c, locator: `page ${page}` }));
+  const r = await addChunks(env, b.kb_source_id, chunks);
+  if (!("error" in r)) return null;
+  if (r.error !== "not_pending") return fail(r.error, 409);
+  // A book may be approved before every page is read (the owner's choice, 1 Dec 2026): the pages not
+  // read yet still go in, after the ones there. Search vectors follow on their own (kbvec syncVectors).
+  if ((await sourceStatus(env, b.kb_source_id)) !== "approved") return fail("source_decided", 409);
+  let ordinal = (await env.WIKI.prepare("SELECT COALESCE(MAX(ordinal), 0) AS n FROM kb_chunks WHERE source_id = ?1").bind(b.kb_source_id).first<{ n: number }>())?.n ?? 0;
+  const rows = [];
+  for (const c of chunks) {
+    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(c.text)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    rows.push(env.WIKI.prepare("INSERT INTO kb_chunks (source_id, ordinal, locator, text, sha256) VALUES (?1, ?2, ?3, ?4, ?5)").bind(b.kb_source_id, ++ordinal, c.locator, c.text, hash));
+  }
+  if (rows.length) await env.WIKI.batch(rows);
   return null;
 }
 
@@ -83,15 +102,15 @@ export async function handleBooksReview(req: Request, env: Env, deps: Deps, emai
   if (req.method === "POST") { try { const j = await req.json(); if (j && typeof j === "object") b = j as Record<string, unknown>; } catch { return fail("bad_request"); } }
 
   if (sub === "/list" && req.method === "GET") {
-    const { results } = await env.DB.prepare("SELECT id, slug, title, author, pages, scanned, readable, status, kb_source_id FROM books ORDER BY id DESC").all<Book>();
+    const { results } = await env.DB.prepare("SELECT id, slug, title, author, pages, spreads, scanned, readable, status, kb_source_id, cover_key IS NOT NULL AS has_cover FROM books ORDER BY id DESC").all<Book>();
     const out = [];
-    for (const r of results) out.push({ ...r, sourceStatus: await sourceStatus(env, r.kb_source_id), pagesDone: (await pagesDone(env, r.kb_source_id)).length });
+    for (const r of results) out.push({ ...r, sourceStatus: await sourceStatus(env, r.kb_source_id), pagesDone: (await pagesDone(env, r.kb_source_id, r.id)).length });
     return json({ books: out });
   }
   if (sub === "/status" && req.method === "GET") {
     const r = await book(env, Number(q.get("id")));
     if (!r) return fail("not_found", 404);
-    return json({ book: r, sourceStatus: await sourceStatus(env, r.kb_source_id), pagesDone: await pagesDone(env, r.kb_source_id) });
+    return json({ book: r, sourceStatus: await sourceStatus(env, r.kb_source_id), pagesDone: await pagesDone(env, r.kb_source_id, r.id) });
   }
   if (sub === "/start" && req.method === "POST") {
     const title = str(b.title, 200), author = str(b.author, 120), year = str(b.year, 20) || null;
@@ -156,7 +175,7 @@ export async function handleBooksReview(req: Request, env: Env, deps: Deps, emai
     const r = await book(env, b.id), page = Number(b.page);
     if (!r) return fail("not_found", 404);
     if (!Number.isInteger(page) || page < 1 || page > r.pages || typeof b.image !== "string" || b.image.length > 6_000_000 || !/^[A-Za-z0-9+/=]+$/.test(b.image)) return fail("bad_request");
-    if ((await pagesDone(env, r.kb_source_id)).includes(page)) return json({ ok: true, skipped: true });
+    if ((await pagesDone(env, r.kb_source_id, r.id)).includes(page)) return json({ ok: true, skipped: true });
     let text: string;
     try { text = await readPage(env, deps.fetch ?? fetch, b.image); }
     catch (e) { return fail((e as Error).message === "no_ai" ? "no_ai" : "ai_failed", 502); }
@@ -182,11 +201,11 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=152">
+<link rel="stylesheet" href="/reader.css?v=154">
 ${extraHead}
 </head>
 <body class="cp blue books">
-${dtop("writings")}
+${dtop("books")}
 ${body}
 ${FOOTER}
 </body></html>`;
@@ -232,7 +251,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
 <p class="rd-note">Shared by the author for the Paite community, to read here. It cannot be downloaded.</p>
 </main>
-<script type="module" src="/reader.js?v=152"></script>`));
+<script type="module" src="/reader.js?v=154"></script>`));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 

@@ -50,7 +50,8 @@ async function coverWebp(doc, spreads) {
   c.width = Math.round(vp.width); c.height = Math.round(vp.height);
   await page.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp }).promise;
   let out = c;
-  if (spreads) { out = document.createElement("canvas"); out.width = Math.round(c.width / 2); out.height = c.height; out.getContext("2d").drawImage(c, c.width - out.width, 0, out.width, out.height, 0, 0, out.width, out.height); }
+  // A spread holds two printed pages; the book's cover is printed page 1, its left half.
+  if (spreads) { out = document.createElement("canvas"); out.width = Math.round(c.width / 2); out.height = c.height; out.getContext("2d").drawImage(c, 0, 0, out.width, out.height, 0, 0, out.width, out.height); }
   return await new Promise((r) => out.toBlob(r, "image/webp", 0.82));
 }
 
@@ -99,17 +100,18 @@ function panel() {
     if (!start.ok) { status.textContent = say(start); go.disabled = false; file.disabled = false; return; }
     const id = start.data.id, part = start.data.partSize, total = Math.ceil(f.size / part), parts = [];
     for (let n = 1; n <= total; n++) {
-      status.textContent = `Uploading part ${n} of ${total}…`;
+      status.textContent = `Uploading part ${n} of ${total} (${Math.round(((n - 1) / total) * 100)}%)…`;
       let r = null;
       for (let tries = 0; tries < 3 && !(r && r.ok); tries++) r = await api(`/part?id=${id}&n=${n}`, undefined, f.slice((n - 1) * part, n * part));
       if (!r.ok) { status.textContent = `Upload stopped: ${say(r)}`; return; }
       parts.push({ partNumber: r.data.partNumber, etag: r.data.etag });
-      bar.value = Math.round((n / total) * 40);
+      bar.value = Math.round((n / total) * (probe.scanned ? 100 : 40));
     }
     const fin = await api("/finish", { id, parts });
     if (!fin.ok) { status.textContent = `Upload could not finish: ${say(fin)}`; return; }
     try { const cover = await coverWebp(doc, probe.spreads); if (cover) await api(`/cover?id=${id}`, undefined, cover); } catch { /* the shelf shows the title instead */ }
-    if (probe.scanned) { bar.value = 40; status.textContent = "Uploaded. The pages are pictures: read them with the AI below."; aiReader(box, id, doc, fin.data.slug); return; }
+    // A scanned book's upload is done here: its own bar is full, and the AI reading below has a bar of its own.
+    if (probe.scanned) { bar.value = 100; status.textContent = "Upload complete. The pages are pictures: read them with the AI below."; aiReader(box, id, doc, fin.data.slug); return; }
     for (let n = 1; n <= probe.pages; n++) {
       status.textContent = `Adding the text: page ${n} of ${probe.pages}…`;
       const r = await api("/text", { id, page: n, text: await pageText(doc, n) });
@@ -152,7 +154,7 @@ function aiReader(box, id, doc, slug) {
     let fails = 0;
     for (let n = 1; n <= pages && running; n++) {
       if (have.has(n)) { bar.value = Math.round((n / pages) * 100); continue; }
-      status.textContent = `The AI is reading page ${n} of ${pages}…`;
+      status.textContent = `The AI is reading page ${n} of ${pages} · ${have.size} done (${Math.round((have.size / pages) * 100)}%)…`;
       const jpeg = await pageJpeg(doc, n, 1500);
       const r = await api("/ocr", { id, page: n, image: await toB64(jpeg) });
       if (!r.ok) {
@@ -179,7 +181,18 @@ async function list(box) {
   for (const b of r.data.books) {
     const li = el("li", null, el("b", { text: b.title }), el("span", { class: "meta", text: ` ${b.author} · ${b.pages} pages · ${b.status === "ready" ? `source ${b.sourceStatus || "?"}` : "upload not finished"} · text on ${b.pagesDone} of ${b.pages} pages` }));
     if (b.status === "ready") li.append(" ", el("a", { href: `/books/${b.slug}`, target: "_blank", rel: "noopener", text: "Preview" }));
-    if (b.status === "ready" && b.scanned && b.pagesDone < b.pages && b.sourceStatus === "pending") li.append(" ", el("button", { type: "button", text: "Go on with the AI", on: { click: (e) => { e.target.remove(); aiReader(li, b.id, null, b.slug); } } }));
+    // Draw the shelf cover again from the book's first printed page (for a spread PDF, the left half).
+    if (b.status === "ready") li.append(" ", el("button", { type: "button", text: "Remake Cover", on: { click: async (e) => {
+      const btn = e.target; btn.disabled = true; btn.textContent = "Drawing the cover…";
+      try {
+        const d = await pdfjs.getDocument({ url: `/books/${b.slug}/file`, disableAutoFetch: true, disableStream: true, ...OPTS }).promise;
+        const cover = await coverWebp(d, !!b.spreads);
+        const r = cover ? await api(`/cover?id=${b.id}`, undefined, cover) : { ok: false, data: {} };
+        btn.textContent = r.ok ? "Cover remade" : "Could not save the cover";
+      } catch { btn.textContent = "Could not draw the cover"; }
+      btn.disabled = false;
+    } } }));
+    if (b.status === "ready" && b.scanned && b.pagesDone < b.pages && (b.sourceStatus === "pending" || b.sourceStatus === "approved")) li.append(" ", el("button", { type: "button", text: "Go on with the AI", on: { click: (e) => { e.target.remove(); aiReader(li, b.id, null, b.slug); } } }));
     ul.append(li);
   }
   box.append(el("h3", { text: "Books Added" }), ul);

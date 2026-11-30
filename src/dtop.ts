@@ -2,13 +2,14 @@
     and only /desktop.css, loaded with media="(min-width: 1024px)", shows it. public/index.html carries
     the same markup for "today" (test/dtop.test.ts keeps the two identical). theme.js adds the theme
     switch into `.dtop-tools`. */
-export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "chat" | "listen" | "";
+export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "";
 
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
   ["proverbs", "/proverbs", "Pau Upa"],
   ["wiki", "/wiki", "Paite Wiki"],
   ["writings", "/writings", "Laikung Pa'n"],
+  ["books", "/books", "Laibu"],
   ["chat", "/#chat", "Zozam AI"],
   ["listen", "/listen", "Aw"],
 ];

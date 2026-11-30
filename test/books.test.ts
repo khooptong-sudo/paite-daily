@@ -39,6 +39,25 @@ describe("adding a book", () => {
     const chunks = await env.WIKI.prepare("SELECT locator, text FROM kb_chunks WHERE source_id = ?1").bind(sourceId).all<{ locator: string; text: string }>();
     expect(chunks.results.map((c) => c.locator)).toEqual(["page 2"]);
   });
+  it("counts a blank page as done without adding a passage", async () => {
+    const { id, sourceId } = await addBook({ title: "With Blanks" });
+    expect((await post("/review/api/books/text", { id, page: 3, text: "   " })).status).toBe(200);
+    expect((await post("/review/api/books/text", { id, page: 1, text: "[Blank page]" })).status).toBe(200);
+    const st = await (await get(`/review/api/books/status?id=${id}`, REV)).json<{ pagesDone: number[] }>();
+    expect(st.pagesDone).toEqual([1, 3]);
+    expect(await env.WIKI.prepare("SELECT COUNT(*) AS n FROM kb_chunks WHERE source_id = ?1").bind(sourceId).first("n")).toBe(0);
+  });
+  it("keeps taking unread pages after the book is approved, but not after it is rejected", async () => {
+    const { id, sourceId } = await addBook({ title: "Approved Early" });
+    expect((await post("/review/api/books/text", { id, page: 1, text: "First page." })).status).toBe(200);
+    await env.WIKI.prepare("UPDATE kb_sources SET status = 'approved' WHERE id = ?1").bind(sourceId).run();
+    expect((await post("/review/api/books/text", { id, page: 2, text: "Second page, read after approval." })).status).toBe(200);
+    const rows = await env.WIKI.prepare("SELECT ordinal, locator FROM kb_chunks WHERE source_id = ?1 ORDER BY ordinal").bind(sourceId).all<{ ordinal: number; locator: string }>();
+    expect(rows.results.map((r) => r.locator)).toEqual(["page 1", "page 2"]);
+    expect(rows.results.map((r) => r.ordinal)).toEqual([1, 2]);
+    await env.WIKI.prepare("UPDATE kb_sources SET status = 'rejected' WHERE id = ?1").bind(sourceId).run();
+    expect((await post("/review/api/books/text", { id, page: 3, text: "Third." })).status).toBe(409);
+  });
   it("records the author's consent to the open dataset", async () => {
     const { sourceId } = await addBook({ cc: true });
     expect(await env.WIKI.prepare("SELECT exportable FROM kb_sources WHERE id = ?1").bind(sourceId).first("exportable")).toBe(1);

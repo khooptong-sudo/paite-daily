@@ -34,11 +34,11 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=152" defer></script>
+<script src="/segmented.js?v=154" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="blue">
-<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main"><a href="/" aria-current="page">Today</a><a href="/proverbs">Pau Upa</a><a href="/wiki">Paite Wiki</a><a href="/writings">Laikung Pa'n</a><a href="/#chat">Zozam AI</a><a href="/listen">Aw</a></nav><form class="dtop-find" action="/glossary" method="get" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" name="q" placeholder="Search the word list" aria-label="Search the Paite word list" autocomplete="off"></form><div class="dtop-tools"></div><a class="dtop-cta" href="/write/">Write</a></div></header>
+<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main"><a href="/" aria-current="page">Today</a><a href="/proverbs">Pau Upa</a><a href="/wiki">Paite Wiki</a><a href="/writings">Laikung Pa'n</a><a href="/books">Laibu</a><a href="/#chat">Zozam AI</a><a href="/listen">Aw</a></nav><form class="dtop-find" action="/glossary" method="get" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" name="q" placeholder="Search the word list" aria-label="Search the Paite word list" autocomplete="off"></form><div class="dtop-tools"></div><a class="dtop-cta" href="/write/">Write</a></div></header>
 <main>
   <header>
     <h1>Paite Daily</h1>
@@ -151,11 +151,11 @@
           <span class="hello" id="chat-hello" lang="pck">Zingpha! Na dam hia?</span>
           <span class="hello-en" id="chat-hello-en">Good morning! How are you?</span>
           <script>
-            // The greeting follows the hour on the reader's phone: Zingpha early, Sunpha later in the
-            // morning, Nitaklampha in the afternoon, Nitakpha from evening until the small hours.
+            // The greeting follows the hour on the reader's phone: Zingpha from midnight, Sunpha later in
+            // the morning, Nitaklampha in the afternoon, Nitakpha in the evening until midnight.
             (() => {
               const h = new Date().getHours();
-              const [pai, en] = h >= 4 && h < 9 ? ["Zingpha", "Good morning"] : h >= 9 && h < 12 ? ["Sunpha", "Good morning"]
+              const [pai, en] = h < 9 ? ["Zingpha", "Good morning"] : h >= 9 && h < 12 ? ["Sunpha", "Good morning"]
                 : h >= 12 && h < 17 ? ["Nitaklampha", "Good afternoon"] : ["Nitakpha", "Good evening"];
               document.getElementById("chat-hello").textContent = pai + "! Na dam hia?";
               document.getElementById("chat-hello-en").textContent = en + "! How are you?";
