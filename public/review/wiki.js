@@ -198,6 +198,9 @@
   };
   const rightsHelp = el("p", { class: "help", text: RIGHTS_HELP.open });
   rights.addEventListener("change", () => { rightsHelp.textContent = RIGHTS_HELP[rights.value]; });
+  // A book as a PDF goes through "Add a Book (PDF)" (books-upload.js), which keeps the pages for reading.
+  const bookHint = el("p", { class: "help", hidden: true }, "Adding a book as a PDF? Use ", el("a", { href: "#bookup-h", text: "Add a Book (PDF)" }), " below instead: it keeps the real pages for reading and takes the text from the file.");
+  kind.addEventListener("change", () => { bookHint.hidden = kind.value !== "book"; });
   const inputs = { title: el("input", { maxlength: "300" }), author: el("input", { maxlength: "200" }), publisher: el("input", { maxlength: "200" }), year: el("input", { maxlength: "20" }), url: el("input", { type: "url", placeholder: "https://" }), language: pick([["mixed", "Paite and English"], ["en", "English"], ["pck", "Paite"]]), rightsNote: el("input", { maxlength: "1000" }), text: el("textarea", { rows: "8", "data-editor": "desk", "data-upload": ADMIN ? undefined : "/review/api/img", "aria-label": "Source text" }) };
   const addMsg = el("div");
   const addBtn = el("button", { class: "go", type: "button", text: "Add source" });
@@ -207,7 +210,7 @@
   const restoreBox = el("div");
   secAdd.append(
     el("h3", { text: "Your Drafts" }), draftList, restoreBox,
-    ...field("Kind", kind), ...field("Rights", rights), rightsHelp,
+    ...field("Kind", kind), bookHint, ...field("Rights", rights), rightsHelp,
     ...field("Title", inputs.title), ...field("Author", inputs.author), ...field("Publisher", inputs.publisher), ...field("Year", inputs.year),
     ...field("URL", inputs.url), ...field("Language", inputs.language), ...field("Rights note", inputs.rightsNote), ...field("Text (pasted)", inputs.text),
     el("div", { class: "row" }, addBtn, saveBtn), draftStatus, addMsg,
@@ -227,6 +230,7 @@
       ctl[k].value = f[k];
       ctl[k].dispatchEvent(new Event("input", { bubbles: true }));
     }
+    bookHint.hidden = kind.value !== "book";
     rightsHelp.textContent = RIGHTS_HELP[rights.value] || "";
   }
   const backup = (saved) => { try { localStorage.setItem(BACKUP, JSON.stringify({ fields: readForm(), id: draftId, at: Date.now(), saved: !!saved })); } catch { /* storage unavailable */ } };
@@ -282,6 +286,10 @@
           clearTimeout(timer); draftId = g.data.draft.id; dirty = false; clear(restoreBox); clear(addMsg);
           backup(true);
           draftStatus.textContent = "Saved " + timeText(g.data.draft.updatedAt);
+          // Show the form it filled: it sits below the list, so without this nothing seems to happen.
+          kind.scrollIntoView({ behavior: "smooth", block: "center" });
+          inputs.title.focus({ preventScroll: true });
+          note(row, `Opened below: "${g.data.draft.fields.title || "Untitled"}".`);
         } } }),
         el("button", { class: "danger", type: "button", text: "Delete", on: { click: async () => {
           if (!confirm("Delete this draft?")) return;
