@@ -73,3 +73,15 @@ html.desk-full-open { overflow: hidden; }
 .desk-pv-body p { margin: 0 0 1.2em; }
 .desk-pv-body ul { list-style: disc; padding-left: 1.4em; } .desk-pv-body ol { list-style: decimal; padding-left: 1.6em; }
 .desk-pv-body blockquote:not(.pull) { margin: 1em 0; padding-left: 1em; border-left: 3px solid var(--line); }
+/* Shortcuts and formats panel. */
+.desk-help { font: 600 .95rem/1 var(--body); }
+.desk-help-card { width: min(560px, 100%); }
+.desk-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; margin: 0; padding: 14px 22px 4px; font-size: .9rem; }
+.desk-keys dt, .desk-keys dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.desk-keys dd { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.desk-help-note { margin: 0; padding: 14px 22px 20px; font-size: .82rem; line-height: 1.5; color: var(--muted); }
+/* Phones: the toolbar scrolls sideways; a soft fade at the edge says there is more. */
+@media (max-width: 899px) {
+  .desk-bar { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+  .desk .desk-btn { min-width: 40px; height: 40px; min-height: 40px !important; }
+}

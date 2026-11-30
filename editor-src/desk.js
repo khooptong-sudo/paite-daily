@@ -266,32 +266,36 @@ function mount(ta) {
     const credit = window.prompt("Photo credit (optional), for example: Photo: Lal Thang", cr || "");
     return { caption: caption.trim().slice(0, 300), credit: (credit || "").trim().slice(0, 120) };
   };
+  async function uploadFile(f, at) {
+    if (!uploadUrl) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { window.alert("Choose a JPEG, PNG or WebP picture."); return; }
+    if (f.size > 25 * 1024 * 1024) { window.alert("That picture is over 25 MB. Choose a smaller one."); return; }
+    const words = askCaption("", "");
+    if (!words) return;
+    status.textContent = "Uploading the picture…";
+    try {
+      const blob = await shrink(f);
+      if (!blob) throw new Error("could not read the picture");
+      const r = await fetch(uploadUrl, { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type }, body: blob });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.id) throw new Error(j.error || `error ${r.status}`);
+      const node = { type: "figure", attrs: { id: j.id, caption: words.caption, credit: words.credit } };
+      if (typeof at === "number") editor.chain().focus().insertContentAt(at, node).run(); else chain().insertContent(node).run();
+    } catch (e) {
+      window.alert(`The picture could not be uploaded (${e.message}). Please try again.`);
+    } finally {
+      counts(text());
+    }
+  }
   function pickImage() {
     if (!uploadUrl) return;
     const input = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
-    input.addEventListener("change", async () => {
-      const f = input.files && input.files[0];
-      if (!f) return;
-      if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { window.alert("Choose a JPEG, PNG or WebP picture."); return; }
-      if (f.size > 25 * 1024 * 1024) { window.alert("That picture is over 25 MB. Choose a smaller one."); return; }
-      const words = askCaption("", "");
-      if (!words) return;
-      status.textContent = "Uploading the picture…";
-      try {
-        const blob = await shrink(f);
-        if (!blob) throw new Error("could not read the picture");
-        const r = await fetch(uploadUrl, { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type }, body: blob });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.id) throw new Error(j.error || `error ${r.status}`);
-        chain().insertContent({ type: "figure", attrs: { id: j.id, caption: words.caption, credit: words.credit } }).run();
-      } catch (e) {
-        window.alert(`The picture could not be uploaded (${e.message}). Please try again.`);
-      } finally {
-        counts(text());
-      }
-    });
+    input.addEventListener("change", () => { const f = input.files && input.files[0]; if (f) uploadFile(f); });
     input.click();
   }
+  // Text copied from an old piece or a WhatsApp message keeps its markers (*bold*, # Heading, >> pull
+  // quote, :::poem …): plain pasted text that uses them is read as formatting, not as raw stars.
+  const MARKERS = /(^|\n)\s*(#{1,3} |>>? |[-*] |\d+\. |:::|\||\*\*\*|---)|(^|[\s(])[*_~][^\s*_~][^\n]*?[^\s][*_~](?=$|[\s.,;:!?)])|\[[^\]\n]+\]\((?:https?:|mailto:)|\[\^\w+\]|\^\^\S/;
   editor.setOptions({
     editorProps: {
       ...editor.options.editorProps,
@@ -299,6 +303,28 @@ function mount(ta) {
         if (node.type.name !== "figure" || !editor.isEditable) return false;
         const words = askCaption(node.attrs.caption, node.attrs.credit);
         if (words) view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...words }));
+        return true;
+      },
+      handlePaste: (view, event) => {
+        const dt = event.clipboardData;
+        if (!dt) return false;
+        const file = [...(dt.files || [])].find((f) => /^image\//.test(f.type));
+        if (file && uploadUrl) { event.preventDefault(); uploadFile(file); return true; }
+        const html = dt.getData("text/html"), plain = dt.getData("text/plain");
+        if (!html && plain && window.Marks && MARKERS.test(plain) && !editor.isActive("codeBlock")) {
+          event.preventDefault();
+          editor.chain().focus().insertContent(window.Marks.renderMarks(plain, { block: true })).run();
+          return true;
+        }
+        return false;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved || !uploadUrl) return false;
+        const file = [...((event.dataTransfer && event.dataTransfer.files) || [])].find((f) => /^image\//.test(f.type));
+        if (!file) return false;
+        event.preventDefault();
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        uploadFile(file, at ? at.pos : undefined);
         return true;
       },
     },
@@ -345,6 +371,7 @@ function mount(ta) {
     h("span", { class: "desk-grow" }),
     btn("find", `Find and replace (${MOD}F)`, () => openFind()),
     btn("eye", "Preview as published", () => preview()),
+    btn(h("span", { class: "desk-help" }, "?"), "Shortcuts and formats", () => help()),
     btn("full", "Full-screen writing (Esc to leave)", () => full(!wrap.classList.contains("full")), { active: () => wrap.classList.contains("full") }),
   );
 
@@ -436,6 +463,26 @@ function mount(ta) {
     body.innerHTML = window.Marks ? window.Marks.renderMarks(text(), { block: true }) : "";
     const box = h("div", { class: "desk-pv", role: "dialog", "aria-modal": "true", "aria-label": "Preview as published", on: { click: (e) => { if (e.target === box) shut(); } } },
       h("div", { class: "desk-pv-card" }, h("div", { class: "desk-pv-top" }, h("span", null, "Preview as published"), h("button", { type: "button", on: { click: shut } }, "Close")), body));
+    document.body.append(box);
+    document.addEventListener("keydown", esc);
+    box.querySelector("button").focus();
+  }
+
+  function help() {
+    const rows = [
+      ["Bold, italic", `${MOD}B, ${MOD}I`], ["Link", `${MOD}K`], ["Heading 1, 2, 3", `${MOD}Alt+1, 2, 3`], ["Paragraph", `${MOD}Alt+0`],
+      ["Undo, redo", `${MOD}Z, ${MOD}Y`], ["Find and replace", `${MOD}F`], ["Leave full screen", "Esc"],
+      ["Start a heading", "type # and a space"], ["Bullet list", "type - and a space"], ["Numbered list", "type 1. and a space"],
+      ["Quote", "type > and a space"], ["Section break", "type --- on its own line"], ["New line in a poem", "Enter"],
+      ["Picture", uploadUrl ? "button, paste or drag a photo in" : "not on this page"], ["Edit a caption", "double-click the picture"],
+    ];
+    const shut = () => { box.remove(); document.removeEventListener("keydown", esc); editor.commands.focus(); };
+    const esc = (e) => { if (e.key === "Escape") shut(); };
+    const box = h("div", { class: "desk-pv", role: "dialog", "aria-modal": "true", "aria-label": "Shortcuts and formats", on: { click: (e) => { if (e.target === box) shut(); } } },
+      h("div", { class: "desk-pv-card desk-help-card" },
+        h("div", { class: "desk-pv-top" }, h("span", null, "Shortcuts and formats"), h("button", { type: "button", on: { click: shut } }, "Close")),
+        h("dl", { class: "desk-keys" }, ...rows.flatMap(([a, k]) => [h("dt", null, a), h("dd", null, k)])),
+        h("p", { class: "desk-help-note" }, "Pasting from Word, Google Docs or a web page keeps headings, bold, italics, lists, links and tables, and drops colours and fonts. Text with WhatsApp-style markers (*bold*, _italic_) is read as formatting.")));
     document.body.append(box);
     document.addEventListener("keydown", esc);
     box.querySelector("button").focus();
