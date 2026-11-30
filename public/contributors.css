@@ -324,3 +324,14 @@
 .gl .filters.kinds span { display: inline-flex; align-items: center; min-height: 44px; font-size: .85rem; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
 .gl .filters.kinds input:checked + span { background: var(--fg); color: var(--accent-fg); border-color: var(--fg); }
 .gl .filters.kinds input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+/* Same & Opposite: lists that fold open and closed (details.fold), the count beside each heading. */
+details.so.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer; }
+details.so.fold > summary::-webkit-details-marker { display: none; }
+details.so.fold > summary h2 { margin: 0; }
+details.so.fold .cnt { margin-left: 6px; font: 500 .8rem/1 var(--body); color: var(--muted); vertical-align: middle; }
+details.so.fold .chev { flex: none; width: 10px; height: 10px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); margin-right: 6px; transition: transform .2s; opacity: .7; }
+details.so.fold[open] .chev { transform: rotate(-135deg); margin-top: 6px; }
+details.so.fold[open] > summary { margin-bottom: 14px; }
+details.so.fold > summary:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 4px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { details.so.fold .chev { transition: none; } }

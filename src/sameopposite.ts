@@ -6,7 +6,7 @@ import type { Env } from "./types";
 import { dtop } from "./dtop";
 
 export type Pair = { paite: string; other: string; kind: "same" | "opposite"; added_by: string | null; reviewed_by: string | null };
-export type Shared = { english: string; words: { paite: string; id: number }[] };
+export type Shared = { english: string; key: string; words: { paite: string; id: number }[] };
 export type SameOpposite = { pairs: Pair[]; shared: Shared[]; ids: Map<string, number> };
 
 /** Checked pairs, newest first, and the English meanings that two or more listed words share. */
@@ -25,9 +25,19 @@ export async function getSameOpposite(env: Env): Promise<SameOpposite> {
     if (!g.words.has(hkey(e.paite))) g.words.set(hkey(e.paite), e.paite.trim());
     by.set(k, g);
   }
-  const shared = [...by.values()]
-    .filter((g) => g.words.size >= 2)
-    .map((g) => ({ english: g.english, words: [...g.words].sort((a, b) => a[1].localeCompare(b[1])).slice(0, 12).map(([k, paite]) => ({ paite, id: ids.get(k)! })) }))
+  // A group leaves the list once a reviewer has checked it: set aside as "not the same", or confirmed,
+  // meaning its words are all joined by checked same-meaning pairs.
+  const gone = new Set((await env.DB.prepare("SELECT english_key FROM shared_dismissed").all<{ english_key: string }>()).results.map((r) => r.english_key));
+  const same = results.filter((p) => p.kind === "same").map((p) => [hkey(p.paite), hkey(p.other)] as const);
+  const joined = (keys: string[]) => {
+    const up = new Map(keys.map((k) => [k, k]));
+    const root = (k: string): string => { let r = k; while (up.get(r) !== r) r = up.get(r)!; return r; };
+    for (const [a, b] of same) if (up.has(a) && up.has(b)) up.set(root(a), root(b));
+    return new Set(keys.map(root)).size === 1;
+  };
+  const shared = [...by.entries()]
+    .filter(([k, g]) => g.words.size >= 2 && !gone.has(k) && !joined([...g.words.keys()]))
+    .map(([key, g]) => ({ english: g.english, key, words: [...g.words].sort((a, b) => a[1].localeCompare(b[1])).slice(0, 12).map(([k, paite]) => ({ paite, id: ids.get(k)! })) }))
     .sort((a, b) => a.english.localeCompare(b.english));
   return { pairs, shared, ids };
 }
@@ -91,11 +101,14 @@ export function renderSameOpposite(data: SameOpposite, siteKey = ""): string {
       credit ? `<span class="n by">${credit}</span>` : '<span class="n by" data-s="srcContributed">Added by a contributor</span>'
     }</li>`;
   };
-  const checked = pairs.length ? `<section class="so"><h2 data-s="sameOppChecked">Checked by a Reviewer</h2><ul class="rows">${pairs.map(pair).join("")}</ul></section>` : "";
+  // Each list folds open and closed; the heading carries its count. Checked pairs start open, the long shared list closed.
+  const fold = (id: string, key: string, title: string, n: number, open: boolean, inner: string) =>
+    `<details class="so fold"${id ? ` id="${id}"` : ""}${open ? " open" : ""}><summary><h2><span data-s="${key}">${title}</span> <span class="cnt">${n}</span></h2><span class="chev" aria-hidden="true"></span></summary>${inner}</details>`;
+  const checked = pairs.length ? fold("", "sameOppChecked", "Checked by a Reviewer", pairs.length, true, `<ul class="rows">${pairs.map(pair).join("")}</ul>`) : "";
   const share = shared.length
-    ? `<section class="so" id="shared"><h2 data-s="sameOppShared">Sharing an English Meaning</h2><p class="n" data-s="sameOppSharedNote">Words the list gives the same English meaning. Not checked as a pair.</p><ul class="rows">${shared
+    ? fold("shared", "sameOppShared", "Sharing an English Meaning", shared.length, false, `<p class="n" data-s="sameOppSharedNote">Words the list gives the same English meaning. Not checked as a pair.</p><ul class="rows">${shared
         .map((g) => `<li><p class="m">${esc(g.english)}</p><span class="w">${g.words.map((w) => `<a href="/glossary#w-${w.id}">${esc(w.paite)}</a>`).join(", ")}</span></li>`)
-        .join("")}</ul></section>`
+        .join("")}</ul>`)
     : "";
   const body = checked || share ? checked + share : '<p class="empty"><span data-s="sameOppEmpty">No pairs yet. Suggest the first one.</span></p>';
 
@@ -132,16 +145,14 @@ export function renderSameOpposite(data: SameOpposite, siteKey = ""): string {
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
-<link rel="stylesheet" href="/contributors.css">
+<link rel="stylesheet" href="/contributors.css?v=152">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="cp blue">
 ${dtop("")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1 data-s="sameOppTitle">Same &amp; Opposite</h1><p data-s="sameOppLine">Paite words that mean the same, and words that mean the opposite.</p></header>
 <main class="gl">
-<p class="filters"><button type="button" data-f="all" aria-pressed="true" data-s="filterAll">All</button><button type="button" data-f="same" aria-pressed="false" data-s="relSame">Same Meaning</button><button type="button" data-f="opposite" aria-pressed="false" data-s="relOpposite">Opposite</button></p>
-${body}
-<section class="so"><h2 data-s="sameOppSuggest">Suggest a Pair</h2>
+<section class="so suggest"><h2 data-s="sameOppSuggest">Suggest a Pair</h2>
 <form id="pair-form" novalidate>
 <label class="lbl" for="p-a" data-s="sameOppWord">Paite word</label>
 <input id="p-a" name="paite" lang="pck" spellcheck="false" maxlength="60" autocomplete="off">
@@ -151,6 +162,8 @@ ${body}
 <button type="submit" class="send" data-s="send">Send</button>
 <p class="st" role="status"></p>
 </form></section>
+<p class="filters"><button type="button" data-f="all" aria-pressed="true" data-s="filterAll">All</button><button type="button" data-f="same" aria-pressed="false" data-s="relSame">Same Meaning</button><button type="button" data-f="opposite" aria-pressed="false" data-s="relOpposite">Opposite</button></p>
+${body}
 <a class="cta" href="/"><span>Paite Daily<small data-s="addSentence">Add a Sentence</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
 <div id="ask-name" hidden>
 <p id="askName" data-s="askName">Want your name on the Paite contributors list?</p>

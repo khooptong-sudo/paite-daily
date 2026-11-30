@@ -95,3 +95,12 @@ details.card[open] > summary { margin-bottom: 12px; }
 .bookup label.bookup-ok { display: flex !important; flex-direction: row !important; align-items: flex-start; justify-content: flex-start; gap: 10px; text-align: left; font-weight: 400; }
 .bookup label.bookup-ok input { width: auto !important; flex: none; margin: 3px 0 0; }
 .bookup .row > label.pubsrc-f select, .bookup .row > label.pubsrc-f input { width: 100%; }
+/* Review index: sections that fold (Checked Pairs, Same English Meaning). */
+.rv-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+.rv-fold > summary::-webkit-details-marker { display: none; }
+.rv-fold > summary h2 { margin: 0; }
+.rv-fold > summary::after { content: ''; width: 9px; height: 9px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); opacity: .7; transition: transform .2s; }
+.rv-fold[open] > summary::after { transform: rotate(-135deg); }
+.rv-fold[open] > summary { margin-bottom: 12px; }
+.rv-n { font: 500 .8rem/1 var(--body); color: var(--muted); }
+.answer .pick { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }

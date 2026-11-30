@@ -467,6 +467,112 @@
     } catch {}
   }
 
+
+  // Same and Opposite, after approval: correct or remove a checked pair (each change is logged).
+  async function checkedLinks() {
+    const box = $("checkedlinks");
+    if (!box) return;
+    try {
+      const r = await fetch("/review/api/links/approved");
+      if (!r.ok) return;
+      const { links } = await r.json();
+      const count = $("checkedlinks-n");
+      if (count) count.textContent = links.length ? String(links.length) : "";
+      const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+      box.replaceChildren(...links.map((w) => {
+        const li = mk("li", "answer");
+        const view = () => {
+          li.replaceChildren();
+          li.append(mk("p", null, w.paite + " — " + (w.kind === "same" ? "same meaning" : "opposite") + " — " + w.other),
+            mk("div", "meta", [w.name ? "Added by " + w.name : "", w.reviewed_by ? "Checked by " + w.reviewed_by : ""].filter(Boolean).join(" · ")));
+          const bar = mk("div", "row3");
+          const edit = mk("button", null, "Edit"); edit.type = "button";
+          const del = mk("button", null, "Remove"); del.type = "button";
+          edit.addEventListener("click", form);
+          del.addEventListener("click", async () => {
+            if (!confirm("Remove this pair? “" + w.paite + "” and “" + w.other + "” will no longer show as checked.")) return;
+            del.disabled = true;
+            let x; try { x = await post("/review/api/links/remove", { id: w.id }); } catch { del.disabled = false; status("No connection. Try again."); return; }
+            if (x.ok) { li.remove(); status("Pair removed.", true); sharedGroups(); } else { del.disabled = false; status(expired(x) ? "Sign-in expired. Reload the page." : "Could not remove. Try again."); }
+          });
+          bar.append(edit, del);
+          li.append(bar);
+        };
+        const form = () => {
+          li.replaceChildren();
+          const a = mk("input"); a.dataset.editor = "plain"; a.maxLength = 60; a.value = w.paite; a.setAttribute("aria-label", "First Paite word");
+          const k = mk("select"); k.setAttribute("aria-label", "How they relate");
+          for (const [v, t] of [["same", "Same meaning"], ["opposite", "Opposite"]]) { const o = mk("option", null, t); o.value = v; k.append(o); }
+          k.value = w.kind;
+          const c = mk("input"); c.dataset.editor = "plain"; c.maxLength = 60; c.value = w.other; c.setAttribute("aria-label", "Second Paite word");
+          const save = mk("button", "primary", "Save"); save.type = "button";
+          const cancel = mk("button", null, "Cancel"); cancel.type = "button";
+          cancel.addEventListener("click", view);
+          save.addEventListener("click", async () => {
+            save.disabled = true;
+            const body = { id: w.id, paite: a.value.trim(), other: c.value.trim(), kind: k.value };
+            let x; try { x = await post("/review/api/links/edit", body); } catch { save.disabled = false; status("No connection. Try again."); return; }
+            if (x.ok) { Object.assign(w, { paite: body.paite, other: body.other, kind: body.kind }); view(); status("Pair saved.", true); sharedGroups(); return; }
+            save.disabled = false;
+            const j = await x.json().catch(() => ({}));
+            status(x.status === 409 ? (j.message || "That pair is already checked.") : x.status === 400 ? "Write two different Paite words." : expired(x) ? "Sign-in expired. Reload the page." : "Could not save. Try again.");
+          });
+          const row = mk("div", "row3"); row.append(a, k, c);
+          const bar = mk("div", "row3"); bar.append(save, cancel);
+          li.append(row, bar);
+          a.focus();
+        };
+        view();
+        return li;
+      }));
+    } catch {}
+  }
+
+  // Words the list gives the same English meaning, not checked as pairs yet: confirm the ones that
+  // truly mean the same (they become checked pairs), or set the group aside.
+  async function sharedGroups() {
+    const box = $("sharedgroups");
+    if (!box) return;
+    try {
+      const r = await fetch("/review/api/links/shared");
+      if (!r.ok) return;
+      const { groups } = await r.json();
+      const count = $("sharedgroups-n");
+      if (count) count.textContent = groups.length ? String(groups.length) : "";
+      const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+      if (!groups.length) { box.replaceChildren(mk("li", "meta", "Nothing waiting.")); return; }
+      box.replaceChildren(...groups.map((g) => {
+        const li = mk("li", "answer");
+        const picks = g.words.map((w) => {
+          const lab = mk("label", "pick");
+          const cb = mk("input"); cb.type = "checkbox"; cb.checked = true; cb.value = w;
+          lab.append(cb, document.createTextNode(" " + w));
+          return lab;
+        });
+        const words = mk("div", "row3"); words.append(...picks);
+        const yes = mk("button", "primary", "Confirm Same Meaning"); yes.type = "button";
+        const no = mk("button", null, "Not the Same"); no.type = "button";
+        const act = async (path, body, done) => {
+          yes.disabled = no.disabled = true;
+          let x; try { x = await post(path, body); } catch { yes.disabled = no.disabled = false; status("No connection. Try again."); return; }
+          if (x.ok) { li.remove(); status(done, true); checkedLinks(); return; }
+          yes.disabled = no.disabled = false;
+          const j = await x.json().catch(() => ({}));
+          status(j.message || (expired(x) ? "Sign-in expired. Reload the page." : "Could not save. Try again."));
+        };
+        yes.addEventListener("click", () => {
+          const chosen = picks.map((p) => p.querySelector("input")).filter((c) => c.checked).map((c) => c.value);
+          if (chosen.length < 2) { status("Tick at least two words that mean the same."); return; }
+          act("/review/api/links/shared/confirm", { key: g.key, words: chosen }, "Confirmed as checked pairs.");
+        });
+        no.addEventListener("click", () => act("/review/api/links/shared/dismiss", { key: g.key }, "Set aside."));
+        const bar = mk("div", "row3"); bar.append(yes, no);
+        li.append(mk("p", null, "“" + g.english + "”"), mk("div", "meta", "Untick any word that does not belong, then confirm."), words, bar);
+        return li;
+      }));
+    } catch {}
+  }
+
   // Owner only: pending applications and the reviewer list.
   async function people() {
     const row = (title, sub, ...btns) => {
@@ -556,5 +662,5 @@
 
   // Link this browser's contributor phone id to the signed-in reviewer (for the badge on /contributors).
   const linkPhone = () => { try { const id = JSON.parse(localStorage.getItem("pd:phone")); if (id) post("/review/api/link-phone", { phoneId: id }).catch(() => {}); } catch {} };
-  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); newLinks(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); insights(); } } });
+  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); insights(); } } });
 })();

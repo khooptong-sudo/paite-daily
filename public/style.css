@@ -1037,3 +1037,13 @@ body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-in
 .seg-panel .seg-opt[aria-checked="true"] { background: var(--fg) !important; color: var(--bg) !important; }
 .seg-panel .seg-opt:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 2px; }
 @media (max-width: 560px) { .seg-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } }
+/* Review sections that fold (Checked Pairs, Same English Meaning, on /review). */
+.rv-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rv-fold > summary::-webkit-details-marker { display: none; }
+.rv-fold > summary h2 { margin: 0; }
+.rv-fold > summary::after { content: ''; flex: none; width: 9px; height: 9px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); opacity: .7; transition: transform .2s; }
+.rv-fold[open] > summary::after { transform: rotate(-135deg); }
+.rv-fold[open] > summary { margin-bottom: 12px; }
+.rv-n { font: 500 .8rem/1 var(--body); color: var(--muted); }
+.answer .pick { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+.answer .pick input { width: auto; margin: 0; }

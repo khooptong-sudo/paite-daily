@@ -1,6 +1,7 @@
 import { cap, cleanText, isId } from "./text";
 import { json, type Env } from "./types";
 import { ownBinds, ownSql, type Me } from "./own";
+import { getSameOpposite } from "./sameopposite";
 
 const opt = (v: unknown, max: number) => (v === undefined || v === null || v === "" ? null : cleanText(v, max));
 
@@ -104,11 +105,84 @@ const corrections = (b: Record<string, unknown>): { paite: string; english: stri
   return { paite, english, note };
 };
 
+const pairKey = (a: string, b: string) => [fold(a), fold(b)].sort().join("\u0001");
+async function reviewerName(env: Env, email: string): Promise<string> {
+  return (await env.DB.prepare("SELECT name FROM reviewers WHERE lower(email) = lower(?1) LIMIT 1").bind(email).first<{ name: string }>())?.name ?? email;
+}
+async function logLink(env: Env, email: string, a: { linkId?: number | null; action: string; old?: { paite: string; other: string; kind: string } | null; note?: string | null }): Promise<void> {
+  await env.DB.prepare("INSERT INTO link_log (link_id, reviewer_email, reviewer_name, action, old_paite, old_other, old_kind, note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+    .bind(a.linkId ?? null, email, await reviewerName(env, email), a.action, a.old?.paite ?? null, a.old?.other ?? null, a.old?.kind ?? null, a.note ?? null).run();
+}
+
+/** After approval: list, correct or remove checked pairs; check the groups sharing an English meaning. */
+async function handleCheckedLinks(pathname: string, method: string, b: Record<string, unknown>, env: Env, email: string): Promise<Response | null> {
+  if (pathname === "/review/api/links/approved" && method === "GET") {
+    const { results } = await env.DB.prepare("SELECT id, paite, other, kind, contributor_name AS name, reviewed_by FROM word_links WHERE status = 'approved' ORDER BY id DESC LIMIT 1000").all();
+    return json({ links: results });
+  }
+  if (pathname === "/review/api/links/edit" && method === "POST") {
+    const paite = cleanText(b.paite, 60), other = cleanText(b.other, 60);
+    if (!isId(b.id) || !paite || !other || (b.kind !== "same" && b.kind !== "opposite") || fold(paite) === fold(other)) return json({ error: "bad_request" }, 400);
+    const cur = await env.DB.prepare("SELECT paite, other, kind FROM word_links WHERE id = ?1 AND status = 'approved'").bind(b.id).first<{ paite: string; other: string; kind: string }>();
+    if (!cur) return json({ error: "not_found" }, 404);
+    const key = pairKey(paite, other);
+    const clash = await env.DB.prepare("SELECT id, status FROM word_links WHERE kind = ?1 AND pair_key = ?2 AND id <> ?3").bind(b.kind, key, b.id).first<{ id: number; status: string }>();
+    if (clash && clash.status === "approved") return json({ error: "duplicate", message: "That pair is already checked." }, 409);
+    // A pending or rejected suggestion of the same pair holds the key: it is folded into this one.
+    if (clash) await env.DB.prepare("UPDATE word_links SET pair_key = NULL, status = CASE status WHEN 'pending' THEN 'rejected' ELSE status END WHERE id = ?1").bind(clash.id).run();
+    await env.DB.prepare("UPDATE word_links SET paite = ?2, other = ?3, kind = ?4, pair_key = ?5, decided_by = ?6, decided_at = datetime('now') WHERE id = ?1")
+      .bind(b.id, cap(paite), cap(other), b.kind, key, email).run();
+    await logLink(env, email, { linkId: b.id as number, action: "edit", old: cur });
+    return json({ ok: true });
+  }
+  if (pathname === "/review/api/links/remove" && method === "POST") {
+    if (!isId(b.id)) return json({ error: "bad_request" }, 400);
+    const cur = await env.DB.prepare("SELECT paite, other, kind FROM word_links WHERE id = ?1 AND status = 'approved'").bind(b.id).first<{ paite: string; other: string; kind: string }>();
+    if (!cur) return json({ error: "not_found" }, 404);
+    await env.DB.prepare("UPDATE word_links SET status = 'rejected', decided_by = ?2, decided_at = datetime('now') WHERE id = ?1").bind(b.id, email).run();
+    await logLink(env, email, { linkId: b.id as number, action: "remove", old: cur, note: typeof b.note === "string" ? b.note.slice(0, 300) : null });
+    return json({ ok: true });
+  }
+  if (pathname === "/review/api/links/shared" && method === "GET") {
+    const { shared } = await getSameOpposite(env);
+    return json({ groups: shared.map((g) => ({ key: g.key, english: g.english, words: g.words.map((w) => w.paite) })) });
+  }
+  if (pathname === "/review/api/links/shared/confirm" && method === "POST") {
+    const { shared } = await getSameOpposite(env);
+    const g = shared.find((x) => x.key === b.key);
+    if (!g) return json({ error: "not_found" }, 404);
+    const listed = new Map(g.words.map((w) => [fold(w.paite), w.paite]));
+    const picked = Array.isArray(b.words) ? [...new Set((b.words as unknown[]).filter((w): w is string => typeof w === "string").map(fold))].filter((w) => listed.has(w)) : [];
+    if (picked.length < 2) return json({ error: "bad_request", message: "Pick at least two words." }, 400);
+    const by = await reviewerName(env, email);
+    const [first, ...rest] = picked.map((w) => listed.get(w)!);
+    for (const other of rest) {
+      const key = pairKey(first, other);
+      await env.DB.prepare("INSERT OR IGNORE INTO word_links (paite, other, kind, phone_id, contributor_name, status, decided_at, decided_by, reviewed_by, pair_key) VALUES (?1, ?2, 'same', 'review', NULL, 'approved', datetime('now'), ?3, ?4, ?5)")
+        .bind(cap(first), cap(other), email, by, key).run();
+      await env.DB.prepare("UPDATE word_links SET status = 'approved', decided_at = datetime('now'), decided_by = ?2, reviewed_by = ?3 WHERE kind = 'same' AND pair_key = ?1 AND status <> 'approved'").bind(key, email, by).run();
+    }
+    await logLink(env, email, { action: "confirm", note: `${g.english}: ${picked.map((w) => listed.get(w)).join(", ")}` });
+    // Words left out of the confirmation are not the same: the rest of the group is set aside.
+    if (picked.length < listed.size) await env.DB.prepare("INSERT OR IGNORE INTO shared_dismissed (english_key, dismissed_by) VALUES (?1, ?2)").bind(g.key, email).run();
+    return json({ ok: true });
+  }
+  if (pathname === "/review/api/links/shared/dismiss" && method === "POST") {
+    if (typeof b.key !== "string" || !b.key || b.key.length > 200) return json({ error: "bad_request" }, 400);
+    await env.DB.prepare("INSERT OR IGNORE INTO shared_dismissed (english_key, dismissed_by) VALUES (?1, ?2)").bind(b.key, email).run();
+    await logLink(env, email, { action: "dismiss", note: b.key });
+    return json({ ok: true });
+  }
+  return null;
+}
+
 // Reviewer routes. Returns null when the path is not a word route.
 export async function handleWords(pathname: string, method: string, b: Record<string, unknown>, env: Env, email: string, me?: Me): Promise<Response | null> {
   // A reviewer's own fresh words go to the other reviewers (own.ts). Slots ?1-?4.
   const notOwn = me ? ` AND NOT ${ownSql("phone_id", "contributor_name", "created_at", { e: 1, n: 2, o: 3, t: 4 })}` : "";
   const binds = me ? ownBinds(me) : [];
+  const checked = await handleCheckedLinks(pathname, method, b, env, email);
+  if (checked) return checked;
   if (pathname === "/review/api/words/pending" && method === "GET") {
     const { results } = await env.DB.prepare(`SELECT id, paite, english, note, contributor_name AS name, source FROM word_submissions WHERE status = 'pending'${notOwn} ORDER BY id LIMIT 50`).bind(...binds).all();
     return json({ words: results.map((r: any) => ({ ...r, paite: cap(r.paite), english: cap(r.english) })) });
