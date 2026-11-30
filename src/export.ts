@@ -1,6 +1,7 @@
 import { publicReviewerNames } from "./access";
 import { audioPath, bytesToBase64, manifestText, PUBLISHED_CLIPS, type Clip } from "./audiomanifest";
 import { runBackup, runWikiBackup } from "./backup";
+import { exportCollections } from "./collections";
 import { runDigest } from "./digest";
 import { runVisitorRollup } from "./visitors";
 import { getContributors, renderMarkdown } from "./contributors";
@@ -306,6 +307,8 @@ https://paite.lamkalabs.com/review`,
 export async function runNightly(env: Env, fetcher: typeof fetch): Promise<void> {
   await logged(env, "export", () => exportVerified(env, fetcher));
   await logged(env, "audio", () => exportRecordings(env, fetcher));
+  // wiki/ and books/: exportable sources only, rebuilt each night, committed only when a file changed
+  await logged(env, "collections", () => exportCollections(env, fetcher));
   await logged(env, "retire_owner", () => retireOwnerTranslations(env, fetcher));
   await logged(env, "reverse", () => runReverse(env));
   await logged(env, "glossary", async () => {
