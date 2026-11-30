@@ -73,11 +73,38 @@
   .dash .old { font-size: .8rem; color: var(--muted); }
   .dash .tile.zero { opacity: .55; }
   @media (min-width: 700px) { .dash .tiles { grid-template-columns: repeat(4, 1fr); } }
+  /* Top bar: wordmark and account on one line, the review sections in a quiet bar under them. */
+  body.blue main > header.rv-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 14px 12px; }
+  .rv-top h1 { margin: 0; }
+  .rv-top #who { display: flex; align-items: center; justify-self: end; white-space: nowrap; }
+  .rv-top .theme-toggle { grid-column: 3; grid-row: 1; }
+  .rv-nav { grid-column: 1 / -1; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .rv-nav::-webkit-scrollbar { display: none; }
+  .blue header .rv-nav a { flex: 1 0 auto; text-align: center; padding: 8px 16px; border-radius: 999px; font: 500 .88rem/1.2 var(--body); color: var(--muted); text-decoration: none; white-space: nowrap; transition: background-color .15s, color .15s; }
+  .blue header .rv-nav a:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .blue header .rv-nav a:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: -2px; color: var(--fg); }
+  @media (max-width: 560px) {
+    body.blue main > header.rv-top { grid-template-columns: minmax(0, 1fr) auto; }
+    .rv-top #who { grid-column: 1; grid-row: 2; justify-self: start; }
+    .rv-top .theme-toggle { grid-column: 2; grid-row: 1; }
+    .rv-nav { grid-row: 3; border-radius: 14px; }
+    .blue header .rv-nav a { flex: 0 0 auto; padding: 8px 12px; }
+  }
 </style>
 </head>
 <body class="blue">
 <main>
-  <header><h1>Paite Review</h1><a href="/review/proverbs" style="align-self:center;font-size:.86rem;color:#b3253c;text-decoration:none;border-bottom:1px solid currentColor">Pau Upa queue &rarr;</a><a href="/rules" style="align-self:center;font-size:.86rem;color:#b3253c;text-decoration:none;border-bottom:1px solid currentColor">Spelling Danbu &rarr;</a><a href="/review/audio" style="align-self:center;font-size:.86rem;color:#b3253c;text-decoration:none;border-bottom:1px solid currentColor">Recordings &rarr;</a><a href="/review/wiki" style="align-self:center;font-size:.86rem;color:#b3253c;text-decoration:none;border-bottom:1px solid currentColor">Paite Wiki &rarr;</a><a href="/review/writings" style="align-self:center;font-size:.86rem;color:#b3253c;text-decoration:none;border-bottom:1px solid currentColor">Laikung Pa'n &rarr;</a><div class="streak" id="who"></div></header>
+  <header class="rv-top">
+    <h1>Paite Review</h1>
+    <div class="streak" id="who"></div>
+    <nav class="rv-nav" aria-label="Review sections">
+      <a href="/review/proverbs">Pau Upa</a>
+      <a href="/rules">Spelling Danbu</a>
+      <a href="/review/audio">Recordings</a>
+      <a href="/review/wiki">Paite Wiki</a>
+      <a href="/review/writings">Laikung Pa'n</a>
+    </nav>
+  </header>
   <section class="card dash" id="dash" aria-labelledby="dash-h">
     <h2 id="dash-h">Waiting for Review</h2>
     <div class="tiles skel">
