@@ -1,5 +1,6 @@
 import { isOwner, reviewerName } from "./access";
 import { uploadImage } from "./images";
+import { handleBooksReview } from "./books";
 import { handleOwnerReview } from "./apply";
 import { handleLogin } from "./login";
 import { failingJobs } from "./export";
@@ -60,6 +61,8 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   if (!(await reviewerName(env, email))) return json({ error: "not_a_reviewer" }, 403);
   // A picture for long-form writing: raw bytes, so it is handled before the JSON body is read.
   if (pathname === "/review/api/img" && req.method === "POST") return await uploadImage(req, env, `r:${email}`, deps.now());
+  // Books: PDF parts arrive as raw bytes (PUT), so these routes read their own body.
+  if (pathname.startsWith("/review/api/books/")) return await handleBooksReview(req, env, deps, email.toLowerCase(), pathname.slice("/review/api/books".length));
   let b: Record<string, unknown> = {};
   if (req.method === "POST") { try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {} }
   // Who is reviewing, so their own submissions go to the other reviewers (own.ts).

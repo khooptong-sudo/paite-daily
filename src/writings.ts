@@ -547,7 +547,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=146">
+<link rel="stylesheet" href="/marks.css?v=147">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">
@@ -610,7 +610,7 @@ export async function renderWritings(env: Env, url: URL, now: number): Promise<s
 <main class="gl wl">${await panlate(env)}<nav class="wtabs" aria-label="Kind">${tabs}</nav>
 ${cards}
 <nav class="wpager">${nav}</nav>
-<p class="wmeta"><a href="/write/">Write for this page</a></p></main>`);
+<p class="wmeta"><a href="/books">Laibu: books to read online</a> · <a href="/write/">Write for this page</a></p></main>`);
   }
   const by = /^\/writings\/by\/([a-z0-9-]{1,80})$/.exec(p);
   if (by) {

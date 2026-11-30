@@ -7,7 +7,7 @@
 // later deploy. Do not go back to that order. Raise CACHE when the shell
 // changes, so the old store is dropped on activate.
 
-const CACHE = "paite-daily-v146";
+const CACHE = "paite-daily-v147";
 
 const SHELL = [
   "/",
@@ -73,11 +73,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/review") || url.pathname.startsWith("/admin")) return;
+  // A book's PDF is read in byte ranges (206), which a cache cannot store; and it is not for offline copies.
+  if (request.headers.has("range") || /^\/books\/[^/]+\/file$/.test(url.pathname)) return;
 
   event.respondWith((async () => {
     try {
       const response = await fetch(request);
-      if (response.ok) (await caches.open(CACHE)).put(request, response.clone());
+      if (response.status === 200) (await caches.open(CACHE)).put(request, response.clone()).catch(() => {});
       return response;
     } catch (error) {
       // Pages ask for files with a version tag (/style.css?v=146); offline, any stored copy of the file will do.

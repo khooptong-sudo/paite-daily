@@ -1,0 +1,75 @@
+/* The book reader and the Laibu shelf (public/reader.js, src/books.ts). The pages stay paper in dark
+   mode too; only the room around them changes. */
+.books .rd { max-width: 1400px; margin: 0 auto; padding: 0 16px 40px; border-top: 0 !important; background: none !important; }
+.rd-head { display: flex; align-items: center; gap: 16px; padding: 18px 0 8px; }
+.blue .rd-head .rd-back, .rd-back { color: var(--muted) !important; text-decoration: none; font-size: .9rem; white-space: nowrap; }
+.rd-title { flex: 1; min-width: 0; text-align: center; }
+.blue .rd-head .rd-title h1, .rd-title h1 { margin: 0; font: 400 clamp(1.2rem, 2.4vw, 1.7rem)/1.2 var(--display); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blue .rd-head .rd-title p, .rd-title p { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
+.rd .rd-full { width: 40px; height: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--fg); }
+.rd-full svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.rd:fullscreen { max-width: none; background: #2a2622 !important; padding: 8px 16px; display: flex; flex-direction: column; }
+.rd:fullscreen .rd-title h1, .rd:fullscreen .rd-title p, .rd:fullscreen .rd-back, .rd:fullscreen .rd-where, .rd:fullscreen .rd-note { color: #efe8da !important; }
+
+.rd-stage { position: relative; display: grid; place-items: center; min-height: 60vh; padding: 18px 0 8px; perspective: 2400px; }
+.rd:fullscreen .rd-stage { flex: 1; }
+.rd-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-size: .95rem; }
+.rd-book { --pw: 400px; --ph: 600px; position: relative; display: flex; justify-content: center; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; transform-style: preserve-3d; }
+.rd-leaf { position: relative; width: var(--pw); height: var(--ph); background: #fbf7ee; overflow: hidden; }
+.rd-leaf.empty { background: transparent; box-shadow: none !important; }
+.rd-book:not(.wide) .rd-l { display: none; }
+.rd-page { display: block; width: 100%; height: 100%; }
+/* Paper: a soft shadow under the book, page edges on the outer side, and the fold shading the inner side. */
+.rd-book.wide .rd-l:not(.empty) { border-radius: 3px 0 0 3px; box-shadow: -1px 0 0 #e9e1cf, -2px 1px 0 #f6f0e2, -3px 2px 0 #e4dbc7, -4px 3px 0 #f4eddd, 0 18px 40px rgba(30, 22, 12, .28); }
+.rd-book.wide .rd-r:not(.empty) { border-radius: 0 3px 3px 0; box-shadow: 1px 0 0 #e9e1cf, 2px 1px 0 #f6f0e2, 3px 2px 0 #e4dbc7, 4px 3px 0 #f4eddd, 0 18px 40px rgba(30, 22, 12, .28); }
+.rd-book.wide .rd-l::after, .rd-book.wide .rd-r::after { content: ""; position: absolute; top: 0; bottom: 0; width: 14%; pointer-events: none; }
+.rd-book.wide .rd-l::after { right: 0; background: linear-gradient(to left, rgba(40, 28, 10, .22), rgba(40, 28, 10, .06) 35%, transparent); }
+.rd-book.wide .rd-r::after { left: 0; background: linear-gradient(to right, rgba(40, 28, 10, .22), rgba(40, 28, 10, .06) 35%, transparent); }
+.rd-book:not(.wide) .rd-r { border-radius: 3px; box-shadow: 1px 0 0 #e9e1cf, 2px 1px 0 #f6f0e2, 3px 2px 0 #e4dbc7, 0 14px 32px rgba(30, 22, 12, .26); }
+.rd-book:not(.wide) .rd-r::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 6%; background: linear-gradient(to right, rgba(40, 28, 10, .14), transparent); pointer-events: none; }
+/* A faint paper grain over every page. */
+.rd-leaf::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; mix-blend-mode: multiply; opacity: .35;
+  background: radial-gradient(120% 90% at 50% 0%, transparent 60%, rgba(120, 90, 40, .08)), radial-gradient(90% 120% at 0% 50%, rgba(120, 90, 40, .05), transparent 50%); }
+
+/* The turning leaf (computer). */
+.rd-turn { position: absolute; top: 0; width: var(--pw); height: var(--ph); transform-style: preserve-3d; transition: transform .6s cubic-bezier(.45, .05, .25, 1); z-index: 5; }
+.rd-turn.fwd { left: 50%; transform-origin: left center; }
+.rd-turn.back { right: 50%; transform-origin: right center; }
+.rd-turn.fwd.go { transform: rotateY(-180deg); }
+.rd-turn.back.go { transform: rotateY(180deg); }
+.rd-face { position: absolute; inset: 0; background: #fbf7ee; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+.rd-face.rear { transform: rotateY(180deg); }
+.rd-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; transition: background .6s; }
+.rd-turn.fwd .rd-face.front::after { background: linear-gradient(to right, rgba(0, 0, 0, .12), transparent 30%); }
+.rd-turn.fwd.go .rd-face.front::after { background: linear-gradient(to right, rgba(0, 0, 0, .35), rgba(0, 0, 0, .1)); }
+.rd-turn.back .rd-face.front::after { background: linear-gradient(to left, rgba(0, 0, 0, .12), transparent 30%); }
+/* The page slide (phone). */
+.rd-r { transition: transform .22s ease, opacity .22s ease; }
+.rd-r.out-l { transform: translateX(-24px) rotateY(8deg); opacity: 0; }
+.rd-r.out-r { transform: translateX(24px) rotateY(-8deg); opacity: 0; }
+.rd-r.in-r { animation: rd-in-r .24s ease; }
+.rd-r.in-l { animation: rd-in-l .24s ease; }
+@keyframes rd-in-r { from { transform: translateX(24px); opacity: 0; } }
+@keyframes rd-in-l { from { transform: translateX(-24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rd-turn, .rd-r { transition: none; animation: none; } }
+
+.rd-bar { display: flex; align-items: center; gap: 12px; max-width: 720px; margin: 14px auto 0; }
+.rd .rd-bar button { width: 44px; height: 44px; min-height: 44px; padding: 0; flex: none; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--fg); font-size: 1.1rem; }
+.rd-slider { flex: 1; accent-color: var(--fg); }
+.rd-where { flex: none; min-width: 9em; text-align: center; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rd-note { margin: 18px 0 0; text-align: center; font-size: .78rem; color: var(--muted); }
+
+/* The shelf. */
+.bk-shelf { max-width: 1100px; margin: 0 auto; padding: 8px 16px 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 22px; border-top: 0 !important; background: none !important; }
+.bk { display: grid; gap: 6px; color: var(--fg) !important; text-decoration: none; }
+.bk-cover { display: block; aspect-ratio: 3 / 4; border-radius: 2px 6px 6px 2px; overflow: hidden; background: #fbf7ee; box-shadow: inset 4px 0 6px -3px rgba(0, 0, 0, .25), 0 10px 24px rgba(30, 22, 12, .25); transition: transform .2s; }
+.bk:hover .bk-cover { transform: translateY(-3px) rotate(-.5deg); }
+.bk-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bk-blank { display: grid; place-items: center; height: 100%; padding: 14px; text-align: center; font: 400 1rem/1.3 var(--display); color: #2a2218; }
+.bk b { font: 400 1.05rem/1.25 var(--display); }
+.bk small { color: var(--muted); font-size: .8rem; }
+.rd-wait[hidden] { display: none; }
+@media (min-width: 1024px) { .books .rd-head .theme-toggle { display: none; } }
+/* The page column on inner pages sets its own widths; the reader takes the space it is given. */
+.books .rd > * { width: auto; max-width: 100%; min-width: 0; box-sizing: border-box; }
+@media (max-width: 700px) { .books .rd { padding-inline: 0; } .rd-head { gap: 8px; } .rd-where { min-width: 0; } }

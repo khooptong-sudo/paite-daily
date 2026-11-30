@@ -28,6 +28,7 @@ import { handleWriter } from "./writer";
 import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
 import { serveImage } from "./images";
+import { handleBooksPublic } from "./books";
 
 export function createApp(deps: Deps) {
   return async (req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
@@ -59,6 +60,7 @@ export function createApp(deps: Deps) {
       }
       if (pathname.startsWith("/avatars/") && req.method === "GET") return await publicAvatar(env, pathname);
       if (pathname.startsWith("/img/") && req.method === "GET") return await serveImage(req, env, deps, pathname, deps.now());
+      if (pathname === "/books" || pathname.startsWith("/books/")) { const page = await handleBooksPublic(req, env, deps, pathname); if (page) return page; }
       if (pathname.startsWith("/write/api/")) return await handleWriter(req, env, deps, ctx);
       if (pathname.startsWith("/api/writings/")) return await handleWritingsPublic(req, env, deps, pathname);
       if (pathname === "/write" || pathname === "/write/" || pathname === "/write/index.html") {
