@@ -1,5 +1,6 @@
 import { hashIp, mail } from "./apply";
 import { ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, SESSION_MS, hex, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
+import { uploadImage } from "./images";
 import { cleanText } from "./text";
 import { json, type Deps, type Env } from "./types";
 import { handleWriterPieces, limited, note, slugify, type Writer } from "./writings";
@@ -107,7 +108,7 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
   if (req.method === "POST" && from !== null && from !== origin) return json({ error: "cross_site" }, 403);
   let b: Record<string, unknown> = {};
   // The picture upload is raw bytes, read below; every other POST is JSON.
-  if (req.method === "POST" && sub !== "/avatar") { try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {} }
+  if (req.method === "POST" && sub !== "/avatar" && sub !== "/img") { try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {} }
   const now = deps.now();
   const later = async (p: Promise<unknown>) => { if (ctx) ctx.waitUntil(p); else await p; };
   const rawIp = req.headers.get("CF-Connecting-IP");
@@ -205,6 +206,7 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
     await env.DB.prepare("UPDATE writers SET name = ?2, bio = ?3, honorific = ?4 WHERE id = ?1").bind(w.id, name, bio, hon).run();
     return json({ ok: true });
   }
+  if (sub === "/img" && req.method === "POST") return await uploadImage(req, env, `w:${w.id}`, now);
   if (sub === "/avatar" && req.method === "POST") {
     if ((await limited(env, `avatar:${w.id}`, 10, HOUR, now))) return json({ error: "rate_limited", message: "Too many picture changes. Please try again later." }, 429);
     await note(env, [`avatar:${w.id}`], now);

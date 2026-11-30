@@ -27,6 +27,7 @@ import { verifyTurnstile } from "./turnstile";
 import { handleWriter } from "./writer";
 import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
+import { serveImage } from "./images";
 
 export function createApp(deps: Deps) {
   return async (req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
@@ -57,6 +58,7 @@ export function createApp(deps: Deps) {
         if (page !== null) return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       }
       if (pathname.startsWith("/avatars/") && req.method === "GET") return await publicAvatar(env, pathname);
+      if (pathname.startsWith("/img/") && req.method === "GET") return await serveImage(req, env, deps, pathname, deps.now());
       if (pathname.startsWith("/write/api/")) return await handleWriter(req, env, deps, ctx);
       if (pathname.startsWith("/api/writings/")) return await handleWritingsPublic(req, env, deps, pathname);
       if (pathname === "/write" || pathname === "/write/" || pathname === "/write/index.html") {

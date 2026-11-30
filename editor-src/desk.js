@@ -245,6 +245,65 @@ function mount(ta) {
   const quote = () => { if (editor.isActive("blockquote", { pull: false })) chain().lift("blockquote").run(); else { if (editor.isActive("blockquote")) chain().lift("blockquote").run(); chain().wrapIn("blockquote", { pull: false }).run(); } };
   const poem = () => { if (editor.isActive("poem")) chain().setNode("paragraph").run(); else chain().setNode("poem").run(); };
 
+  // Pictures: the page names where to upload (data-upload). The browser redraws the picture at most
+  // 1600 px on its long side as WebP (JPEG where WebP can't be made), which also drops camera data
+  // such as GPS. A caption is required; the credit is optional. Double-click a picture to edit them.
+  const uploadUrl = ta.dataset.upload || "";
+  async function shrink(file) {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    const webp = await new Promise((r) => c.toBlob(r, "image/webp", 0.85));
+    if (webp && webp.type === "image/webp") return webp;
+    return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+  }
+  const askCaption = (cap, cr) => {
+    const caption = window.prompt("Caption (required): what the picture shows", cap || "");
+    if (caption === null || !caption.trim()) return null;
+    const credit = window.prompt("Photo credit (optional), for example: Photo: Lal Thang", cr || "");
+    return { caption: caption.trim().slice(0, 300), credit: (credit || "").trim().slice(0, 120) };
+  };
+  function pickImage() {
+    if (!uploadUrl) return;
+    const input = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
+    input.addEventListener("change", async () => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { window.alert("Choose a JPEG, PNG or WebP picture."); return; }
+      if (f.size > 25 * 1024 * 1024) { window.alert("That picture is over 25 MB. Choose a smaller one."); return; }
+      const words = askCaption("", "");
+      if (!words) return;
+      status.textContent = "Uploading the picture…";
+      try {
+        const blob = await shrink(f);
+        if (!blob) throw new Error("could not read the picture");
+        const r = await fetch(uploadUrl, { method: "POST", credentials: "same-origin", headers: { "content-type": blob.type }, body: blob });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.id) throw new Error(j.error || `error ${r.status}`);
+        chain().insertContent({ type: "figure", attrs: { id: j.id, caption: words.caption, credit: words.credit } }).run();
+      } catch (e) {
+        window.alert(`The picture could not be uploaded (${e.message}). Please try again.`);
+      } finally {
+        counts(text());
+      }
+    });
+    input.click();
+  }
+  editor.setOptions({
+    editorProps: {
+      ...editor.options.editorProps,
+      handleDoubleClickOn: (view, pos, node) => {
+        if (node.type.name !== "figure" || !editor.isEditable) return false;
+        const words = askCaption(node.attrs.caption, node.attrs.credit);
+        if (words) view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...words }));
+        return true;
+      },
+    },
+  });
+
   const b = (t) => h("b", null, t);
   const tableTools = h("span", { class: "desk-tabletools", hidden: true },
     btn(h("span", null, "+ Row"), "Add a row below", () => chain().addRowAfter().run()),
@@ -277,6 +336,7 @@ function mount(ta) {
     btn(h("span", { class: "desk-poemicon" }, "Poem"), "Poem block: every line and blank line kept", poem, { active: () => editor.isActive("poem") }),
     btn(h("span", { class: "desk-dropicon" }, "A"), "Drop cap on the first letter", () => toggleBox("dropcap"), { active: () => inBox("dropcap") }),
     btn("table", "Insert a table", () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()),
+    uploadUrl ? btn("image", "Insert a picture with a caption", pickImage) : "",
     tableTools,
     sep(),
     btn("undo", `Undo (${MOD}Z)`, () => chain().undo().run()),

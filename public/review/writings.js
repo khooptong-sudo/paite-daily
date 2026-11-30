@@ -148,7 +148,7 @@
     const title = el("input", { maxlength: 160, "aria-label": "Title", "data-editor": "off" }); title.value = p.title;
     const kind = el("select", { "aria-label": "Kind" }, Object.keys(KIND).map((k) => el("option", { value: k, text: KIND[k] }))); kind.value = p.kind;
     const lang = el("select", { "aria-label": "Language" }, Object.keys(LANG).map((k) => el("option", { value: k, text: LANG[k] }))); lang.value = p.lang;
-    const body = el("textarea", { rows: 14, maxlength: 100000, "aria-label": "Text", "data-editor": "desk" }); body.value = p.body;
+    const body = el("textarea", { rows: 14, maxlength: 100000, "aria-label": "Text", "data-editor": "desk", "data-upload": "/review/api/img" }); body.value = p.body;
     const why = el("input", { maxlength: 300, "aria-label": "What did you change?", placeholder: "What did you change? (optional)", "data-editor": "off" });
     const card = el("div", { class: "block" },
       el("h3", { text: `Edit: ${p.writer.name}` }),
