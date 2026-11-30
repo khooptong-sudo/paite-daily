@@ -2,6 +2,7 @@ import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { cleanText } from "./text";
 import type { Env } from "./types";
+import { dtop } from "./dtop";
 
 // Where you learned it. A contributor may name the village or town their Paite comes from;
 // the public sees only how many verified answers each place has given, never who.
@@ -60,6 +61,7 @@ export function renderPlaces(ps: PlaceCount[]): string {
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <style>
@@ -76,6 +78,7 @@ export function renderPlaces(ps: PlaceCount[]): string {
 </style>
 </head>
 <body class="cp blue">
+${dtop("")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a><a class="back" href="/contributors">Contributors <span aria-hidden="true">&rarr;</span></a></div><h1>Where Paite Comes From</h1><p>The villages and towns where our contributors learned their Paite, counted by verified translations.</p></header>
 <main class="gl">
 <svg class="map" viewBox="0 0 ${BOX.w + 80} ${BOX.h}" role="img" aria-label="Places by number of verified translations">${[1, 2, 3].map((i) => `<line class="grid" x1="0" x2="${BOX.w + 80}" y1="${(BOX.h * i) / 4}" y2="${(BOX.h * i) / 4}"/><line class="grid" y1="0" y2="${BOX.h}" x1="${(BOX.w * i) / 4}" x2="${(BOX.w * i) / 4}"/>`).join("")}${dots}</svg>

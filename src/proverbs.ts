@@ -3,6 +3,7 @@ import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { cap, cleanText, isId } from "./text";
 import { json, type Env } from "./types";
+import { dtop } from "./dtop";
 
 export type Kind = "proverb" | "idiom";
 export type Direction = "pai2en" | "en2pai";
@@ -296,11 +297,13 @@ export function renderProverbs(xs: Proverb[], siteKey = "", sid = 0): string {
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="cp blue pauupa">
+${dtop("proverbs")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1 data-s="proverbsTitle">Proverbs &amp; Idioms</h1><p data-s="proverbsLine">Pau Upa: the proverbs and idioms our elders use, and what each one means.</p><p class="you" id="you" hidden></p></header>
 <main class="gl">
 <input id="q" type="search" placeholder="Search" aria-label="Search">

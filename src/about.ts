@@ -6,6 +6,7 @@
 // The section styling borrows the Puandum colours (red, yellow, green, black)
 // and the charcoal bands of the shawl itself.
 import { FOOTER } from "./footer";
+import { dtop } from "./dtop";
 
 const TITLE = "About Paite Daily";
 const DESC =
@@ -132,11 +133,13 @@ export function renderAbout(publicWiki = false, aiName: string | null = null): s
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 ${STYLE}
 </head>
 <body class="cp blue">
+${dtop("")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a><a class="back" href="/glossary">Word list <span aria-hidden="true">&rarr;</span></a></div><h1>About Paite Daily</h1><p>A free, volunteer-checked corpus of Paite.</p></header>
 <main class="gl about">
 

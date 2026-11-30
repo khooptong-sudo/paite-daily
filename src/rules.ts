@@ -2,6 +2,7 @@ import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { distance } from "./spelling";
 import { json, type Env } from "./types";
+import { dtop } from "./dtop";
 
 // The self-writing spelling rulebook. Every time a reviewer accepts a sentence with a
 // correction, the words they changed become a rule: "dam" was written, "dam" became "daam".
@@ -80,6 +81,7 @@ export function renderRules(rules: Rule[]): string {
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <style>
@@ -98,6 +100,7 @@ export function renderRules(rules: Rule[]): string {
 </style>
 </head>
 <body class="cp blue">
+${dtop("")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a><a class="back" href="/glossary">Word list <span aria-hidden="true">&rarr;</span></a></div><h1>Spelling Danbu<small>Spelling Rulebook</small></h1><p>Every spelling a reviewer corrected, most common first. It writes itself as they work.</p></header>
 <main class="gl">
 <div class="style-note"><p class="rule">House style</p><p>Leave off <b>uh</b>, <b>uhi</b>, <b>ahi</b> or <b>hi</b> at the end of a sentence. It is an older way of writing that is dying out, and the sentence is complete without it.</p></div>

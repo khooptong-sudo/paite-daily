@@ -13,6 +13,24 @@
   const date = (d) => { try { return new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); } catch { return d; } };
   const reads = (n) => `${n} ${n === 1 ? "read" : "reads"}`;
 
+  // Front page: the sentence column and the rail are two real columns, so a long rail never opens a
+  // gap under the sentence. Moving the nodes keeps their listeners; phones never get here.
+  const tcard = document.querySelector("main > .tcard");
+  if (tcard) {
+    const main = tcard.parentElement;
+    const left = el("div", { class: "dt-left" }), rail = el("div", { class: "dt-rail" });
+    main.insertBefore(left, tcard);
+    left.after(rail);
+    for (const id of ["feedback", "yourwork"]) { const n = document.getElementById(id); if (n) left.append(n); }
+    left.prepend(tcard);
+    for (const id of ["goal", "cotd", "wotd", "whatsnew"]) { const n = document.getElementById(id); if (n) rail.append(n); }
+    // The four task cards stay open on a computer: no folding, no chevrons.
+    for (const d of document.querySelectorAll("details.more-box")) {
+      d.open = true;
+      d.querySelector("summary")?.addEventListener("click", (e) => e.preventDefault());
+    }
+  }
+
   // Front page: the newest piece as the lead, Panlate beside it, the next pieces under Panlate.
   const band = document.getElementById("lp-band");
   if (band) {

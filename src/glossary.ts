@@ -6,6 +6,7 @@ import { FOOTER } from "./footer";
 import { paiteWords } from "./spelling";
 import { cap } from "./text";
 import type { Env } from "./types";
+import { dtop } from "./dtop";
 
 const SYSTEM = `You extract a Paite (Zomi, ISO 639-3 pck) word list from a note a verified contributor wrote about their English-to-Paite translation.
 Reply with JSON only: {"entries":[{"paite":"<Paite word or short phrase>","english":"<meaning>","note":"<optional usage note, or empty>"}]}
@@ -267,10 +268,12 @@ export function renderGlossary(xs: Entry[], extras?: Extras, w = 0): string {
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 </head>
 <body class="cp blue">
+${dtop("")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1 data-s="glossaryTitle">Paite Word List</h1><p data-s="glossaryLine">Words from the notes of our contributors.</p></header>
 <main class="gl">
 <input id="q" type="search" placeholder="Search" aria-label="Search">

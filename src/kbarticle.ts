@@ -9,6 +9,7 @@ import { hybridSearch } from "./kbvec";
 import { plainMarks, renderMarks } from "./marks";
 import { cleanText, isId } from "./text";
 import type { Env } from "./types";
+import { dtop } from "./dtop";
 
 // Same rule as the ask flow: the model writes English only. Paite appears only as a quote that the
 // server found, character for character, in an approved passage; every text block cites its passages.
@@ -260,11 +261,13 @@ function shell(title: string, desc: string, canon: string, body: string): string
 <link rel="icon" href="/icons/emblem-small.svg" type="image/svg+xml">
 <script>document.documentElement.className="js"</script>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 ${STYLE}
 </head>
 <body class="cp blue">
+${dtop("wiki")}
 ${body}
 ${FOOTER}
 </body></html>`;

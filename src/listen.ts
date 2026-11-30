@@ -1,6 +1,7 @@
 import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import type { Env } from "./types";
+import { dtop } from "./dtop";
 
 export type Clip = { id: number; paite: string; english: string; readBy: string | null };
 
@@ -39,10 +40,12 @@ export function renderListen(clips: Clip[]): string {
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 </head>
 <body class="cp blue">
+${dtop("listen")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1>Listen</h1><p>Checked Paite lines, read aloud by the people who wrote and checked them. Tap to listen.</p></header>
 <main class="gl">
 ${body}

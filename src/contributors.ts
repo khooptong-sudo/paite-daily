@@ -2,6 +2,7 @@ import { activeReviewers } from "./access";
 import { FOOTER } from "./footer";
 import { getGoal } from "./goal";
 import type { Env } from "./types";
+import { dtop } from "./dtop";
 
 type Row = { name: string; n: number; sentences?: number; words?: number; badge: Badge; reviewer?: boolean };
 export type Badge = null | 10 | 50 | 100 | 500;
@@ -213,9 +214,11 @@ export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 ${css}</head>
 <body class="cp blue panlate" data-sitekey="${esc(siteKey)}">
+${dtop("")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1 data-s="contributorsTitle">Contributors</h1><p data-s="heroLine">The people writing Paite into the future.</p></header>
 ${goalBar(d.goal)}
 <main data-start="${start}">

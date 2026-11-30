@@ -4,7 +4,7 @@
 
 /* ── Top bar: wordmark, sections, word-list search, theme switch, Write. ───────────────────── */
 .dtop { display: block; position: sticky; top: 0; z-index: 50; margin: calc(-1 * max(20px, env(safe-area-inset-top))) -16px 0;
-  background: color-mix(in srgb, var(--bg) 84%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+  background: color-mix(in srgb, var(--bg) 52%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
 .dtop::before { content: ""; display: block; height: 8px; background: url(/liangbat-tile.webp) repeat-x left center / auto 100%; }
 .dtop-in { max-width: 1240px; margin: 0 auto; padding: 0 48px; height: 68px; display: flex; align-items: center; gap: 36px; }
 .blue .dtop .dtop-mark { font: 600 .8rem/1 var(--body); letter-spacing: .32em; text-transform: uppercase; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
@@ -21,7 +21,8 @@
 .dtop-tools .theme-toggle { border: 1px solid var(--line) !important; }
 .blue .dtop .dtop-cta { height: 40px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--fg); color: var(--bg) !important; font: 600 .875rem/1 var(--body); text-decoration: none; white-space: nowrap; }
 .blue .dtop .dtop-cta:hover { opacity: .88; }
-@media (max-width: 1180px) { .dtop-find { width: 170px; } .dtop-in { gap: 24px; } .dtop-nav { gap: 20px; } }
+@media (max-width: 1280px) { .dtop-find { width: 170px; } .dtop-in { gap: 24px; padding-inline: 32px; } .dtop-nav { gap: 20px; } }
+@media (max-width: 1120px) { .dtop-find { display: none; } }
 /* The phone header's own wordmark and theme switch: the top bar has them now. */
 body.blue:not(.cp) main > header h1, body.blue:not(.cp) main > header .hdr-links { display: none; }
 body.cp:has(.dtop) .hero-nav .theme-toggle { display: none; }
@@ -47,14 +48,19 @@ body.blue:not(.cp) main > * { grid-column: 1 / -1; min-width: 0; }
 body.blue:not(.cp) main > header { padding-bottom: 0; justify-content: flex-start; }
 body.blue:not(.cp) main > header:not(:has(.streak:not(:empty))) { display: none; }
 /* Today: the sentence is the hero on the left; goal, contributor, word and news make a rail. */
-body.blue:not(.cp) main > .tcard { grid-column: 1 / span 8; grid-row: span 6; }
-body.blue:not(.cp) main > #feedback, body.blue:not(.cp) main > #yourwork { grid-column: 1 / span 8; }
-body.blue:not(.cp) main > #goal, body.blue:not(.cp) main > #cotd, body.blue:not(.cp) main > #wotd, body.blue:not(.cp) main > #whatsnew { grid-column: 9 / -1; }
-body.blue:not(.cp) main > #goal { padding-bottom: 0; }
-body.blue:not(.cp) main > #goal .kp-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-body.blue:not(.cp) main > #goal #goal-n { font-size: 3.6rem; }
-body.blue:not(.cp) main > #goal .kp-name { text-align: left; }
-body.blue:not(.cp) main > #goal .kp-name b { font-size: 1.5rem; }
+/* desk.js moves the sentence, feedback and Your Work into .dt-left and the goal, contributor, word and
+   news into .dt-rail: two columns that each stack on their own, so neither leaves a gap in the other. */
+body.blue:not(.cp) main > .dt-left { grid-column: 1 / span 8; display: grid; gap: 28px; align-content: start; }
+body.blue:not(.cp) main > .dt-rail { grid-column: 9 / -1; display: grid; gap: 28px; align-content: start; }
+.dt-left > *, .dt-rail > * { min-width: 0; margin: 0; }
+body.blue:not(.cp) .dt-left > .tcard { counter-increment: sec; }
+body.blue:not(.cp) .dt-left > .tcard::before { content: counter(sec, decimal-leading-zero); display: block; margin-bottom: -4px; font: 400 clamp(2.4rem, 5vw, 3.4rem)/.9 var(--display); color: var(--fg); opacity: .2; letter-spacing: -.03em; }
+.dt-rail > #goal { padding-bottom: 0; }
+.dt-rail > #goal .kp-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+.dt-rail > #goal #goal-n { font-size: 3.6rem; }
+.dt-rail > #goal .kp-name { text-align: left; }
+.dt-rail > #goal .kp-name b { font-size: 1.5rem; }
+.dt-rail .whatsnew .news li { overflow-wrap: anywhere; }
 body.blue:not(.cp) .tcard .sentence { font-size: clamp(2.2rem, 3.4vw, 3rem); line-height: 1.12; }
 /* The chat greeting keeps its full width; Hear It sits beside nothing. */
 body.blue:not(.cp) main > #chat { margin-top: 24px; }
@@ -91,9 +97,22 @@ body.blue:not(.cp) .chat .hello { font-size: clamp(3.4rem, 6.4vw, 6.4rem); }
 .ex-card i { margin-top: auto; font: 500 .875rem/1 var(--body); }
 @media (prefers-reduced-motion: reduce) { .ex-card { transition: none; } .ex-card:hover { transform: none; } }
 /* More ways to help: the four task cards in two columns; the contents links in two columns. */
-body.blue:not(.cp) main > .more-ways { margin-top: 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
-body.blue:not(.cp) main > .more-ways > .more-h { grid-column: 1 / -1; }
-body.blue:not(.cp) main > a.pan { grid-column: span 6; }
+/* The four task cards: open, two equal columns, every card in a row the same height. */
+body.blue:not(.cp) main > .more-ways { margin-top: 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; align-items: stretch; }
+body.blue:not(.cp) main > .more-ways > .more-h { grid-column: 1 / -1; margin: 0; }
+body.blue:not(.cp) main > .more-ways > .card { margin: 0; height: 100%; }
+body.blue:not(.cp) .more-ways .more-box > summary { cursor: default; pointer-events: none; }
+body.blue:not(.cp) .more-ways .more-box > summary a, body.blue:not(.cp) .more-ways .more-box > summary button { pointer-events: auto; }
+body.blue:not(.cp) .more-ways .more-box > summary .chat-chev { display: none; }
+body.blue:not(.cp) .more-ways .card h2 { font-size: 1.55rem; line-height: 1.2; letter-spacing: -.005em; }
+body.blue:not(.cp) .more-ways .card h2 small { font-size: 1rem; }
+/* The contents links: quieter, one line each, in two even columns. */
+body.blue:not(.cp) main > a.pan { grid-column: span 6; align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; padding: 18px 0; }
+body.blue:not(.cp) main > a.pan:nth-of-type(odd):last-of-type { grid-column: span 6; }
+body.blue:not(.cp) main > .pan b { font-size: 1.3rem; line-height: 1.25; letter-spacing: 0; }
+body.blue:not(.cp) main > .pan small { font-size: .82rem; }
+body.blue:not(.cp) main > .pan .go { font-size: 1.1rem; }
+body.blue:not(.cp) main > .pan:hover { padding-left: 8px; }
 body.blue:not(.cp) main > #install-app, body.blue:not(.cp) main > #turnstile, body.blue:not(.cp) main > .foot { grid-column: 1 / -1; }
 body.blue:not(.cp) main > .foot { margin-top: 64px; }
 
@@ -128,3 +147,13 @@ body.cp.wpage .wcomments { padding: 28px 0 0; border: 0; border-top: 1px solid v
 .wfacts li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .85rem; }
 .wfacts li span { color: var(--muted); }
 .wrail-r .dt-ghost { margin-top: 20px; width: 100%; justify-content: center; }
+
+/* ── INNER PAGES (Pau Upa, Wiki, word list, Aw, Contributors, About, and the rest). ───────── */
+/* The same 1240px frame as the top bar; the editorial title and the page column line up under it. */
+body.cp:not(.wpage) .hero, body.cp:not(.wpage) > main { max-width: 1240px; padding-inline: 48px; }
+body.cp:not(.wpage) .hero { padding-top: 40px; }
+body.cp:not(.wpage) .hero h1 { font-size: clamp(3.4rem, 6vw, 5.6rem); }
+/* The top bar now carries the way home; the hero's own back link stays as a breadcrumb. */
+body.cp:has(.dtop) .hero-nav .back { font-size: .85rem; color: var(--muted) !important; }
+/* The error pages (404, 500): their card sits under the bar. */
+body.blue:not(.cp):has(> .dtop) > main:not(:has(.tcard)) { display: block; max-width: 720px; padding-top: 64px; }

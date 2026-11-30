@@ -3,6 +3,7 @@ import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { getGlossary, hkey, headwordIds, LINK_HIDDEN } from "./glossary";
 import type { Env } from "./types";
+import { dtop } from "./dtop";
 
 export type Pair = { paite: string; other: string; kind: "same" | "opposite"; added_by: string | null; reviewed_by: string | null };
 export type Shared = { english: string; words: { paite: string; id: number }[] };
@@ -129,11 +130,13 @@ export function renderSameOpposite(data: SameOpposite, siteKey = ""): string {
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="cp blue">
+${dtop("")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1 data-s="sameOppTitle">Same &amp; Opposite</h1><p data-s="sameOppLine">Paite words that mean the same, and words that mean the opposite.</p></header>
 <main class="gl">
 <p class="filters"><button type="button" data-f="all" aria-pressed="true" data-s="filterAll">All</button><button type="button" data-f="same" aria-pressed="false" data-s="relSame">Same Meaning</button><button type="button" data-f="opposite" aria-pressed="false" data-s="relOpposite">Opposite</button></p>
