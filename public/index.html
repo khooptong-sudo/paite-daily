@@ -32,10 +32,12 @@
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="blue">
+<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main"><a href="/" aria-current="page">Today</a><a href="/proverbs">Pau Upa</a><a href="/wiki">Paite Wiki</a><a href="/writings">Laikung Pa'n</a><a href="/#chat">Zozam AI</a><a href="/listen">Aw</a></nav><form class="dtop-find" action="/glossary" method="get" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" name="q" placeholder="Search the word list" aria-label="Search the Paite word list" autocomplete="off"></form><div class="dtop-tools"></div><a class="dtop-cta" href="/write/">Write</a></div></header>
 <main>
   <header>
     <h1>Paite Daily</h1>
@@ -50,7 +52,7 @@
     <p class="cotd-line" id="cotd-line"></p>
     <a class="cotd-more" href="/contributors" data-s="todayMore">All contributors</a>
   </section>
-  <section class="card">
+  <section class="card tcard">
     <div class="label" id="label" data-s="translate"></div>
     <p class="you" data-you="sentences" hidden></p>
     <p class="shared-note" id="shared-note" hidden></p>
@@ -189,6 +191,19 @@
       <button type="button" id="h-next">Another line</button>
     </div>
     <p class="status" id="h-status" role="status"></p>
+  </section>
+  <section class="dt-only lp-band" id="lp-band" aria-labelledby="lp-h" hidden>
+    <div class="dt-head"><div><p class="dt-kick">Laikung Pa'n</p><h2 id="lp-h">From the Tip of the Pen</h2><p class="dt-dek">Articles, poems and notes by the Paite community</p></div><div class="dt-acts"><a class="dt-link" href="/writings">All pieces &rarr;</a><a class="dt-ghost" href="/write/">Write for This Page</a></div></div>
+    <div class="lp-grid"><article class="lp-lead" id="lp-lead"></article><aside class="lp-side" aria-label="Panlate"><p class="dt-kick">Panlate</p><p class="dt-note">The people behind Laikung Pa'n</p><ul class="lp-people" id="lp-people"></ul><ul class="lp-more" id="lp-more"></ul></aside></div>
+  </section>
+  <section class="dt-only dt-explore" aria-labelledby="ex-h">
+    <div class="dt-head"><div><p class="dt-kick">Explore</p><h2 id="ex-h">Everything in Paite, in One Place</h2></div></div>
+    <div class="ex-grid">
+      <a class="ex-card" href="/proverbs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10M7 12h7M5 4h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7l-5 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/></svg><b>Pau Upa</b><span>Paunakte leh Pau Upa / Pau Kulmut: the sayings our elders kept.</span><i>Open &rarr;</i></a>
+      <a class="ex-card" href="/wiki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h12M9 7h5"/></svg><b>Paite Wiki</b><span>Ask about Paite. Answers come from approved sources only.</span><i>Open &rarr;</i></a>
+      <a class="ex-card" href="#chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><b>Zozam AI</b><span>One chat in Paite and English. Verified lines are marked.</span><i>Open &rarr;</i></a>
+      <a class="ex-card" href="/listen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><b>Aw in Aw</b><span>Hear Paite read aloud, or lend your voice to a line.</span><i>Open &rarr;</i></a>
+    </div>
   </section>
   <section class="more-ways" aria-labelledby="more-h">
   <h2 class="more-h" id="more-h">More Ways to Help</h2>
@@ -331,5 +346,6 @@
 <script src="/whatsnew.js" defer></script>
 <script src="/week.js" defer></script>
 <script src="/milestone.js" defer></script>
+<script src="/desk.js" defer></script>
 </body>
 </html>

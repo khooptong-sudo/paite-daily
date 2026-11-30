@@ -1,0 +1,130 @@
+/* WIDE SCREENS (1024px and up). Pages load this with media="(min-width: 1024px)", so phones never
+   read it and the phone look stays exactly as it is. It only lays things out: colours, fonts and
+   surfaces come from style.css tokens (--fg, --muted, --line, --bg, --display, --body), light and dark. */
+
+/* ── Top bar: wordmark, sections, word-list search, theme switch, Write. ───────────────────── */
+.dtop { display: block; position: sticky; top: 0; z-index: 50; margin: calc(-1 * max(20px, env(safe-area-inset-top))) -16px 0;
+  background: color-mix(in srgb, var(--bg) 84%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+.dtop::before { content: ""; display: block; height: 8px; background: url(/liangbat-tile.webp) repeat-x left center / auto 100%; }
+.dtop-in { max-width: 1240px; margin: 0 auto; padding: 0 48px; height: 68px; display: flex; align-items: center; gap: 36px; }
+.blue .dtop .dtop-mark { font: 600 .8rem/1 var(--body); letter-spacing: .32em; text-transform: uppercase; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
+.dtop-nav { display: flex; gap: 26px; flex: 1 1 auto; min-width: 0; }
+.blue .dtop .dtop-nav a { padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted) !important; text-decoration: none; font: 500 .875rem/1 var(--body); white-space: nowrap; transition: color .15s, border-color .15s; }
+.blue .dtop .dtop-nav a:hover { color: var(--fg) !important; }
+.blue .dtop .dtop-nav a[aria-current] { color: var(--fg) !important; border-bottom-color: var(--fg); }
+.dtop-find { display: flex; align-items: center; gap: 8px; height: 40px; width: 220px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.dtop-find:focus-within { border-color: var(--hair); }
+.dtop-find svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
+.blue .dtop-find input[type=search] { flex: 1; min-width: 0; height: auto; min-height: 0; border: 0 !important; padding: 0; background: transparent; box-shadow: none !important; outline: 0; font: 400 .875rem/1 var(--body); color: var(--fg); }
+.dtop-find input::placeholder { font: 400 .875rem/1 var(--body) !important; }
+.dtop-tools { display: flex; }
+.dtop-tools .theme-toggle { border: 1px solid var(--line) !important; }
+.blue .dtop .dtop-cta { height: 40px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--fg); color: var(--bg) !important; font: 600 .875rem/1 var(--body); text-decoration: none; white-space: nowrap; }
+.blue .dtop .dtop-cta:hover { opacity: .88; }
+@media (max-width: 1180px) { .dtop-find { width: 170px; } .dtop-in { gap: 24px; } .dtop-nav { gap: 20px; } }
+/* The phone header's own wordmark and theme switch: the top bar has them now. */
+body.blue:not(.cp) main > header h1, body.blue:not(.cp) main > header .hdr-links { display: none; }
+body.cp:has(.dtop) .hero-nav .theme-toggle { display: none; }
+
+/* Shared section heads for the new wide-screen sections. */
+.dt-only { display: block; }
+.dt-only[hidden] { display: none; }
+.dt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.dt-head h2 { margin: 8px 0 0; font: 400 2.6rem/1.05 var(--display); letter-spacing: -.015em; color: var(--fg); }
+.dt-kick { margin: 0; font: 600 .7rem/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: #ff8a8a; }
+html[data-theme=light] .dt-kick { color: #b3253c; }
+.dt-dek { margin: 8px 0 0; font: italic 400 1.35rem/1.3 "Instrument Serif", Georgia, serif; color: var(--muted); }
+.dt-note { margin: 6px 0 0; font-size: .92rem; color: var(--muted); }
+.dt-acts { display: flex; align-items: center; gap: 22px; }
+.dt-link { color: var(--fg) !important; text-decoration: none; border-bottom: 1px solid var(--hair); padding-bottom: 2px; font: 500 .875rem/1.2 var(--body); }
+.dt-ghost { height: 42px; padding: 0 20px; display: inline-flex; align-items: center; border: 1px solid var(--fg); border-radius: 999px; color: var(--fg) !important; text-decoration: none; font: 600 .875rem/1 var(--body); }
+.dt-ghost:hover { background: var(--fg); color: var(--bg) !important; }
+
+/* ── FRONT PAGE: a 12-column home page instead of one long column. ─────────────────────────── */
+body.blue:not(.cp) { padding-inline: 16px; }
+body.blue:not(.cp) main { max-width: 1240px; padding: 40px 48px 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; row-gap: 28px; align-items: start; grid-auto-flow: row dense; }
+body.blue:not(.cp) main > * { grid-column: 1 / -1; min-width: 0; }
+body.blue:not(.cp) main > header { padding-bottom: 0; justify-content: flex-start; }
+body.blue:not(.cp) main > header:not(:has(.streak:not(:empty))) { display: none; }
+/* Today: the sentence is the hero on the left; goal, contributor, word and news make a rail. */
+body.blue:not(.cp) main > .tcard { grid-column: 1 / span 8; grid-row: span 6; }
+body.blue:not(.cp) main > #feedback, body.blue:not(.cp) main > #yourwork { grid-column: 1 / span 8; }
+body.blue:not(.cp) main > #goal, body.blue:not(.cp) main > #cotd, body.blue:not(.cp) main > #wotd, body.blue:not(.cp) main > #whatsnew { grid-column: 9 / -1; }
+body.blue:not(.cp) main > #goal { padding-bottom: 0; }
+body.blue:not(.cp) main > #goal .kp-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+body.blue:not(.cp) main > #goal #goal-n { font-size: 3.6rem; }
+body.blue:not(.cp) main > #goal .kp-name { text-align: left; }
+body.blue:not(.cp) main > #goal .kp-name b { font-size: 1.5rem; }
+body.blue:not(.cp) .tcard .sentence { font-size: clamp(2.2rem, 3.4vw, 3rem); line-height: 1.12; }
+/* The chat greeting keeps its full width; Hear It sits beside nothing. */
+body.blue:not(.cp) main > #chat { margin-top: 24px; }
+body.blue:not(.cp) .chat .hello { font-size: clamp(3.4rem, 6.4vw, 6.4rem); }
+/* Laikung Pa'n band. */
+.lp-band, .dt-explore { margin-top: 56px; }
+.lp-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 48px; padding-top: 32px; }
+.lp-lead { display: grid; gap: 16px; align-content: start; }
+.lp-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: .82rem; color: var(--muted); }
+.lp-meta b { color: var(--fg); font-weight: 500; }
+.lp-lead h3 { margin: 0; font: 400 clamp(2.4rem, 3.6vw, 3.3rem)/1.05 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.lp-lead h3 a { color: var(--fg) !important; text-decoration: none; }
+.lp-lead h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.lp-lead .lp-ex { margin: 0; max-width: 62ch; font-size: 1.1rem; line-height: 1.65; color: var(--muted); }
+.lp-by { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.lp-by .dt-link { margin-left: auto; }
+.lp-av { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--fg); color: var(--bg); font: 400 .95rem/1 var(--display); }
+.lp-by span { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
+.lp-by span b { font: 600 .95rem/1 var(--body); color: var(--fg); }
+.lp-side { padding-left: 40px; border-left: 1px solid var(--line); }
+.lp-people, .lp-more { list-style: none; margin: 16px 0 0; padding: 0; }
+.lp-people li a { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); color: var(--fg) !important; text-decoration: none; }
+.lp-people li a span { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
+.lp-people li a b { font: 600 .95rem/1 var(--body); color: var(--fg); }
+.lp-more li a { display: block; padding: 12px 0; border-top: 1px solid var(--line); color: var(--fg) !important; text-decoration: none; font: 400 1.05rem/1.3 var(--display); }
+.lp-more li a small { display: block; margin-top: 4px; font: 400 .78rem/1 var(--body); color: var(--muted); }
+/* Explore: the four places, side by side. */
+.ex-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; padding-top: 28px; }
+.ex-card { display: flex; flex-direction: column; gap: 12px; min-height: 220px; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--fg) !important; text-decoration: none; transition: border-color .15s, transform .15s; }
+.ex-card:hover { border-color: var(--hair); transform: translateY(-2px); }
+.ex-card svg { width: 26px; height: 26px; fill: none; stroke: var(--fg); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ex-card b { font: 400 1.5rem/1.15 var(--display); }
+.ex-card span { font-size: .95rem; line-height: 1.5; color: var(--muted); }
+.ex-card i { margin-top: auto; font: 500 .875rem/1 var(--body); }
+@media (prefers-reduced-motion: reduce) { .ex-card { transition: none; } .ex-card:hover { transform: none; } }
+/* More ways to help: the four task cards in two columns; the contents links in two columns. */
+body.blue:not(.cp) main > .more-ways { margin-top: 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+body.blue:not(.cp) main > .more-ways > .more-h { grid-column: 1 / -1; }
+body.blue:not(.cp) main > a.pan { grid-column: span 6; }
+body.blue:not(.cp) main > #install-app, body.blue:not(.cp) main > #turnstile, body.blue:not(.cp) main > .foot { grid-column: 1 / -1; }
+body.blue:not(.cp) main > .foot { margin-top: 64px; }
+
+/* ── LAIKUNG PA'N READING PAGE: contents | 680px column | writer rail. ─────────────────────── */
+body.cp.wpage .hero, body.cp.wpage main.wl { max-width: 1240px; }
+body.cp.wpage .hero { display: grid; grid-template-columns: 220px minmax(0, 680px) 260px; column-gap: 64px; justify-content: center; padding-top: 28px; padding-bottom: 32px; }
+body.cp.wpage .hero > * { grid-column: 2; }
+body.cp.wpage .hero h1 { margin-top: 36px; font-size: clamp(3rem, 4.4vw, 3.9rem); line-height: 1.04; letter-spacing: -.022em; text-wrap: balance; }
+body.cp.wpage main.wl { display: grid; grid-template-columns: 220px minmax(0, 680px) 260px; column-gap: 64px; row-gap: 40px; justify-content: center; align-items: start; border-top: 0; }
+body.cp.wpage main.wl > * { grid-column: 2; }
+body.cp.wpage main.wl > .wrail { display: block; grid-row: 1 / span 2; position: sticky; top: 96px; }
+body.cp.wpage main.wl > .wrail-l { grid-column: 1; }
+body.cp.wpage main.wl > .wrail-r { grid-column: 3; }
+body.cp.wpage .wpiece { padding: 0; border: 0; background: none; box-shadow: none; gap: 24px; }
+body.cp.wpage .wpiece > .wmeta { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+body.cp.wpage .wbody { max-width: none; font-size: 1.19rem; line-height: 1.75; }
+body.cp.wpage .wbody p { margin: 0 0 1.35em; }
+body.cp.wpage .wbody h2, body.cp.wpage .wbody h3 { scroll-margin-top: 96px; }
+body.cp.wpage .wlicence { padding-top: 18px; border-top: 1px solid var(--line); }
+body.cp.wpage .wcomments { padding: 28px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+.wtoc[hidden] { display: none; }
+.wtoc p, .wrc p.dt-kick { margin: 0 0 12px; color: var(--muted) !important; }
+.wtoc a { display: block; padding: 7px 0 7px 14px; border-left: 1.5px solid var(--line); color: var(--muted) !important; text-decoration: none; font-size: .85rem; line-height: 1.4; }
+.wtoc a:hover, .wtoc a[aria-current] { color: var(--fg) !important; border-left-color: var(--fg); }
+.wrc { display: grid; gap: 14px; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.wrc-who { display: flex; align-items: center; gap: 12px; }
+.wrc-who .lp-av { width: 52px; height: 52px; font-size: 1.15rem; }
+.wrc-who span { display: grid; gap: 5px; font-size: .8rem; color: var(--muted); }
+.wrc-who b { font: 400 1.15rem/1.15 var(--display); color: var(--fg); }
+.wrc .dt-link { justify-self: start; }
+.wfacts { list-style: none; margin: 18px 0 0; padding: 0 4px; }
+.wfacts li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .85rem; }
+.wfacts li span { color: var(--muted); }
+.wrail-r .dt-ghost { margin-top: 20px; width: 100%; justify-content: center; }

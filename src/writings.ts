@@ -8,6 +8,7 @@ import { findWriter, removeAvatar } from "./writer";
 import { decryptWith } from "./seal";
 import { cleanText, isId } from "./text";
 import { json, type Deps, type Env } from "./types";
+import { dtop } from "./dtop";
 import { placeOf, visitorCode } from "./visitors";
 import { istDay } from "./wordofday";
 
@@ -346,6 +347,7 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|python|curl|wget|httpclient|monitor/i;
 
 export async function handleWritingsPublic(req: Request, env: Env, deps: Deps, pathname: string): Promise<Response> {
+  if (req.method === "GET" && pathname === "/api/writings/latest") return await latest(env);
   if (req.method !== "POST") return fail("not_found", 404);
   const from = req.headers.get("Origin"), origin = new URL(req.url).origin;
   if (from !== null && from !== origin) return fail("cross_site", 403);
@@ -476,11 +478,14 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
-<body class="cp blue">
+<body class="cp blue${opts.piece ? " wpage" : ""}">
+${dtop("writings")}
 ${body}
 ${FOOTER}
-${opts.piece ? `<script src="/writings.js" defer></script>` : ""}
+${opts.piece ? `<script src="/writings.js" defer></script>
+<script src="/desk.js" defer></script>` : ""}
 </body></html>`;
 }
 
@@ -491,6 +496,31 @@ const CARD_SQL = `SELECT w.id, w.kind, w.title, w.body, w.slug, w.published_at, 
 const card = (c: Card, byline = true) => `<article class="wcard"><h2><a href="/writings/${esc(c.slug)}">${renderMarks(c.title, { block: false })}</a></h2>
 <p class="wmeta">${esc(kindText(c.kind))}${byline ? ` · <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a>` : ""} · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <p class="wex">${esc(excerpt(c.body))}</p></article>`;
+/** GET /api/writings/latest: the newest published pieces and the Panlate writers, for the front page's
+    Laikung Pa'n band on wide screens. Titles and excerpts are plain text (markers stripped). */
+async function latest(env: Env): Promise<Response> {
+  const { results } = await env.DB.prepare(`${CARD_SQL} ORDER BY w.published_at DESC, w.id DESC LIMIT 4`).all<Card>();
+  const writers = await writerRow(env, [...KINDS], ["piece", "pieces"]);
+  const face = new Map(writers.map((p) => [p.slug, p.avatar]));
+  const voices = await voiceRow(env);
+  const people = [...writers.slice(0, 3).map((p) => ({ name: p.name, href: `/writings/by/${p.slug}`, avatar: p.avatar, line: `${p.n} ${p.n === 1 ? p.unit[0] : p.unit[1]}` })),
+    ...voices.slice(0, 2).map((p) => ({ name: p.name, href: "/listen", avatar: null, line: `Aw · Voice · ${p.n} ${p.n === 1 ? "recording" : "recordings"}` }))];
+  const body = {
+    pieces: results.map((c) => ({ title: plainMarks(c.title), slug: c.slug, kind: kindText(c.kind), writer: c.wname, writerSlug: c.wslug, avatar: face.get(c.wslug) ?? null, date: dayOf(c.published_at), reads: c.reads, excerpt: excerpt(c.body, 260) })),
+    people,
+  };
+  return new Response(JSON.stringify(body), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
+}
+/** Wide screens only (style.css hides .wrail): the contents list (desk.js fills it from the piece's part
+    titles) and the writer card beside the reading column. */
+const rails = (w: { name: string; slug: string; honorific: string | null; avatar: string | null; pieces: number; reads: number; cc: boolean }) => {
+  const init = w.name.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("");
+  const face = w.avatar ? `<img class="lp-av" src="${esc(w.avatar)}" alt="" width="52" height="52" loading="lazy">` : `<span class="lp-av" aria-hidden="true">${esc(init)}</span>`;
+  return `<aside class="wrail wrail-l" aria-label="Contents"><nav class="wtoc" hidden><p class="dt-kick">Contents</p></nav></aside>
+<aside class="wrail wrail-r" aria-label="About the writer"><div class="wrc"><p class="dt-kick">About the Writer</p><div class="wrc-who">${face}<span><b>${w.honorific ? esc(w.honorific) + " " : ""}${esc(w.name)}</b>${w.pieces} ${w.pieces === 1 ? "piece" : "pieces"}</span></div><a class="dt-link" href="/writings/by/${esc(w.slug)}">All pieces by this writer &rarr;</a></div>
+<ul class="wfacts"><li><span>Reads</span>${w.reads}</li><li><span>Rights</span>${w.cc ? "CC BY 4.0" : "With permission"}</li></ul>
+<a class="dt-ghost" href="/write/">Write for Laikung Pa'n</a></aside>`;
+};
 const head = (back: string, label: string, h1: string, sub = "") => `<header class="hero"><div class="hero-nav"><a class="back" href="${back}"><span aria-hidden="true">&larr;</span> ${label}</a></div><h1>${h1}</h1>${sub}</header>`;
 
 /** The HTML for /writings, /writings/by/<writer> and /writings/<slug>, or null for a path that is not one. */
@@ -526,7 +556,7 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
   if (!m) return null;
   const c = await env.DB.prepare(`${CARD_SQL} AND w.slug = ?1`).bind(m[1]).first<Card & { lang: string }>();
   if (!c) return null;
-  const { lang, licence, honorific } = (await env.DB.prepare("SELECT w.lang, w.licence, r.honorific FROM writings w JOIN writers r ON r.id = w.writer_id WHERE w.id = ?1").bind(c.id).first<{ lang: string; licence: string; honorific: string | null }>())!;
+  const { lang, licence, honorific, av, pieces } = (await env.DB.prepare("SELECT w.lang, w.licence, r.honorific, r.avatar_key AS av, (SELECT COUNT(*) FROM writings x WHERE x.writer_id = r.id AND x.status = 'published') AS pieces FROM writings w JOIN writers r ON r.id = w.writer_id WHERE w.id = ?1").bind(c.id).first<{ lang: string; licence: string; honorific: string | null; av: string | null; pieces: number }>())!;
   // Writers' own pieces are CC BY; a piece published from a wiki source shared with the author's permission is not.
   const licenceLine = licence === "CC-BY-4.0"
     ? `CC BY 4.0 — you may reuse this with credit to ${esc(c.wname)}`
@@ -539,6 +569,7 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
   const plainTitle = plainMarks(c.title);
   const body = `${head("/writings", "Laikung Pa'n", renderMarks(c.title, { block: false }))}
 <main class="gl wl" data-slug="${esc(c.slug)}">
+${rails({ name: c.wname, slug: c.wslug, honorific, avatar: av ? "/" + av : null, pieces, reads: c.reads, cc: licence === "CC-BY-4.0" })}
 <div class="wpiece"><p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)}${editedAt ? ` · Edited ${dayOf(editedAt)}` : ""} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
 <p class="wlicence">${licenceLine}</p></div>
