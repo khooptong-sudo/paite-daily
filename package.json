@@ -5,8 +5,9 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "deploy": "wrangler deploy",
-    "build:desk": "esbuild editor-src/desk.js --bundle --minify --format=iife --target=es2020 --legal-comments=eof --outfile=public/vendor/desk.js"
+    "deploy": "npm run build:desk && node scripts/stamp.mjs && node scripts/stamp.mjs --check && wrangler deploy",
+    "build:desk": "esbuild editor-src/desk.js --bundle --minify --format=iife --target=es2020 --legal-comments=eof --outfile=public/vendor/desk.js",
+    "stamp": "node scripts/stamp.mjs"
   },
   "keywords": [],
   "author": "",
