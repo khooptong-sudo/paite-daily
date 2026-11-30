@@ -49,7 +49,7 @@
     { id: "2026-10-26-gaps", date: "2026-10-26", title: "Sentences That Fill Gaps", text: "You now get sentences with everyday words that have no Paite example yet, first." },
     { id: "2026-10-26-motion", date: "2026-10-26", title: "A Little Motion", text: "Touch the shawl at the top and it ripples. Number one on Panlate sparkles.", href: "/contributors" },
     { id: "2026-10-26-review", date: "2026-10-26", title: "For Reviewers", text: "Swipe to review on a phone, differences between answers marked, keyboard keys on a computer, and spelling rules and old-style endings shown as you review." },
-    { id: "2026-10-26-xmas", date: "2026-10-26", title: "Coming in December", text: "Season's Greetings! Snow, lights, bells and a sleigh, all month." },
+    { id: "2026-10-26-xmas", date: "2026-10-26", title: "Coming in December", text: "Snow and a red-and-green garland, all month." },
   ];
   const DAYS = 3, KEY = "pd:news-hidden", OPEN = "pd:news-open";
   const box = document.getElementById("whatsnew");

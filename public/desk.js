@@ -23,9 +23,9 @@
     left.after(rail);
     for (const id of ["feedback", "yourwork"]) { const n = document.getElementById(id); if (n) left.append(n); }
     left.prepend(tcard);
-    for (const id of ["goal", "cotd", "wotd", "whatsnew"]) { const n = document.getElementById(id); if (n) rail.append(n); }
+    for (const id of ["goal", "cotd", "wotd", "whatsnew", "chat"]) { const n = document.getElementById(id); if (n) rail.append(n); }
     // The four task cards stay open on a computer: no folding, no chevrons.
-    for (const d of document.querySelectorAll("details.more-box")) {
+    for (const d of document.querySelectorAll(".more-ways details.more-box")) { // only the four task cards; other folds keep folding
       d.open = true;
       d.querySelector("summary")?.addEventListener("click", (e) => e.preventDefault());
     }

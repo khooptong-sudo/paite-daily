@@ -152,10 +152,11 @@
     setInterval(fly, 20000);
   }
 
+  // Minimal December (owner, 1 Dec 2026): only the snow here; the red-and-green garland with holly on
+  // the cards comes from style.css. The greeting, bells and their sound button, the Santa hat, sleigh,
+  // lights, stars and trees stay in this file but are not shown.
   const start = () => {
-    muteButton(); greeting(); hat(); stars(); trees();
-    setTimeout(lights, 60); // after ripple.js has put its canvas in
-    if (!still) { snow(); sleigh(); }
+    if (!still) snow();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
