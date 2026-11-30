@@ -1029,3 +1029,11 @@ body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-in
 
 /* Wide-screen pieces (desktop.css, 1024px and up, shows them). Phones never see them. */
 .dtop, .dt-only, .wrail { display: none; }
+
+/* A clickable panel in place of a dropdown (segmented.js): all choices in view, the chosen one in ink. */
+.seg-panel { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.seg-panel .seg-opt { min-height: 38px !important; padding: 0 16px !important; border: 0 !important; border-radius: 10px !important; background: transparent !important; color: color-mix(in srgb, var(--fg) 72%, transparent) !important; box-shadow: none !important; font: 500 .9rem/1 var(--body) !important; cursor: pointer; transition: background-color .15s, color .15s; }
+.seg-panel .seg-opt:hover { color: var(--fg) !important; background: color-mix(in srgb, var(--fg) 7%, transparent) !important; }
+.seg-panel .seg-opt[aria-checked="true"] { background: var(--fg) !important; color: var(--bg) !important; }
+.seg-panel .seg-opt:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 2px; }
+@media (max-width: 560px) { .seg-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } }

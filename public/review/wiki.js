@@ -53,6 +53,7 @@
   const list = el("div");
   secSources.append(el("div", { class: "row" }, picker), list);
   picker.addEventListener("change", loadSources);
+  if (window.Segmented) window.Segmented.enhance(picker); // a clickable panel instead of the dropdown
 
   let sourcesCall = 0;
   async function loadSources() {
