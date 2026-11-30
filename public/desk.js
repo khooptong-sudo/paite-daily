@@ -64,7 +64,8 @@
       const bold = p.childNodes.length === 1 && /^(B|STRONG)$/.test(p.firstChild.nodeName);
       return bold || (/[A-Z]{3}/.test(t) && t === t.toUpperCase());
     };
-    const hs = [...body.querySelectorAll("h2, h3, p")].filter((n) => n.nodeName !== "P" || isTitle(n));
+    const real = [...body.querySelectorAll("h2, h3")];
+    const hs = real.length >= 2 ? real : [...body.querySelectorAll("p")].filter(isTitle);
     if (hs.length < 2) return;
     const links = hs.map((h, i) => {
       if (!h.id) h.id = `part-${i + 1}`;

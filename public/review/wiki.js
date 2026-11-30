@@ -130,7 +130,7 @@
   };
   const rightsHelp = el("p", { class: "help", text: RIGHTS_HELP.open });
   rights.addEventListener("change", () => { rightsHelp.textContent = RIGHTS_HELP[rights.value]; });
-  const inputs = { title: el("input", { maxlength: "300" }), author: el("input", { maxlength: "200" }), publisher: el("input", { maxlength: "200" }), year: el("input", { maxlength: "20" }), url: el("input", { type: "url", placeholder: "https://" }), language: pick([["mixed", "Paite and English"], ["en", "English"], ["pck", "Paite"]]), rightsNote: el("input", { maxlength: "1000" }), text: el("textarea", { rows: "8" }) };
+  const inputs = { title: el("input", { maxlength: "300" }), author: el("input", { maxlength: "200" }), publisher: el("input", { maxlength: "200" }), year: el("input", { maxlength: "20" }), url: el("input", { type: "url", placeholder: "https://" }), language: pick([["mixed", "Paite and English"], ["en", "English"], ["pck", "Paite"]]), rightsNote: el("input", { maxlength: "1000" }), text: el("textarea", { rows: "8", "data-editor": "desk", "aria-label": "Source text" }) };
   const addMsg = el("div");
   const addBtn = el("button", { class: "go", type: "button", text: "Add source" });
   const saveBtn = el("button", { type: "button", text: "Save draft" });

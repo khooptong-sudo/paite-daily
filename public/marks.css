@@ -1,0 +1,32 @@
+/* The magazine formats (plans/editor-v2.md) wherever formatted text is shown: Laikung Pa'n pieces
+   (.wbody) and the editors' live preview (.ed-prev-body). Colours come from style.css tokens. */
+:is(.wbody, .ed-prev-body) h2, :is(.wbody, .ed-prev-body) h3, :is(.wbody, .ed-prev-body) h4 { font-family: var(--display); font-weight: 400; color: var(--fg); text-wrap: balance; }
+:is(.wbody, .ed-prev-body) h2 { margin: 1.6em 0 .5em; font-size: 1.65em; line-height: 1.15; letter-spacing: -.01em; }
+:is(.wbody, .ed-prev-body) h3 { margin: 1.4em 0 .4em; font-size: 1.3em; line-height: 1.2; }
+:is(.wbody, .ed-prev-body) h4 { margin: 1.2em 0 .3em; font: 600 .78em/1.3 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+:is(.wbody, .ed-prev-body) > :first-child { margin-top: 0; }
+:is(.wbody, .ed-prev-body) a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: var(--hair); }
+:is(.wbody, .ed-prev-body) a:hover { text-decoration-color: currentColor; }
+:is(.wbody, .ed-prev-body) blockquote.pull { margin: 1.4em 0; padding: .4em 0; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); opacity: 1;
+  font: italic 400 1.6em/1.3 "Instrument Serif", Georgia, serif; text-align: center; color: var(--fg); text-wrap: balance; }
+:is(.wbody, .ed-prev-body) hr { margin: 2em auto; width: 100%; height: auto; border: 0; text-align: center; overflow: visible; }
+:is(.wbody, .ed-prev-body) hr::after { content: "\2022\2003\2022\2003\2022"; color: var(--muted); font-size: .8em; letter-spacing: .2em; }
+:is(.wbody, .ed-prev-body) .sc { font-variant: small-caps; letter-spacing: .04em; }
+:is(.wbody, .ed-prev-body) sup { font-size: .68em; line-height: 0; }
+:is(.wbody, .ed-prev-body) sup.fn a { text-decoration: none; padding: 0 .1em; color: var(--muted); }
+:is(.wbody, .ed-prev-body) ol.notes { margin: 2.4em 0 0; padding: 1.2em 0 0 1.4em; border-top: 1px solid var(--line); font-size: .86em; color: var(--muted); }
+:is(.wbody, .ed-prev-body) ol.notes li { margin: .3em 0; scroll-margin-top: 96px; }
+:is(.wbody, .ed-prev-body) .al-center { text-align: center; }
+:is(.wbody, .ed-prev-body) .al-right { text-align: right; }
+:is(.wbody, .ed-prev-body) .poem { margin: 1.2em 0; font-family: var(--display); font-size: 1.05em; line-height: 1.75; text-align: center; }
+:is(.wbody, .ed-prev-body) .dropcap > p:first-child::first-letter { float: left; margin: .06em .12em 0 0; font: 400 3.6em/.8 var(--display); color: var(--fg); }
+:is(.wbody, .ed-prev-body) .tbl { margin: 1.2em 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+:is(.wbody, .ed-prev-body) table { width: 100%; border-collapse: collapse; font-size: .9em; }
+:is(.wbody, .ed-prev-body) th, :is(.wbody, .ed-prev-body) td { padding: .55em .8em; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+:is(.wbody, .ed-prev-body) th { font-weight: 600; border-bottom-color: var(--hair); }
+:is(.wbody, .ed-prev-body) :is(th, td).c { text-align: center; }
+:is(.wbody, .ed-prev-body) :is(th, td).r { text-align: right; }
+:is(.wbody, .ed-prev-body) figure { margin: 1.6em 0; }
+:is(.wbody, .ed-prev-body) figure img { display: block; width: 100%; height: auto; border-radius: 6px; }
+:is(.wbody, .ed-prev-body) figcaption { margin-top: .6em; font-size: .82em; line-height: 1.45; color: var(--muted); }
+:is(.wbody, .ed-prev-body) figcaption .credit { opacity: .8; font-style: italic; }

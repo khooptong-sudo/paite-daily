@@ -1,0 +1,75 @@
+/* The desk editor (public/vendor/desk.js, plans/editor-v2.md). The text inside uses the reading
+   styles (.wbody in marks.css), so what you write looks like what readers get. Tokens from style.css. */
+.desk { position: relative; display: grid; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--bg) 70%, transparent); overflow: clip; }
+.desk:focus-within { border-color: var(--hair); }
+.desk-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.desk-bar::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) { .desk-bar { flex-wrap: wrap; overflow: visible; } }
+.desk .desk-btn { flex: none; display: inline-grid; place-items: center; min-width: 34px; height: 34px; min-height: 34px !important; padding: 0 8px !important; border: 0 !important; border-radius: 8px !important;
+  background: transparent !important; color: var(--fg) !important; font: 500 .9rem/1 var(--body) !important; box-shadow: none !important; cursor: pointer; }
+.desk .desk-btn:hover { background: color-mix(in srgb, var(--fg) 7%, transparent) !important; }
+.desk .desk-btn.on { background: var(--fg) !important; color: var(--bg) !important; }
+.desk .desk-btn:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 1px; }
+.desk-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.desk-btn b { font: 700 1rem/1 Georgia, serif; }
+.desk-btn i { font: italic 400 1.05rem/1 Georgia, serif; }
+.desk-btn s { font: 400 1rem/1 Georgia, serif; }
+.desk-btn .sc { font-variant: small-caps; font-size: .95rem; }
+.desk-btn code { font: 600 .8rem/1 ui-monospace, Consolas, monospace; }
+.desk-btn sup { font-size: .6em; }
+.desk-pullicon { font: 400 1.6rem/1 var(--display); margin-top: 8px; }
+.desk-poemicon { font: italic 400 .95rem/1 "Instrument Serif", Georgia, serif; }
+.desk-dropicon { font: 400 1.15rem/1 var(--display); }
+.desk-sep { flex: none; width: 1px; height: 20px; margin: 0 6px; background: var(--line); }
+.desk-grow { flex: 1 1 auto; }
+.desk .desk-style { flex: none; width: auto; height: 34px; min-height: 34px; padding: 0 28px 0 10px; margin-right: 2px; border: 1px solid var(--line) !important; border-radius: 8px !important; background-color: transparent; color: var(--fg); font: 500 .85rem/1 var(--body); }
+.desk-tabletools { display: inline-flex; gap: 2px; padding-left: 4px; }
+.desk-tabletools[hidden] { display: none; }
+.desk-tabletools .desk-btn { font-size: .78rem !important; }
+.desk-surface { min-height: 340px; max-height: 70vh; overflow-y: auto; }
+.desk-doc { min-height: 340px; padding: 28px clamp(18px, 4vw, 44px) 40px; outline: none; font-size: 1.1rem; line-height: 1.7; color: var(--fg); }
+.desk-doc p { margin: 0 0 1em; }
+.desk-doc > :last-child { margin-bottom: 0; }
+.desk-doc p.is-editor-empty:first-child::before { content: "Start writing…"; float: left; height: 0; color: var(--muted); pointer-events: none; }
+.desk-doc blockquote:not(.pull) { margin: 1em 0; padding-left: 1em; border-left: 3px solid var(--line); }
+.desk-doc blockquote p:last-child, .desk-doc li p { margin-bottom: 0; }
+.desk-doc ul { list-style: disc; padding-left: 1.4em; }
+.desk-doc ol { list-style: decimal; padding-left: 1.6em; }
+.desk-doc pre { padding: 12px 14px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 6%, transparent); white-space: pre-wrap; }
+.desk-doc code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; }
+.desk-doc sup.fn { padding: 0 .15em; border-radius: 3px; background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--muted); font-size: .7em; cursor: default; }
+.desk-doc p.fndef { margin: .3em 0; padding-left: 1.6em; font-size: .86em; color: var(--muted); text-indent: -1.6em; }
+.desk-doc p.fndef::before { content: attr(data-fn) ".\2003"; }
+.desk-doc p.fndef:first-of-type { margin-top: 2em; padding-top: 1em; border-top: 1px solid var(--line); }
+.desk-doc .al-center, .desk-doc .al-right, .desk-doc .dropcap { outline: 1px dashed color-mix(in srgb, var(--fg) 14%, transparent); outline-offset: 6px; border-radius: 2px; }
+.desk-doc .poem { outline: 1px dashed color-mix(in srgb, var(--fg) 14%, transparent); outline-offset: 6px; white-space: pre-wrap; }
+.desk-doc table { table-layout: fixed; }
+.desk-doc td, .desk-doc th { position: relative; min-width: 60px; }
+.desk-doc .selectedCell { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.desk-doc figure.ProseMirror-selectednode, .desk-doc hr.ProseMirror-selectednode { outline: 2px solid var(--fg); outline-offset: 4px; }
+.desk-doc a { cursor: text; }
+.desk-status { padding: 8px 14px; border-top: 1px solid var(--line); font: 400 .78rem/1.2 var(--body); color: var(--muted); }
+.desk-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.desk-find[hidden] { display: none; }
+.desk .desk-find input { flex: 1 1 140px; min-width: 0; height: 34px; min-height: 34px; padding: 0 10px; border: 1px solid var(--line) !important; border-radius: 8px !important; background: transparent; color: var(--fg); font: 400 .9rem/1 var(--body); }
+.desk .desk-find button, .desk .desk-restore button { height: 34px; min-height: 34px !important; padding: 0 12px !important; border: 1px solid var(--line) !important; border-radius: 8px !important; background: transparent !important; color: var(--fg) !important; font: 500 .82rem/1 var(--body) !important; box-shadow: none !important; }
+.desk .desk-find .desk-x { border: 0 !important; font-size: 1.2rem !important; }
+.desk-found { font-size: .8rem; color: var(--muted); }
+.desk-restore { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: .85rem; background: color-mix(in srgb, #f2b705 14%, transparent); }
+.desk-restore span { flex: 1 1 240px; }
+/* Full-screen writing: the page goes away, a 720px column stays. */
+.desk.full { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; border: 0; border-radius: 0; background: var(--bg); }
+.desk.full .desk-surface { flex: 1 1 auto; max-height: none; }
+.desk.full .desk-doc { max-width: 720px; margin: 0 auto; padding-top: 56px; font-size: 1.2rem; }
+html.desk-full-open { overflow: hidden; }
+/* Preview as published. */
+.desk-pv { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: start center; padding: 40px 16px; overflow-y: auto; background: rgba(12, 11, 10, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.desk-pv-card { width: min(760px, 100%); border-radius: 18px; background: var(--bg); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); }
+.desk-pv-top { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); font: 600 .72rem/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.desk-pv-top button { height: 34px; min-height: 34px !important; padding: 0 14px !important; border-radius: 999px !important; font: 500 .85rem/1 var(--body) !important; letter-spacing: 0; text-transform: none; }
+.desk-pv-body { padding: 36px clamp(20px, 5vw, 56px) 48px; font-size: 1.15rem; line-height: 1.75; }
+.desk-pv-body p { margin: 0 0 1.2em; }
+.desk-pv-body ul { list-style: disc; padding-left: 1.4em; } .desk-pv-body ol { list-style: decimal; padding-left: 1.6em; }
+.desk-pv-body blockquote:not(.pull) { margin: 1em 0; padding-left: 1em; border-left: 3px solid var(--line); }

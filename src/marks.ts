@@ -1,20 +1,37 @@
 import { esc } from "./contributors";
 
-// WhatsApp-style formatting. Keep in step with public/marks.js (the browser copy); test/marks.test.ts runs both.
+// WhatsApp-style formatting, plus the magazine tools (plans/editor-v2.md): headings, links, footnotes,
+// pull quotes, section breaks, small caps, superscript, aligned / poem / drop-cap blocks, tables and
+// images. Keep in step with public/marks.js (the browser copy); test/marks.test.ts runs both.
 
 const TAG: Record<string, string> = { "*": "strong", "_": "em", "~": "s", "`": "code" };
 const edge = (c: string | undefined) => c === undefined || !/[\p{L}\p{N}]/u.test(c);
 const space = (c: string) => /\s/.test(c);
+
+type Wrap = (tag: string, inner: string, attr?: string) => string;
+const LINK = /^\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
+const FNREF = /^\[\^([A-Za-z0-9]{1,12})\](?!:)/;
+const SC = /^\^\^(\S(?:[^^\n]*?\S)?)\^\^/;
+const SUP = /^\^([^\s^]{1,20})\^/;
 
 function closer(s: string, i: number, m: string): number {
   for (let j = i + 2; j < s.length; j++) if (s[j] === m && !space(s[j - 1]) && edge(s[j + 1])) return j;
   return -1;
 }
 /** Apply the inline markers to one line; wrap builds each marked span. */
-function inline(s: string, wrap: (tag: string, inner: string) => string): string {
+function inline(s: string, wrap: Wrap): string {
   let out = "";
   for (let i = 0; i < s.length;) {
-    const m = s[i], tag = TAG[m];
+    const m = s[i];
+    if (m === "[" || m === "^") {
+      const rest = s.slice(i);
+      let r: RegExpMatchArray | null;
+      if (m === "[" && (r = rest.match(FNREF))) { out += wrap("fn", r[1]); i += r[0].length; continue; }
+      if (m === "[" && (r = rest.match(LINK))) { out += wrap("a", inline(r[1], wrap), r[2]); i += r[0].length; continue; }
+      if (m === "^" && (r = rest.match(SC))) { out += wrap("sc", inline(r[1], wrap)); i += r[0].length; continue; }
+      if (m === "^" && (r = rest.match(SUP))) { out += wrap("sup", r[1]); i += r[0].length; continue; }
+    }
+    const tag = TAG[m];
     if (tag && edge(s[i - 1]) && i + 1 < s.length && !space(s[i + 1]) && s[i + 1] !== m) {
       const j = closer(s, i, m);
       if (j > 0) {
@@ -29,8 +46,23 @@ function inline(s: string, wrap: (tag: string, inner: string) => string): string
   }
   return out;
 }
-const html = (tag: string, inner: string) => `<${tag}>${inner}</${tag}>`;
+
+/** Footnote numbers for the render in progress (renderMarks is synchronous). */
+let NOTES: string[] | null = null;
+const html: Wrap = (tag, inner, attr) => {
+  if (tag === "a") return `<a href="${attr}" rel="nofollow noopener" target="_blank">${inner}</a>`;
+  if (tag === "sc") return `<span class="sc">${inner}</span>`;
+  if (tag === "fn") {
+    if (!NOTES) return "";
+    let n = NOTES.indexOf(inner) + 1;
+    if (!n) n = NOTES.push(inner);
+    return `<sup class="fn"><a href="#fn-${n}">${n}</a></sup>`;
+  }
+  return `<${tag}>${inner}</${tag}>`;
+};
+const plain: Wrap = (tag, inner) => (tag === "fn" ? "" : inner);
 const FENCE = /```([\s\S]+?)```/;
+const BOX = /^:::(center|right|poem|dropcap)[ \t]*\n([\s\S]*?)\n:::[ \t]*$/;
 const trimNl = (s: string) => s.replace(/^\n+|\n+$/g, "");
 
 type Item = { n: number; h: string };
@@ -45,13 +77,25 @@ function listHtml(kind: string, items: Item[], loose: boolean): string {
   return `<${kind}${start}${loose ? ' class="loose"' : ""}>${lis}</${kind}>`;
 }
 
+const SEP = /^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?$/;
+const cells = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+/** Pipe rows: a table when the second row is the |---| line, else plain lines. */
+function tableHtml(rows: string[]): string {
+  if (rows.length < 2 || !SEP.test(rows[1])) return `<p>${rows.map((r) => inline(r, html)).join("<br>")}</p>`;
+  const al = cells(rows[1]).map((c) => (/^:-+:$/.test(c) ? ' class="c"' : /^-+:$/.test(c) ? ' class="r"' : ""));
+  const tr = (r: string, td: string) => `<tr>${cells(r).map((c, i) => `<${td}${al[i] ?? ""}>${inline(c, html)}</${td}>`).join("")}</tr>`;
+  return `<div class="tbl"><table><thead>${tr(rows[0], "th")}</thead><tbody>${rows.slice(2).map((r) => tr(r, "td")).join("")}</tbody></table></div>`;
+}
+
 function blocks(seg: string): string {
   let out = "";
-  let para: string[] = [], quote: string[] = [], kind = "", items: Item[] = [], loose = false, gap = false;
+  let para: string[] = [], quote: string[] = [], pull: string[] = [], rows: string[] = [], kind = "", items: Item[] = [], loose = false, gap = false;
   const flushText = () => {
     if (para.length) out += `<p>${para.join("<br>")}</p>`;
     if (quote.length) out += `<blockquote>${quote.join("<br>")}</blockquote>`;
-    para = []; quote = [];
+    if (pull.length) out += `<blockquote class="pull">${pull.join("<br>")}</blockquote>`;
+    if (rows.length) out += tableHtml(rows);
+    para = []; quote = []; pull = []; rows = [];
   };
   const flushList = () => {
     if (items.length) out += listHtml(kind, items, loose);
@@ -68,8 +112,18 @@ function blocks(seg: string): string {
       else if (gap) loose = true;
       gap = false; kind = k; items.push({ n, h: inline(t, html) });
     };
-    if ((m = l.match(/^[-*] +(\S.*)$/))) li("ul", 0, m[1]);
+    if (l[0] === "|") { if (!rows.length) flush(); rows.push(l); continue; }
+    if (rows.length) flushText();
+    if ((m = l.match(/^(#{1,3}) +(\S.*)$/))) { flush(); const h = m[1].length + 1; out += `<h${h}>${inline(m[2], html)}</h${h}>`; }
+    else if (/^(?:\*[ \t]*){3,}$|^-{3,}$/.test(l)) { flush(); out += "<hr>"; }
+    else if ((m = l.match(/^!\[([^\]\n]*)\]\(img:([a-z0-9]{8,40})(?: +&quot;(.*?)&quot;)?\)$/))) {
+      flush();
+      const cap = m[1] ? inline(m[1], html) : "", credit = m[3] ? ` <span class="credit">${m[3]}</span>` : "";
+      out += `<figure><img src="/img/${m[2]}" alt="${m[1]}" loading="lazy" decoding="async">${cap || credit ? `<figcaption>${cap}${credit}</figcaption>` : ""}</figure>`;
+    }
+    else if ((m = l.match(/^[-*] +(\S.*)$/))) li("ul", 0, m[1]);
     else if ((m = l.match(/^(\d{1,9})\. +(\S.*)$/))) li("ol", Number(m[1]), m[2]);
+    else if ((m = l.match(/^&gt;&gt; +(\S.*)$/))) { if (!pull.length) flush(); pull.push(inline(m[1], html)); }
     else if ((m = l.match(/^&gt; +(\S.*)$/))) { if (!quote.length) flush(); quote.push(inline(m[1], html)); }
     else if (items.length && !gap) items[items.length - 1].h += "<br>" + inline(l, html);
     else { if (!para.length) flush(); para.push(inline(l, html)); }
@@ -78,17 +132,54 @@ function blocks(seg: string): string {
   return out;
 }
 
-/** HTML for WhatsApp-formatted text. Everything is escaped first, so the result is safe to insert as HTML. */
-export function renderMarks(text: string, opts: { block: boolean }): string {
-  const t = esc(text.replace(/\r\n?/g, "\n"));
-  return t.split(new RegExp(FENCE.source)).map((seg, k) => {
-    if (k % 2) return opts.block ? `<pre><code>${trimNl(seg)}</code></pre>` : html("code", trimNl(seg));
-    return opts.block ? blocks(seg) : seg.split("\n").map((l) => inline(l.trim(), html)).join("\n");
-  }).join("");
+/** Aligned, poem and drop-cap blocks (:::name … :::), then the ordinary blocks between them. */
+function boxed(seg: string): string {
+  const parts = seg.split(new RegExp(BOX.source, "m"));
+  let out = "";
+  for (let k = 0; k < parts.length; k += 3) {
+    out += blocks(parts[k]);
+    if (k + 2 >= parts.length) break;
+    const name = parts[k + 1], inner = parts[k + 2];
+    out += name === "poem"
+      ? `<div class="poem">${inner.split("\n").map((l) => inline(l.trim(), html)).join("<br>")}</div>`
+      : `<div class="${name === "dropcap" ? "dropcap" : "al-" + name}">${blocks(inner)}</div>`;
+  }
+  return out;
 }
 
-/** The text without its markers: inner text, list bullets and numbers and line breaks stay. */
+/** HTML for formatted text. Everything is escaped first, so the result is safe to insert as HTML. */
+export function renderMarks(text: string, opts: { block: boolean }): string {
+  let t = esc(text.replace(/\r\n?/g, "\n"));
+  const defs = new Map<string, string>();
+  if (opts.block) t = t.replace(/^[ \t]*\[\^([A-Za-z0-9]{1,12})\]: +(\S.*)$/gm, (_m, id: string, note: string) => { if (!defs.has(id)) defs.set(id, note); return ""; });
+  NOTES = opts.block ? [] : null;
+  try {
+    let out = t.split(new RegExp(FENCE.source)).map((seg, k) => {
+      if (k % 2) return opts.block ? `<pre><code>${trimNl(seg)}</code></pre>` : html("code", trimNl(seg));
+      return opts.block ? boxed(seg) : seg.split("\n").map((l) => inline(l.trim(), html)).join("\n");
+    }).join("");
+    if (NOTES && (NOTES.length || defs.size)) {
+      const order = NOTES;
+      for (const id of defs.keys()) if (!order.includes(id)) order.push(id);
+      out += `<ol class="notes">${order.map((id, i) => `<li id="fn-${i + 1}">${defs.has(id) ? inline(defs.get(id)!, html) : ""}</li>`).join("")}</ol>`;
+    }
+    return out;
+  } finally {
+    NOTES = null;
+  }
+}
+
+const DROP = /^\s*(?::::(?:center|right|poem|dropcap)?|\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?|(?:\*[ \t]*){3,}|!\[[^\]\n]*\]\(img:[a-z0-9]{8,40}(?: +"[^"\n]*")?\))\s*$/;
+/** The text without its markers: inner text, list bullets and numbers and line breaks stay.
+    Headings, quotes and footnote notes keep their words; images, section breaks, block fences,
+    table rules and footnote numbers go; table cells are joined with " | ". */
 export function plainMarks(text: string): string {
-  return text.replace(/\r\n?/g, "\n").split(new RegExp(FENCE.source)).map((seg, k) =>
-    k % 2 ? trimNl(seg) : seg.split("\n").map((l) => inline(l.replace(/^(\s*)> /, "$1"), (_t, inner) => inner)).join("\n")).join("");
+  return text.replace(/\r\n?/g, "\n").split(new RegExp(FENCE.source)).map((seg, k) => {
+    if (k % 2) return trimNl(seg);
+    return seg.split("\n").filter((l) => !DROP.test(l)).map((l) => {
+      let x = l.replace(/^(\s*)(?:>> |> |#{1,3} +|\[\^[A-Za-z0-9]{1,12}\]: +)/, "$1");
+      if (/^\s*\|.*\|\s*$/.test(x)) x = cells(x).join(" | ");
+      return inline(x, plain);
+    }).join("\n");
+  }).join("");
 }

@@ -294,7 +294,7 @@
   function enhance(el) {
     if (el.__ed) return;
     var mode = el.dataset.editor;
-    if (mode === "off") return;
+    if (mode === "off" || mode === "desk") return; // "desk": long-form fields, mounted by /vendor/desk.js
     var isTa = el.tagName === "TEXTAREA";
     if (!isTa && !(el.tagName === "INPUT" && TEXT_TYPES.test(el.getAttribute("type") || ""))) return;
     el.__ed = true;

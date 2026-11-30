@@ -191,7 +191,7 @@
     const kind = el("select", { disabled: locked }, KINDS.map(([v, t]) => el("option", { value: v, text: t })));
     const lang = el("select", { disabled: locked }, LANGS.map(([v, t]) => el("option", { value: v, text: t })));
     kind.value = piece.kind; lang.value = piece.lang;
-    const body = el("textarea", { maxlength: 100000, rows: 12, disabled: locked });
+    const body = el("textarea", { maxlength: 100000, rows: 12, disabled: locked, "data-editor": "desk", "aria-label": "Text" });
     body.value = piece.body || ""; // set before the editor wraps it
     const out = el("p", { class: "meta", role: "status" });
     const agreeBox = el("div", { class: "agree", hidden: true });

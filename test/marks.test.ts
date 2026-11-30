@@ -52,6 +52,28 @@ const TABLE: [string, string, string][] = [
   ["1. a\n\n2. b\n\n3. c", "<ol class=\"loose\"><li>a</li><li>b</li><li>c</li></ol>", "1. a\n\n2. b\n\n3. c"],
   ["- a\n\n1. b", "<ul><li>a</li></ul><ol><li>b</li></ol>", "- a\n\n1. b"],
   ["Intro\n1. a\n2. b", "<p>Intro</p><ol><li>a</li><li>b</li></ol>", "Intro\n1. a\n2. b"],
+  // Magazine tools (plans/editor-v2.md)
+  ["# One\n## Two\n### Three", "<h2>One</h2><h3>Two</h3><h4>Three</h4>", "# One\n## Two\n### Three"],
+  ["#tag and #4", "<p>#tag and #4</p>", "#tag and #4"],
+  ["Intro\n# Head\nBody", "<p>Intro</p><h2>Head</h2><p>Body</p>", "Intro\n# Head\nBody"],
+  ["See [the map](https://example.com/a_b?x=1&y=2).", "<p>See <a href=\"https://example.com/a_b?x=1&amp;y=2\" rel=\"nofollow noopener\" target=\"_blank\">the map</a>.</p>", "See <a href=\"https://example.com/a_b?x=1&amp;y=2\" rel=\"nofollow noopener\" target=\"_blank\">the map</a>."],
+  ["[*bold* link](mailto:a@b.c)", "<p><a href=\"mailto:a@b.c\" rel=\"nofollow noopener\" target=\"_blank\"><strong>bold</strong> link</a></p>", "<a href=\"mailto:a@b.c\" rel=\"nofollow noopener\" target=\"_blank\"><strong>bold</strong> link</a>"],
+  ["[bad](javascript:alert(1))", "<p>[bad](javascript:alert(1))</p>", "[bad](javascript:alert(1))"],
+  ["[x](https://a.com/\"onmouseover=y)", "<p><a href=\"https://a.com/&quot;onmouseover=y\" rel=\"nofollow noopener\" target=\"_blank\">x</a></p>", "<a href=\"https://a.com/&quot;onmouseover=y\" rel=\"nofollow noopener\" target=\"_blank\">x</a>"],
+  ["Said so[^1] and more[^b].\n\n[^b]: Second.\n[^1]: First *note*.", "<p>Said so<sup class=\"fn\"><a href=\"#fn-1\">1</a></sup> and more<sup class=\"fn\"><a href=\"#fn-2\">2</a></sup>.</p><ol class=\"notes\"><li id=\"fn-1\">First <strong>note</strong>.</li><li id=\"fn-2\">Second.</li></ol>", "Said so and more.\n\n[^b]: Second.\n[^1]: First <strong>note</strong>."],
+  [">> A line to remember\n>> and its end", "<blockquote class=\"pull\">A line to remember<br>and its end</blockquote>", "&gt;&gt; A line to remember\n&gt;&gt; and its end"],
+  ["a\n***\nb\n---\nc", "<p>a</p><hr><p>b</p><hr><p>c</p>", "a\n***\nb\n---\nc"],
+  ["^^Lamka^^ and x^2^", "<p><span class=\"sc\">Lamka</span> and x<sup>2</sup></p>", "<span class=\"sc\">Lamka</span> and x<sup>2</sup>"],
+  ["a ^ b ^ c", "<p>a ^ b ^ c</p>", "a ^ b ^ c"],
+  [":::center\nIn the middle\n:::\nAfter", "<div class=\"al-center\"><p>In the middle</p></div><p>After</p>", ":::center\nIn the middle\n:::\nAfter"],
+  [":::poem\n  Line one\nLine two\n\nVerse two\n:::", "<div class=\"poem\">Line one<br>Line two<br><br>Verse two</div>", ":::poem\nLine one\nLine two\n\nVerse two\n:::"],
+  [":::dropcap\nOnce upon a time.\n:::", "<div class=\"dropcap\"><p>Once upon a time.</p></div>", ":::dropcap\nOnce upon a time.\n:::"],
+  [":::left\nx\n:::", "<p>:::left<br>x<br>:::</p>", ":::left\nx\n:::"],
+  ["| Name | Age |\n|---|:---:|\n| *Thang* | 9 |", "<div class=\"tbl\"><table><thead><tr><th>Name</th><th class=\"c\">Age</th></tr></thead><tbody><tr><td><strong>Thang</strong></td><td class=\"c\">9</td></tr></tbody></table></div>", "| Name | Age |\n|---|:---:|\n| <strong>Thang</strong> | 9 |"],
+  ["| not | a table |\nnext", "<p>| not | a table |</p><p>next</p>", "| not | a table |\nnext"],
+  ["![The river at dusk](img:ab12cd34ef \"Photo: Lal\")", "<figure><img src=\"/img/ab12cd34ef\" alt=\"The river at dusk\" loading=\"lazy\" decoding=\"async\"><figcaption>The river at dusk <span class=\"credit\">Photo: Lal</span></figcaption></figure>", "![The river at dusk](img:ab12cd34ef &quot;Photo: Lal&quot;)"],
+  ["![x](https://evil.example/a.png)", "<p>!<a href=\"https://evil.example/a.png\" rel=\"nofollow noopener\" target=\"_blank\">x</a></p>", "!<a href=\"https://evil.example/a.png\" rel=\"nofollow noopener\" target=\"_blank\">x</a>"],
+  ["![\"><script>](img:ab12cd34ef)", "<figure><img src=\"/img/ab12cd34ef\" alt=\"&quot;&gt;&lt;script&gt;\" loading=\"lazy\" decoding=\"async\"><figcaption>&quot;&gt;&lt;script&gt;</figcaption></figure>", "![&quot;&gt;&lt;script&gt;](img:ab12cd34ef)"],
   // Code blocks
   ["```x *y*\nz```", "<pre><code>x *y*\nz</code></pre>", "<code>x *y*\nz</code>"],
   ["Before\n\n```\ncode\n```\n\nAfter", "<p>Before</p><pre><code>code</code></pre><p>After</p>", "Before\n\n<code>code</code>\n\nAfter"],
@@ -73,6 +95,10 @@ const PLAIN: [string, string][] = [
   ["Intro\n```\n*raw*\n```\nOutro", "Intro\n*raw*\nOutro"],
   ["*a\nb*", "*a\nb*"],
   ["one\r\ntwo", "one\ntwo"],
+  ["# Head\n## *Sub*\n>> pull\nText[^1]\n\n[^1]: The note.", "Head\nSub\npull\nText\n\nThe note."],
+  ["[the map](https://a.com) ^^Lamka^^ x^2^", "the map Lamka x2"],
+  ["a\n***\n:::poem\nline\n:::\n![c](img:ab12cd34ef \"cr\")\nb", "a\nline\nb"],
+  ["| A | B |\n|---|---|\n| 1 | *2* |", "A | B\n1 | 2"],
 ];
 
 for (const [name, m] of [["server", { renderMarks, plainMarks }], ["browser", browser]] as const) {
@@ -86,8 +112,8 @@ for (const [name, m] of [["server", { renderMarks, plainMarks }], ["browser", br
     });
     it("uses only the allowed tags", () => {
       const html = TABLE.map((r) => m.renderMarks(r[0], { block: true })).join("");
-      const tags = new Set([...html.matchAll(/<\/?([a-z]+)/g)].map((x) => x[1]));
-      expect([...tags].every((t) => ["p", "br", "strong", "em", "s", "code", "pre", "ul", "ol", "li", "blockquote"].includes(t))).toBe(true);
+      const tags = new Set([...html.matchAll(/<\/?([a-z][a-z0-9]*)/g)].map((x) => x[1]));
+      expect([...tags].every((t) => ["p", "br", "strong", "em", "s", "code", "pre", "ul", "ol", "li", "blockquote", "h2", "h3", "h4", "a", "sup", "span", "hr", "div", "table", "thead", "tbody", "tr", "th", "td", "figure", "img", "figcaption"].includes(t))).toBe(true);
     });
   });
 }
