@@ -4,6 +4,8 @@ import type { Env } from "./types";
  * The owner's other collections in the open dataset, next to the sentence pairs (src/export.ts):
  *   wiki/   approved Paite Wiki sources and their passages
  *   books/  books shared by their authors (their text lives in the book's own wiki source)
+ *   proverbs/  reviewed proverbs and idioms (Paite, English, explainer)
+ *   words/  reviewed same-meaning and opposite word pairs
  * Only sources with kb_sources.exportable = 1 (the rights holder agreed to the open dataset) and status
  * 'approved' ever leave. The original PDFs must never be downloadable, so no R2 key, PDF link or cover
  * key is written: only the text, the credit and a link to the reading page.
@@ -23,7 +25,11 @@ export type BookRow = {
   id: number; slug: string | null; title: string; author: string; year: string | null; language: string;
   kb_source_id: number | null; pages: number; scanned: number; readable: number; status: string;
 };
-export type CollectionsData = { sources: SourceRow[]; chunks: ChunkRow[]; books: BookRow[] };
+export type ProverbRow = { id: number; kind: string; paite: string; english: string; explainer: string | null; explainer_en: string | null };
+export type LinkRow = { id: number; paite: string; other: string; kind: string };
+/** source id → the source id of the piece it translates (Laikung Pa'n writings.translation_of). */
+export type TranslationRow = { source_id: number; original_id: number };
+export type CollectionsData = { sources: SourceRow[]; chunks: ChunkRow[]; books: BookRow[]; proverbs?: ProverbRow[]; links?: LinkRow[]; translations?: TranslationRow[] };
 export type CollectionFile = { path: string; content: string; items: number };
 
 const inList = (n: number) => Array.from({ length: n }, (_, j) => `?${j + 1}`).join(",");
@@ -46,7 +52,16 @@ export async function loadCollections(env: Env): Promise<CollectionsData> {
     ).bind(...part).all<ChunkRow>();
     chunks.push(...results);
   }
-  return { sources, chunks, books };
+  // Reviewed sayings with both sides filled; English idioms still waiting for their Paite stay out.
+  const { results: proverbs } = await env.DB.prepare(
+    "SELECT id, kind, paite, english, explainer, explainer_en FROM proverbs WHERE status = 'live' AND paite IS NOT NULL AND english IS NOT NULL ORDER BY id",
+  ).all<ProverbRow>();
+  const { results: links } = await env.DB.prepare("SELECT id, paite, other, kind FROM word_links WHERE status = 'approved' ORDER BY id").all<LinkRow>();
+  const { results: translations } = await env.DB.prepare(
+    `SELECT a.kb_source_id AS source_id, b.kb_source_id AS original_id FROM writings a JOIN writings b ON b.id = a.translation_of
+     WHERE a.status = 'published' AND b.status = 'published' AND a.kb_source_id IS NOT NULL AND b.kb_source_id IS NOT NULL`,
+  ).all<TranslationRow>();
+  return { sources, chunks, books, proverbs, links, translations };
 }
 
 const absUrl = (u: string | null) => (!u ? null : u.startsWith("/") ? SITE + u : /^https?:\/\//.test(u) ? u : null);
@@ -68,8 +83,12 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
   const books = data.books.filter((b) => b.status === "ready" && b.kb_source_id != null && byId.has(b.kb_source_id));
   const wikiSources = data.sources.filter((s) => !bookSourceIds.has(s.id));
 
+  const exported = new Set(wikiSources.map((s) => s.id));
+  const originalOf = new Map((data.translations ?? []).filter((t) => exported.has(t.source_id) && exported.has(t.original_id)).map((t) => [t.source_id, t.original_id]));
   const wikiMeta = wikiSources.map((s) => ({
     id: `wiki:${s.id}`,
+    // this source is a translation of that one: the same piece in another language (parallel text)
+    translation_of: originalOf.has(s.id) ? `wiki:${originalOf.get(s.id)}` : null,
     kind: s.kind,
     title: s.title,
     author: s.author,
@@ -124,6 +143,8 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
     credit: creditLine(b.title, b.author, b.year),
   })));
 
+  const proverbs = proverbs_(data);
+  const links = links_(data);
   return [
     { path: "wiki/sources.jsonl", content: jsonl(wikiMeta), items: wikiMeta.length },
     { path: "wiki/passages.jsonl", content: jsonl(wikiPassages), items: wikiPassages.length },
@@ -131,7 +152,57 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
     { path: "books/books.jsonl", content: jsonl(bookMeta), items: bookMeta.length },
     { path: "books/passages.jsonl", content: jsonl(bookPassages), items: bookPassages.length },
     { path: "books/README.md", content: booksReadme(bookMeta), items: bookMeta.length },
+    { path: "proverbs/proverbs.jsonl", content: jsonl(proverbs), items: proverbs.length },
+    { path: "proverbs/README.md", content: proverbsReadme(proverbs.length), items: proverbs.length },
+    { path: "words/same-opposite.jsonl", content: jsonl(links), items: links.length },
+    { path: "words/README.md", content: wordsReadme(links), items: links.length },
   ];
+}
+
+const proverbs_ = (data: CollectionsData) => (data.proverbs ?? []).map((p) => ({
+  id: `proverb:${p.id}`, kind: p.kind, paite: p.paite, english: p.english, explainer: p.explainer, explainer_en: p.explainer_en,
+  licence: LICENCE, credit: "Paite Open Language Data via Paite Daily (paite.lamkalabs.com), CC BY 4.0",
+}));
+const links_ = (data: CollectionsData) => (data.links ?? []).map((l) => ({
+  id: `link:${l.id}`, word: l.paite, other: l.other, relation: l.kind === "same" ? "same-meaning" : "opposite",
+  licence: LICENCE, credit: "Paite Open Language Data via Paite Daily (paite.lamkalabs.com), CC BY 4.0",
+}));
+
+function proverbsReadme(n: number): string {
+  return `# Paite proverbs and idioms
+
+${n} sayings, each with its Paite line, an English line and an explainer of what it means.
+
+- **Source:** Paite Daily (${SITE}/proverbs).
+- **Licence:** CC BY 4.0 (\`${LICENCE}\`). Credit: Paite Open Language Data via Paite Daily (paite.lamkalabs.com), CC BY 4.0
+
+## How it was gathered
+
+Contributors on Paite Daily sent a Paite proverb with its meaning, or a Paite rendering of an English idiom, and a reviewer checked each one before it was published. Only reviewed sayings with both a Paite and an English line are here; English idioms still waiting for a Paite rendering are left out. This folder is rebuilt from the site every night.
+
+## File
+
+- \`proverbs.jsonl\`: one line per saying. Fields: \`id\`, \`kind\` (\`proverb\` or \`idiom\`), \`paite\`, \`english\`, \`explainer\` (the meaning, in Paite), \`explainer_en\` (the meaning, in English, when given), \`licence\`, \`credit\`.
+`;
+}
+
+function wordsReadme(rows: { relation: string }[]): string {
+  const same = rows.filter((r) => r.relation === "same-meaning").length;
+  return `# Paite word pairs: same meaning and opposite
+
+${rows.length} pairs of Paite words: ${same} with the same meaning, ${rows.length - same} opposites.
+
+- **Source:** Paite Daily's Same & Opposite page (${SITE}).
+- **Licence:** CC BY 4.0 (\`${LICENCE}\`). Credit: Paite Open Language Data via Paite Daily (paite.lamkalabs.com), CC BY 4.0
+
+## How it was gathered
+
+A contributor said that two Paite words mean the same, or the opposite, and a reviewer checked the pair before it was shown. A pair reads both ways. This folder is rebuilt from the site every night. The Paite-English word list itself is \`glossary.json\` at the top of this repository.
+
+## File
+
+- \`same-opposite.jsonl\`: one line per pair. Fields: \`id\`, \`word\`, \`other\`, \`relation\` (\`same-meaning\` or \`opposite\`), \`licence\`, \`credit\`.
+`;
 }
 
 const mdCell = (s: string | null | number) => String(s ?? "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
@@ -154,7 +225,7 @@ This folder is rebuilt from the site every night. A source that is withdrawn dis
 
 ## Files
 
-- \`sources.jsonl\`: one line per source. Fields: \`id\`, \`kind\`, \`title\`, \`author\`, \`publisher\`, \`year\`, \`language\` (\`pck\` Paite, \`en\` English, \`mixed\`), \`url\`, \`rights\`, \`rights_note\`, \`licence\`, \`credit\`, \`passages\`.
+- \`sources.jsonl\`: one line per source. Fields: \`id\`, \`translation_of\` (the \`id\` of the source this one translates, so the two are the same piece in two languages; otherwise null), \`kind\`, \`title\`, \`author\`, \`publisher\`, \`year\`, \`language\` (\`pck\` Paite, \`en\` English, \`mixed\`), \`url\`, \`rights\`, \`rights_note\`, \`licence\`, \`credit\`, \`passages\`.
 - \`passages.jsonl\`: one line per passage. Fields: \`id\` (\`wiki:<source>:<ordinal>\`), \`source\`, \`ordinal\`, \`locator\`, \`language\`, \`text\`, \`licence\`, \`credit\`.
 
 ## Sources

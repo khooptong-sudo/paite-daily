@@ -74,8 +74,20 @@
     $("who").textContent = `${m.email}${m.superuser ? " · owner" : " · admin"}`;
     $("dash").hidden = false;
     showAI(await (await fetch("/admin/api/ai")).json());
-    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); }
+    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; }
   })();
+  $("export-run").addEventListener("click", async (e) => {
+    const btn = e.currentTarget, out = $("export-out");
+    btn.disabled = true; out.textContent = "Exporting…";
+    try {
+      const r = await post("/admin/api/export/collections");
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) out.textContent = `Failed: ${j.detail || j.error || r.status}`;
+      else if (j.unchanged) out.textContent = "Nothing changed: the dataset is already up to date.";
+      else out.textContent = "Done. " + j.files.map((f) => `${f.path} (${f.items})${f.written ? " updated" : ""}`).join(" · ");
+    } catch { out.textContent = "Failed: network error"; }
+    btn.disabled = false;
+  });
   $("provider").addEventListener("change", () => fill(null));
   $("ai-form").addEventListener("submit", async (e) => {
     e.preventDefault();

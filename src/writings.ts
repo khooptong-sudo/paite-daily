@@ -455,6 +455,9 @@ export async function handleWritingsPublic(req: Request, env: Env, deps: Deps, p
   if (pathname === "/api/writings/comment/report") {
     const c = isId(b.id) ? await env.DB.prepare("SELECT c.id, c.name, c.body, p.title, p.slug FROM writing_comments c JOIN writings p ON p.id = c.writing_id WHERE c.id = ?1 AND c.deleted_at IS NULL AND p.status = 'published'").bind(b.id).first<{ id: number; name: string; body: string; title: string; slug: string }>() : null;
     if (!c) return fail("not_found", 404);
+    // A cap per account, so one account cannot flood the owners' inbox by reporting comment after comment.
+    if (await limited(env, `report:w${w.id}`, 20, DAY, now)) return json({ error: "rate_limited", message: "Too many reports today. Please try again tomorrow." }, 429);
+    await note(env, [`report:w${w.id}`], now);
     // One report per account per comment; only the very first report of a comment emails the owners.
     const ins = await env.DB.prepare("INSERT OR IGNORE INTO writing_comment_reports (comment_id, writer_id, created_at) VALUES (?1, ?2, ?3)").bind(c.id, w.id, now).run();
     if (ins.meta.changes) {
@@ -547,7 +550,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=158">
+<link rel="stylesheet" href="/marks.css?v=159">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">
@@ -637,11 +640,18 @@ ${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No publish
   const lines = (t: string) => t.split("\n").map((l) => renderMarks(l, { block: false })).join("<br>");
   const comments = cs.map((x) => `<li data-id="${x.id}"><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${lines(x.body)}</p></li>`).join("\n");
   const plainTitle = plainMarks(c.title);
+  // The same piece in another language: the original this one translates, and translations of this one.
+  const { results: tr } = await env.DB.prepare(
+    `SELECT x.slug, x.title, x.lang, CASE WHEN x.id = (SELECT translation_of FROM writings WHERE id = ?1) THEN 1 ELSE 0 END AS original
+     FROM writings x WHERE x.status = 'published' AND x.id <> ?1
+       AND (x.id = (SELECT translation_of FROM writings WHERE id = ?1) OR x.translation_of = ?1) ORDER BY original DESC, x.id`,
+  ).bind(c.id).all<{ slug: string; title: string; lang: string; original: number }>();
+  const mirror = tr.map((t) => `<p class="wmirror"><span>${t.original ? "Original in" : "Also in"} ${esc(LANG_LABEL[t.lang] ?? t.lang)}:</span> <a href="/writings/${esc(t.slug)}" hreflang="${t.lang === "pck" ? "pck" : t.lang === "en" ? "en" : ""}">${renderMarks(t.title, { block: false })}</a></p>`).join("");
   const body = `${head("/writings", "Laikung Pa'n", renderMarks(c.title, { block: false }))}
 <main class="gl wl" data-slug="${esc(c.slug)}">
 ${rails({ name: c.wname, slug: c.wslug, honorific, avatar: av ? "/" + av : null, pieces, reads: c.reads, cc: licence === "CC-BY-4.0" })}
 <div class="wpiece"><p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)}${editedAt ? ` · Edited ${dayOf(editedAt)}` : ""} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
-<div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
+${mirror}<div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
 <p class="wlicence">${licenceLine}</p></div>
 <section class="wcomments"><h2>Comments</h2>
 <ul>${comments || ""}</ul>${cs.length ? "" : '<p class="wempty">No comments yet.</p>'}

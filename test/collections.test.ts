@@ -31,6 +31,7 @@ describe("collections export", () => {
     await env.WIKI.prepare("DELETE FROM kb_chunks").run();
     await env.WIKI.prepare("DELETE FROM kb_sources").run();
     await env.DB.prepare("DELETE FROM books").run();
+    await env.DB.prepare("DELETE FROM word_links").run();
   });
 
   it("exports only approved, exportable, non-site sources, with licence and credit", async () => {
@@ -86,6 +87,8 @@ describe("collections export", () => {
     expect(r!.files.map((x) => [x.path, x.items])).toEqual([
       ["wiki/sources.jsonl", 1], ["wiki/passages.jsonl", 3], ["wiki/README.md", 1],
       ["books/books.jsonl", 0], ["books/passages.jsonl", 0], ["books/README.md", 0],
+      ["proverbs/proverbs.jsonl", 0], ["proverbs/README.md", 0],
+      ["words/same-opposite.jsonl", 0], ["words/README.md", 0],
     ]);
     expect(r!.files.every((x) => !x.written)).toBe(true);
   });

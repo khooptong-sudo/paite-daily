@@ -1,4 +1,5 @@
 import { isOwner } from "./access";
+import { exportCollections } from "./collections";
 import { aiConfig, askJSON, AIHttpError, encryptSecret, forgetAIConfig, PRESETS } from "./ai";
 import { hashIp, mail } from "./apply";
 import { hex, ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
@@ -167,6 +168,19 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
   const owner = isOwner(env, me);
 
   if (pathname === "/admin/api/me" && req.method === "GET") return json({ email: me, superuser: owner });
+  // The owner can run the open-dataset collections export (wiki/, books/, proverbs/, words/) now instead of
+  // waiting for the nightly job. Unchanged files are skipped, so running it twice is harmless.
+  if (pathname === "/admin/api/export/collections" && req.method === "POST") {
+    if (!owner) return json({ error: "owner_only" }, 403);
+    try {
+      const r = await exportCollections(env, deps.fetch ?? fetch);
+      await env.DB.prepare("INSERT INTO job_runs (job, ok, detail) VALUES ('collections', 1, ?1)").bind(JSON.stringify(r ?? { unchanged: true })).run();
+      return json({ ok: true, files: r?.files ?? [], unchanged: !r });
+    } catch (e) {
+      await env.DB.prepare("INSERT INTO job_runs (job, ok, detail) VALUES ('collections', 0, ?1)").bind(String(e)).run();
+      return json({ error: "export_failed", detail: String(e) }, 502);
+    }
+  }
   if (pathname.startsWith("/admin/api/wiki/")) {
     const r = await handleWikiApi(env, req.method, pathname.slice("/admin/api/wiki".length), new URL(req.url).searchParams, b, { email: me, owner }, now, deps.fetch ?? fetch);
     if (r) return r;
