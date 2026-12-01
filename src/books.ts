@@ -3,7 +3,7 @@ import { aiConfig } from "./ai";
 import { esc } from "./contributors";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
-import { addChunks, addSource, chunkText } from "./kb";
+import { addChunks, addSource, chunkInsert, chunkText } from "./kb";
 import { json, type Deps, type Env } from "./types";
 import { slugify } from "./writings";
 
@@ -53,11 +53,11 @@ async function addPageText(env: Env, b: Book, page: number, text: string): Promi
   // A book may be approved before every page is read (the owner's choice, 1 Dec 2026): the pages not
   // read yet still go in, after the ones there. Search vectors follow on their own (kbvec syncVectors).
   if ((await sourceStatus(env, b.kb_source_id)) !== "approved") return fail("source_decided", 409);
-  let ordinal = (await env.WIKI.prepare("SELECT COALESCE(MAX(ordinal), 0) AS n FROM kb_chunks WHERE source_id = ?1").bind(b.kb_source_id).first<{ n: number }>())?.n ?? 0;
+  const insert = chunkInsert(env);
   const rows = [];
   for (const c of chunks) {
     const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(c.text)))].map((x) => x.toString(16).padStart(2, "0")).join("");
-    rows.push(env.WIKI.prepare("INSERT INTO kb_chunks (source_id, ordinal, locator, text, sha256) VALUES (?1, ?2, ?3, ?4, ?5)").bind(b.kb_source_id, ++ordinal, c.locator, c.text, hash));
+    rows.push(insert.bind(b.kb_source_id, c.locator, c.text, hash));
   }
   if (rows.length) await env.WIKI.batch(rows);
   return null;
@@ -203,7 +203,7 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=157">
+<link rel="stylesheet" href="/reader.css?v=158">
 ${extraHead}
 </head>
 <body class="cp blue books">
@@ -253,7 +253,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
 <p class="rd-note">Shared by the author for the Paite community, to read here. It cannot be downloaded.</p>
 </main>
-<script type="module" src="/reader.js?v=157"></script>`));
+<script type="module" src="/reader.js?v=158"></script>`));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 

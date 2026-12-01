@@ -155,6 +155,11 @@ export function readChunks(list: unknown, maxCount = MAX_CHUNKS_PER_CALL): { tex
   }
   return out;
 }
+/** Appends one passage; the next ordinal is worked out inside the statement itself, so two requests
+ *  adding text to one source at once (several book pages read in parallel) cannot take the same number. */
+export const chunkInsert = (env: Env) => env.WIKI.prepare(
+  "INSERT INTO kb_chunks (source_id, ordinal, locator, text, sha256) SELECT ?1, COALESCE(MAX(ordinal), 0) + 1, ?2, ?3, ?4 FROM kb_chunks WHERE source_id = ?1",
+);
 export async function addChunks(env: Env, sourceId: number, chunks: ChunkIn[]): Promise<{ added: number } | { error: "not_found" | "not_pending" | "bad_request" }> {
   const src = await env.WIKI.prepare("SELECT status FROM kb_sources WHERE id = ?1").bind(sourceId).first<{ status: SourceStatus }>();
   if (!src) return { error: "not_found" };
@@ -163,12 +168,10 @@ export async function addChunks(env: Env, sourceId: number, chunks: ChunkIn[]): 
   const good = readChunks(chunks);
   if (!good) return { error: "bad_request" };
   if (!good.length) return { added: 0 };
-  const top = await env.WIKI.prepare("SELECT COALESCE(MAX(ordinal), 0) AS n FROM kb_chunks WHERE source_id = ?1").bind(sourceId).first<{ n: number }>();
-  let ordinal = top?.n ?? 0;
-  const rows = await Promise.all(good.map(async (c) => ({ ...c, ordinal: ++ordinal, sha: await sha256Hex(c.text) })));
-  const insert = env.WIKI.prepare("INSERT INTO kb_chunks (source_id, ordinal, locator, text, sha256) VALUES (?1, ?2, ?3, ?4, ?5)");
+  const rows = await Promise.all(good.map(async (c) => ({ ...c, sha: await sha256Hex(c.text) })));
+  const insert = chunkInsert(env);
   for (let i = 0; i < rows.length; i += BATCH) {
-    await env.WIKI.batch(rows.slice(i, i + BATCH).map((r) => insert.bind(sourceId, r.ordinal, r.locator, r.text, r.sha)));
+    await env.WIKI.batch(rows.slice(i, i + BATCH).map((r) => insert.bind(sourceId, r.locator, r.text, r.sha)));
   }
   return { added: rows.length };
 }

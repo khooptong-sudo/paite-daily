@@ -62,7 +62,7 @@ function panel() {
   const title = el("input", { maxlength: "200", "aria-label": "Title" });
   const author = el("input", { maxlength: "120", "aria-label": "Author" });
   const year = el("input", { maxlength: "20", "aria-label": "Year" });
-  const lang = el("select", { "aria-label": "Language" }, ...[["pck", "Paite"], ["mixed", "Paite and English"], ["en", "English"]].map(([v, t]) => el("option", { value: v, text: t })));
+  const lang = el("select", { "aria-label": "Language", "data-seg": "off" },...[["pck", "Paite"], ["mixed", "Paite and English"], ["en", "English"]].map(([v, t]) => el("option", { value: v, text: t })));
   const readable = el("input", { type: "checkbox", checked: true });
   const cc = el("input", { type: "checkbox", checked: true }); // the authors shared these files for the open Paite dataset
   const facts = el("p", { class: "meta" });
