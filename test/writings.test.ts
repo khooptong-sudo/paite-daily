@@ -557,7 +557,7 @@ describe("Panlate and pictures", () => {
     expect(h).not.toMatch(/aaaaaaaa-aaaa|bbbbbbbb-bbbb/);
   });
   it("shows no Panlate when nobody contributed, and caps a row at 24 with +N more", async () => {
-    expect(await page()).not.toContain("Panlate");
+    expect(await page()).not.toContain('id="h-panlate"');
     for (let i = 0; i < 26; i++) await clip("Voice " + String.fromCharCode(65 + i) + String.fromCharCode(97 + i), "accepted", `p${i}`);
     const aw = (await page()).split("Aw · Voice</h3>")[1];
     expect((aw.match(/<li>/g) ?? []).length).toBe(24); expect(aw).toContain("+2 more");

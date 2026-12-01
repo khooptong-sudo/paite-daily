@@ -203,7 +203,7 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=159">
+<link rel="stylesheet" href="/reader.css?v=160">
 ${extraHead}
 </head>
 <body class="cp blue books">
@@ -253,7 +253,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
 <p class="rd-note">Shared by the author for the Paite community, to read here. It cannot be downloaded.</p>
 </main>
-<script type="module" src="/reader.js?v=159"></script>`));
+<script type="module" src="/reader.js?v=160"></script>`));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 

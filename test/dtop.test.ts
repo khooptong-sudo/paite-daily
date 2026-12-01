@@ -11,7 +11,8 @@ describe("wide-screen top bar", () => {
   });
   it("marks only the current section", () => {
     const html = dtop("writings");
-    expect(html.match(/aria-current/g)).toHaveLength(1);
+    expect(/<nav class="dtop-nav"[^]*?<\/nav>/.exec(html)![0].match(/aria-current/g)).toHaveLength(1);
+    expect(/<nav class="dtop-sheet"[^]*?<\/nav>/.exec(html)![0].match(/aria-current/g)).toHaveLength(1);
     expect(html).toContain('<a href="/writings" aria-current="page">');
   });
 });

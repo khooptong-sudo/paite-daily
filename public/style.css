@@ -1028,7 +1028,42 @@ body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-in
 .welcome .welcome-x:hover { color: var(--fg); }
 
 /* Wide-screen pieces (desktop.css, 1024px and up, shows them). Phones never see them. */
-.dtop, .dt-only, .wrail { display: none; }
+.dt-only, .wrail { display: none; }
+
+/* Phones: the top bar is a slim strip with the wordmark and a Menu button; the menu (.dtop-sheet,
+   theme.js opens it) lists every section. desktop.css replaces all of this from 1024px. */
+.dtop { display: block; position: sticky; top: 0; z-index: 50; margin: calc(-1 * max(20px, env(safe-area-inset-top))) -16px 14px; padding-top: env(safe-area-inset-top);
+  background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
+.dtop-in { height: 54px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dtop-nav, .dtop-find, .dtop-cta { display: none; }
+.dtop-in .dtop-mark { margin-right: auto; }
+.dtop-tools { display: flex; }
+.dtop-tools .theme-toggle { border: 1px solid var(--line) !important; }
+/* The page header's own wordmark and theme switch: the top bar has them now. */
+body.blue:not(.cp):has(.dtop) main > header h1, body:has(.dtop) :is(.hdr-links, .hero-nav, main > header) > .theme-toggle { display: none; }
+.dtop .dtop-mark { font: 600 .78rem/1 var(--body); letter-spacing: .3em; text-transform: uppercase; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
+.dtop .dtop-menu { display: inline-flex; align-items: center; gap: 9px; height: 38px; min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; box-shadow: none; color: var(--fg); font: 500 .85rem/1 var(--body); cursor: pointer; }
+.dtop-menu span, .dtop-menu span::before, .dtop-menu span::after { display: block; width: 14px; height: 1.5px; background: currentColor; border-radius: 1px; transition: transform .2s, opacity .2s; }
+.dtop-menu span { position: relative; }
+.dtop-menu span::before, .dtop-menu span::after { content: ""; position: absolute; left: 0; }
+.dtop-menu span::before { top: -4.5px; }
+.dtop-menu span::after { top: 4.5px; }
+.dtop-menu[aria-expanded="true"] span { background: transparent; }
+.dtop-menu[aria-expanded="true"] span::before { transform: translateY(4.5px) rotate(45deg); background: currentColor; }
+.dtop-menu[aria-expanded="true"] span::after { transform: translateY(-4.5px) rotate(-45deg); background: currentColor; }
+.dtop-sheet { position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100dvh - 54px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px 16px 18px; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--fg) 30%, transparent); }
+.dtop-sheet[hidden] { display: none; }
+.dtop .dtop-sheet a { display: block; padding: 13px 2px; border-bottom: 1px solid var(--line); color: var(--fg) !important; text-decoration: none; }
+.dtop .dtop-sheet a:last-child { border-bottom: 0; }
+.dtop-sheet b { display: block; font: 600 1.15rem/1.2 var(--display); }
+.dtop-sheet small { display: block; margin-top: 3px; color: var(--muted); font: italic 400 .88rem/1.3 var(--display); }
+.dtop .dtop-sheet a[aria-current] b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+/* The front page's own links to these sections moved into the menu (phones only; desktop keeps them). */
+@media (max-width: 1023.98px) {
+  main:has(#more-word) > a.pan:is([href="/proverbs"], [href="/same-opposite"], [href="/glossary"], [href="/writings"], [href="/contributors"], [href="/listen"]),
+  main section:has(> #more-link) { display: none; }
+}
 
 /* A clickable panel in place of a dropdown (segmented.js): all choices in view, the chosen one in ink. */
 .seg-panel { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--fg) 3%, transparent); }

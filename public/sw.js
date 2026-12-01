@@ -1,4 +1,4 @@
-﻿// Paite Daily service worker.
+// Paite Daily service worker.
 // Fresh copy first. The stored copy answers only when the network is gone, so
 // the app still opens with no connection.
 //
@@ -7,7 +7,7 @@
 // later deploy. Do not go back to that order. Raise CACHE when the shell
 // changes, so the old store is dropped on activate.
 
-const CACHE = "paite-daily-v159";
+const CACHE = "paite-daily-v160";
 
 const SHELL = [
   "/",

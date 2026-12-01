@@ -17,6 +17,9 @@
 .blue .dtop-find input[type=search] { flex: 1; min-width: 0; height: auto; min-height: 0; border: 0 !important; padding: 0; background: transparent; box-shadow: none !important; outline: 0; font: 400 .875rem/1 var(--body); color: var(--fg); }
 .dtop-find input::placeholder { font: 400 .875rem/1 var(--body) !important; }
 .dtop-tools { display: flex; }
+.dtop .dtop-menu, .dtop .dtop-sheet { display: none !important; }
+.dtop .dtop-nav, .dtop .dtop-cta { display: flex; }
+.dtop .dtop-cta { display: inline-flex; }
 .dtop-tools .theme-toggle { border: 1px solid var(--line) !important; }
 .blue .dtop .dtop-cta { height: 40px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--fg); color: var(--bg) !important; font: 600 .875rem/1 var(--body); text-decoration: none; white-space: nowrap; }
 .blue .dtop .dtop-cta:hover { opacity: .88; }

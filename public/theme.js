@@ -33,6 +33,15 @@
   const ICON = '<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'
     + '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
   addEventListener("DOMContentLoaded", () => {
+    // Phones: the top bar's Menu button opens the list of every section (.dtop-sheet).
+    const menu = document.querySelector(".dtop-menu"), sheet = document.getElementById("dtop-sheet");
+    if (menu && sheet) {
+      const show = (open) => { sheet.hidden = !open; menu.setAttribute("aria-expanded", String(open)); };
+      menu.addEventListener("click", () => show(sheet.hidden));
+      sheet.addEventListener("click", (e) => { if (e.target.closest("a")) show(false); });
+      addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { show(false); menu.focus(); } });
+      addEventListener("click", (e) => { if (!sheet.hidden && !e.target.closest(".dtop")) show(false); });
+    }
     // The top bar's search sends /glossary?q=word: fill the word list's own search box and run it.
     const q = new URLSearchParams(location.search).get("q"), box = location.pathname === "/glossary" && document.getElementById("q");
     if (q && box) { box.value = q.slice(0, 80); box.dispatchEvent(new Event("input", { bubbles: true })); }
