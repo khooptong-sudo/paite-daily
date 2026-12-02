@@ -8,7 +8,7 @@
 .dtop-in { max-width: 1240px; margin: 0 auto; padding: 0 48px; height: 68px; display: flex; align-items: center; gap: 36px; }
 .blue .dtop .dtop-mark { font: 600 .8rem/1 var(--body); letter-spacing: .32em; text-transform: uppercase; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
 .dtop-nav { display: flex; gap: 20px; flex: 1 1 auto; min-width: 0; }
-.blue .dtop .dtop-nav a { padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted) !important; text-decoration: none; font: 500 .875rem/1 var(--body); white-space: nowrap; transition: color .15s, border-color .15s; }
+.blue .dtop .dtop-nav a { padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted) !important; text-decoration: none; font: 500 .97rem/1 var(--body); white-space: nowrap; transition: color .15s, border-color .15s; }
 .blue .dtop .dtop-nav a:hover { color: var(--fg) !important; }
 .blue .dtop .dtop-nav a[aria-current] { color: var(--fg) !important; border-bottom-color: var(--fg); }
 .dtop-find { display: flex; align-items: center; gap: 8px; height: 40px; width: 240px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
@@ -25,7 +25,7 @@
 /* The newest section carries a small tag; the rest of the sections sit under "More". */
 .dtop-new { margin-left: 6px; padding: 3px 7px; border-radius: 999px; background: var(--fg); color: var(--bg); font: 600 .58rem/1 var(--body); letter-spacing: .08em; text-transform: uppercase; vertical-align: 2px; }
 .dtop-more { position: relative; }
-.dtop-more > summary { list-style: none; cursor: pointer; padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted); font: 500 .875rem/1 var(--body); white-space: nowrap; }
+.dtop-more > summary { list-style: none; cursor: pointer; padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted); font: 500 .97rem/1 var(--body); white-space: nowrap; }
 .dtop-more > summary::-webkit-details-marker { display: none; }
 .dtop-more > summary::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .dtop-more > summary:hover, .dtop-more[open] > summary { color: var(--fg); }
