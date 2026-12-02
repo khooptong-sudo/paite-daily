@@ -491,7 +491,9 @@ const kindText = (k: string) => (KIND_PAITE[k] ? `${KIND_PAITE[k]} · ${KIND_LAB
 
 // ---- Panlate: the people behind the page ----
 const ROW_MAX = 24;
-type Person = { name: string; slug: string | null; avatar: string | null; n: number; unit: [string, string] };
+type Person = { name: string; slug: string | null; avatar: string | null; n: number; unit: [string, string]; href?: string };
+/** A recording voice's page: /writings/voice/<slug>, the slug made from the name as stored with the recordings. */
+const voiceHref = (name: string) => `/writings/voice/${slugify(name, "voice")}`;
 const initials = (name: string) => [...name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("").toUpperCase()].join("") || "?";
 const hue = (name: string) => { let h = 0; for (const c of name.toLowerCase()) h = (h * 31 + c.codePointAt(0)!) % 360; return h; };
 const person = (x: Person) => {
@@ -499,7 +501,8 @@ const person = (x: Person) => {
     ? `<img src="${esc(x.avatar)}" alt="${esc(x.name)}" width="64" height="64" loading="lazy" decoding="async">`
     : `<span class="pav" style="--h:${hue(x.name)}" aria-hidden="true">${esc(initials(x.name))}</span>`;
   const inner = `${pic}<b>${esc(x.name)}</b><small>${x.n} ${x.n === 1 ? x.unit[0] : x.unit[1]}</small>`;
-  return `<li>${x.slug ? `<a class="pp" href="/writings/by/${esc(x.slug)}">${inner}</a>` : `<span class="pp">${inner}</span>`}</li>`;
+  const href = x.href ?? (x.slug ? `/writings/by/${x.slug}` : null);
+  return `<li>${href ? `<a class="pp" href="${esc(href)}">${inner}</a>` : `<span class="pp">${inner}</span>`}</li>`;
 };
 const prow = (title: string, xs: Person[]) => xs.length
   ? `<section class="prow" aria-label="${esc(title)}"><h3>${esc(title)}</h3><ul>${xs.slice(0, ROW_MAX).map(person).join("")}</ul>${xs.length > ROW_MAX ? `<p class="wmeta">+${xs.length - ROW_MAX} more</p>` : ""}</section>` : "";
@@ -524,7 +527,7 @@ async function voiceRow(env: Env): Promise<Person[]> {
     if (!p) people.set(key, { name, top: r.n, n: r.n, last: r.last });
     else { p.n += r.n; if (r.n > p.top) { p.top = r.n; p.name = name; } if (r.last > p.last) p.last = r.last; }
   }
-  return [...people.values()].sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : 0)).map((p) => ({ name: p.name, slug: null, avatar: voicePic(p.name), n: p.n, unit: ["recording", "recordings"] }));
+  return [...people.values()].sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : 0)).map((p) => ({ name: p.name, slug: null, href: voiceHref(p.name), avatar: voicePic(p.name), n: p.n, unit: ["recording", "recordings"] }));
 }
 async function panlate(env: Env): Promise<string> {
   const rows = [prow("Lavui · Poems", await writerRow(env, ["poem"], ["poem", "poems"])), prow("Laigelh / Thugelh · Articles", await writerRow(env, ["article", "story", "note"], ["piece", "pieces"])), prow("Aw · Voice", await voiceRow(env))].join("");
@@ -534,7 +537,7 @@ const LANG_LABEL: Record<string, string> = { pck: "Paite", en: "English", mixed:
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const excerpt = (body: string, n = 200) => { const t = plainMarks(body).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).trimEnd() + "…" : t; };
 
-function shell(title: string, desc: string, canon: string, body: string, opts: { piece?: boolean } = {}): string {
+function shell(title: string, desc: string, canon: string, body: string, opts: { piece?: boolean; voice?: boolean } = {}): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -567,7 +570,8 @@ ${dtop("writings")}
 ${body}
 ${FOOTER}
 ${opts.piece ? `<script src="/writings.js" defer></script>
-<script src="/desk.js" defer></script>` : ""}
+<script src="/desk.js" defer></script>` : ""}${opts.voice ? `<script src="/strings.js"></script>
+<script src="/play.js"></script>` : ""}
 </body></html>`;
 }
 
@@ -586,7 +590,7 @@ async function latest(env: Env): Promise<Response> {
   const face = new Map(writers.map((p) => [p.slug, p.avatar]));
   const voices = await voiceRow(env);
   const people = [...writers.slice(0, 3).map((p) => ({ name: p.name, href: `/writings/by/${p.slug}`, avatar: p.avatar, line: `${p.n} ${p.n === 1 ? p.unit[0] : p.unit[1]}` })),
-    ...voices.slice(0, 2).map((p) => ({ name: p.name, href: "/listen", avatar: p.avatar, line: `Aw · Voice · ${p.n} ${p.n === 1 ? "recording" : "recordings"}` }))];
+    ...voices.slice(0, 2).map((p) => ({ name: p.name, href: p.href!, avatar: p.avatar, line: `Aw · Voice · ${p.n} ${p.n === 1 ? "recording" : "recordings"}` }))];
   const body = {
     pieces: results.map((c) => ({ title: plainMarks(c.title), slug: c.slug, kind: kindText(c.kind), writer: c.wname, writerSlug: c.wslug, avatar: face.get(c.wslug) ?? null, date: dayOf(c.published_at), reads: c.reads, excerpt: excerpt(c.body, 260) })),
     people,
@@ -624,15 +628,53 @@ ${cards}
 <nav class="wpager">${nav}</nav>
 <p class="wmeta"><a href="/books">Laibu: books to read online</a> · <a href="/write/">Write for this page</a></p></main>`);
   }
+  const vo = /^\/writings\/voice\/([a-z0-9-]{1,80})$/.exec(p);
+  if (vo) {
+    // Every accepted recording whose stored name makes this slug (spellings that differ by case or spacing are one person).
+    const { results: all } = await env.DB.prepare(
+      `SELECT r.id, r.paite, s.english, trim(r.contributor_name) AS name FROM recordings r JOIN sentences s ON s.id = r.sentence_id
+       WHERE r.status = 'accepted' AND trim(COALESCE(r.contributor_name, '')) <> '' ORDER BY r.id DESC`).all<{ id: number; paite: string; english: string; name: string }>();
+    const clips = all.filter((c) => slugify(c.name, "voice") === vo[1]);
+    if (!clips.length) return null;
+    const tally = new Map<string, number>();
+    for (const c of clips) { const n = c.name.replace(/\s+/g, " "); tally.set(n, (tally.get(n) ?? 0) + 1); }
+    const name = [...tally].sort((a, b) => b[1] - a[1])[0][0];
+    const pic = voicePic(name);
+    const face = pic ? `<img class="wprof-av" src="${esc(pic)}" alt="${esc(name)}" width="96" height="96" decoding="async">` : `<span class="wprof-av" aria-hidden="true">${esc(initials(name))}</span>`;
+    const profile = `<section class="wprof">${face}<div class="wprof-text"><p class="wprof-hon">Aw · Voice</p><p class="wmeta">${clips.length} ${clips.length === 1 ? "recording" : "recordings"}</p><p class="wbio">Reads checked Paite sentences aloud for Paite Daily, so learners can hear how they are said.</p></div></section>`;
+    const item = (c: { id: number; paite: string; english: string }) => `<li><b class="w" lang="pck">${esc(c.paite)}</b><p class="m">${esc(c.english)}</p><span class="play-row"><button type="button" class="play" data-audio="${c.id}" aria-label="Listen"></button></span></li>`;
+    return shell(`${name} · Aw · Paite Daily`, `${clips.length} Paite recordings read by ${name} on Paite Daily.`, `${SITE}${p}`,
+      `${head("/writings", "Laikung Pa'n", esc(name))}
+<main class="gl wl">${profile}
+<section class="wsec so" aria-labelledby="h-rec"><h2 id="h-rec">Aw · Recordings</h2><ul class="rows">${clips.map(item).join("")}</ul></section>
+<p class="wmeta">Recordings are shared under CC BY 4.0. <a href="/listen">Listen to every voice</a></p></main>`, { voice: true });
+  }
   const by = /^\/writings\/by\/([a-z0-9-]{1,80})$/.exec(p);
   if (by) {
-    const w = await env.DB.prepare("SELECT id, name, bio FROM writers WHERE slug = ?1").bind(by[1]).first<{ id: number; name: string; bio: string | null }>();
+    const w = await env.DB.prepare("SELECT id, name, bio, honorific, avatar_key FROM writers WHERE slug = ?1").bind(by[1]).first<{ id: number; name: string; bio: string | null; honorific: string | null; avatar_key: string | null }>();
     if (!w) return null;
     const { results } = await env.DB.prepare(`${CARD_SQL} AND w.writer_id = ?1 ORDER BY w.published_at DESC, w.id DESC LIMIT 200`).bind(w.id).all<Card>();
-    return shell(`${w.name} · Laikung Pa'n · Paite Daily`, w.bio ?? `Laikung Pa'n by ${w.name} on Paite Daily.`, `${SITE}${p}`,
+    // His or her books on /books: books.author is free text, matched to the writer's name.
+    const { results: books } = await env.DB.prepare(
+      "SELECT slug, title, year, pages, cover_key FROM books WHERE status = 'ready' AND readable = 1 AND slug IS NOT NULL AND lower(trim(author)) = lower(trim(?1)) ORDER BY year, id").bind(w.name)
+      .all<{ slug: string; title: string; year: string | null; pages: number; cover_key: string | null }>();
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    const face = w.avatar_key
+      ? `<img class="wprof-av" src="/${esc(w.avatar_key)}" alt="${esc(w.name)}" width="96" height="96" decoding="async">`
+      : `<span class="wprof-av" aria-hidden="true">${esc(initials(w.name))}</span>`;
+    const counts = [results.length && plural(results.length, "piece", "pieces"), books.length && plural(books.length, "book", "books")].filter(Boolean).join(" · ");
+    const profile = `<section class="wprof">${face}<div class="wprof-text"><p class="wprof-hon">${w.honorific ? `${esc(w.honorific)} · ` : ""}Writer</p>${counts ? `<p class="wmeta">${counts}</p>` : ""}${w.bio ? `<p class="wbio">${esc(w.bio)}</p>` : ""}</div></section>`;
+    const cover = (b: { slug: string; title: string; cover_key: string | null }) => b.cover_key
+      ? `<img src="/books/${esc(b.slug)}/cover?v=${esc(b.cover_key.split("-cover-")[1]?.replace(/\.webp$/, "") ?? "1")}" alt="" width="120" height="160" loading="lazy" decoding="async">`
+      : `<span class="wbook-blank">${esc(b.title)}</span>`;
+    const shelf = books.length ? `<section class="wsec" aria-labelledby="h-books"><h2 id="h-books">Laibu · Books</h2><div class="wbooks">${books.map((b) =>
+      `<a class="wbook" href="/books/${esc(b.slug)}"><span class="wbook-cover">${cover(b)}</span><span class="wbook-text"><b>${esc(b.title)}</b><small>${[b.year, plural(b.pages, "page", "pages")].filter(Boolean).map((x) => esc(String(x))).join(" · ")}</small><i>Read online <span aria-hidden="true">&rarr;</span></i></span></a>`).join("")}</div></section>` : "";
+    const pieces = results.map((c) => card(c, false)).join("\n");
+    return shell(`${w.name} · Laikung Pa'n · Paite Daily`, w.bio ?? `Writing${books.length ? " and books" : ""} by ${w.name} on Paite Daily.`, `${SITE}${p}`,
       `${head("/writings", "Laikung Pa'n", esc(w.name))}
-<main class="gl wl">${w.bio ? `<p class="wbio">${esc(w.bio)}</p>` : ""}
-${results.map((c) => card(c, false)).join("\n") || '<p class="wempty">No published writing yet.</p>'}</main>`);
+<main class="gl wl">${profile}
+${shelf}
+${pieces ? `<section class="wsec" aria-labelledby="h-pieces"><h2 id="h-pieces">Laigelh · Writing</h2>${pieces}</section>` : books.length ? "" : '<p class="wempty">No published writing yet.</p>'}</main>`);
   }
   const m = /^\/writings\/([a-z0-9-]{1,200})$/.exec(p);
   if (!m) return null;
