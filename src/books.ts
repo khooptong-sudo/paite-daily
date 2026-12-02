@@ -20,7 +20,12 @@ type Book = {
   id: number; slug: string | null; title: string; author: string; year: string | null; language: string; kb_source_id: number | null;
   r2_key: string; upload_id: string | null; size: number; pages: number; page_w: number; page_h: number; spreads: number; scanned: number;
   readable: number; cover_key: string | null; status: string; added_by: string; created_at: number; updated_at: number;
+  pictures: number; downloadable: number;
 };
+/** R2 key of the picture of one PDF page (made in the reviewer's browser, shown by the reader). */
+const picKey = (id: number, n: number) => `books/${id}/p/${n}.webp`;
+const isWebp = (b: Uint8Array) => b.length > 16 && new TextDecoder().decode(b.slice(0, 4)) === "RIFF" && new TextDecoder().decode(b.slice(8, 12)) === "WEBP";
+const MAX_PIC = 3 * 1024 * 1024;
 const fail = (error: string, status = 400) => json({ error }, status);
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const book = (env: Env, id: unknown) => (Number.isInteger(id) && (id as number) > 0 ? env.DB.prepare("SELECT * FROM books WHERE id = ?1").bind(id).first<Book>() : Promise.resolve(null));
@@ -102,7 +107,7 @@ export async function handleBooksReview(req: Request, env: Env, deps: Deps, emai
   if (req.method === "POST") { try { const j = await req.json(); if (j && typeof j === "object") b = j as Record<string, unknown>; } catch { return fail("bad_request"); } }
 
   if (sub === "/list" && req.method === "GET") {
-    const { results } = await env.DB.prepare("SELECT id, slug, title, author, pages, spreads, scanned, readable, status, kb_source_id, cover_key IS NOT NULL AS has_cover FROM books ORDER BY id DESC").all<Book>();
+    const { results } = await env.DB.prepare("SELECT id, slug, title, author, pages, spreads, scanned, readable, downloadable, pictures, status, kb_source_id, cover_key IS NOT NULL AS has_cover FROM books ORDER BY id DESC").all<Book>();
     const out = [];
     for (const r of results) out.push({ ...r, sourceStatus: await sourceStatus(env, r.kb_source_id), pagesDone: (await pagesDone(env, r.kb_source_id, r.id)).length });
     return json({ books: out });
@@ -126,8 +131,8 @@ export async function handleBooksReview(req: Request, env: Env, deps: Deps, emai
     const sourceId = await addSource(env, { kind: "book", title, author, publisher: null, year, url: null, language, rights: "permission", rights_note: note, exportable: cc ? 1 : 0, trust: 2 } as never, email, now);
     await env.WIKI.prepare("UPDATE kb_sources SET exportable = ?2 WHERE id = ?1").bind(sourceId, cc ? 1 : 0).run();
     const row = await env.DB.prepare(
-      "INSERT INTO books (title, author, year, language, kb_source_id, r2_key, size, pages, page_w, page_h, spreads, scanned, readable, status, added_by, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, '', ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'uploading', ?13, ?14, ?14) RETURNING id")
-      .bind(title, author, year, language, sourceId, size, pages, w, h, b.spreads ? 1 : 0, b.scanned ? 1 : 0, b.readable ? 1 : 0, email, now).first<{ id: number }>();
+      "INSERT INTO books (title, author, year, language, kb_source_id, r2_key, size, pages, page_w, page_h, spreads, scanned, readable, downloadable, status, added_by, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, '', ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?15, 'uploading', ?13, ?14, ?14) RETURNING id")
+      .bind(title, author, year, language, sourceId, size, pages, w, h, b.spreads ? 1 : 0, b.scanned ? 1 : 0, b.readable ? 1 : 0, email, now, b.readable && b.download === true ? 1 : 0).first<{ id: number }>();
     const id = row!.id, key = `books/${id}.pdf`;
     const up = await env.WIKI_FILES.createMultipartUpload(key, { httpMetadata: { contentType: "application/pdf" } });
     await env.DB.prepare("UPDATE books SET r2_key = ?2, upload_id = ?3, slug = ?4 WHERE id = ?1").bind(id, key, up.uploadId, `${slugify(title, "book")}-${id}`).run();
@@ -158,14 +163,47 @@ export async function handleBooksReview(req: Request, env: Env, deps: Deps, emai
     const r = await book(env, Number(q.get("id")));
     if (!r) return fail("not_found", 404);
     const bytes = new Uint8Array(await req.arrayBuffer());
-    const webp = bytes.length > 16 && new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP";
-    if (!webp || bytes.length > 1024 * 1024) return fail("bad_image");
+    if (!isWebp(bytes) || bytes.length > 1024 * 1024) return fail("bad_image");
     // A new name each time: the shelf links the cover by its name, so a remade cover shows at once.
     const key = `books/${r.id}-cover-${Date.now().toString(36)}.webp`;
     await env.WIKI_FILES.put(key, bytes, { httpMetadata: { contentType: "image/webp" } });
     await env.DB.prepare("UPDATE books SET cover_key = ?2 WHERE id = ?1").bind(r.id, key).run();
     if (r.cover_key && r.cover_key !== key) await env.WIKI_FILES.delete(r.cover_key);
     return json({ ok: true });
+  }
+  // The picture of one PDF page, for the reader. Sent again, it replaces the old one.
+  if (sub === "/picture" && req.method === "PUT") {
+    const r = await book(env, Number(q.get("id"))), n = Number(q.get("n"));
+    if (!r || r.status !== "ready") return fail("not_found", 404);
+    if (!Number.isInteger(n) || n < 1 || n > r.pages) return fail("bad_request");
+    if (Number(req.headers.get("content-length") || 0) > MAX_PIC) return fail("too_large", 413);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (!isWebp(bytes) || bytes.length > MAX_PIC) return fail("bad_image");
+    const had = await env.WIKI_FILES.head(picKey(r.id, n));
+    await env.WIKI_FILES.put(picKey(r.id, n), bytes, { httpMetadata: { contentType: "image/webp" } });
+    if (!had) await env.DB.prepare("UPDATE books SET pictures = MIN(pages, pictures + 1) WHERE id = ?1").bind(r.id).run();
+    return json({ ok: true });
+  }
+  /** Which PDF pages already have a picture, so making them can pick up where it stopped. */
+  if (sub === "/pictures" && req.method === "GET") {
+    const r = await book(env, Number(q.get("id")));
+    if (!r) return fail("not_found", 404);
+    const have: number[] = [];
+    let cursor: string | undefined;
+    do {
+      const l = await env.WIKI_FILES.list({ prefix: `books/${r.id}/p/`, cursor, limit: 1000 });
+      for (const o of l.objects) { const n = Number(/\/(\d+)\.webp$/.exec(o.key)?.[1]); if (n > 0) have.push(n); }
+      cursor = l.truncated ? l.cursor : undefined;
+    } while (cursor);
+    if (have.length !== r.pictures) await env.DB.prepare("UPDATE books SET pictures = ?2 WHERE id = ?1").bind(r.id, have.length).run();
+    return json({ pages: r.pages, have: have.sort((a, c) => a - c) });
+  }
+  // Whether people may download the PDF (only with the author's permission).
+  if (sub === "/download" && req.method === "POST") {
+    const r = await book(env, b.id);
+    if (!r) return fail("not_found", 404);
+    await env.DB.prepare("UPDATE books SET downloadable = ?2, updated_at = ?3 WHERE id = ?1").bind(r.id, b.on === true ? 1 : 0, now).run();
+    return json({ ok: true, downloadable: b.on === true });
   }
   if (sub === "/text" && req.method === "POST") {
     const r = await book(env, b.id), page = Number(b.page);
@@ -203,7 +241,7 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=160">
+<link rel="stylesheet" href="/reader.css?v=161">
 ${extraHead}
 </head>
 <body class="cp blue books">
@@ -232,34 +270,59 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
       `<header class="hero"><div class="hero-nav"><a class="back" href="/writings"><span aria-hidden="true">&larr;</span> Laikung Pa'n</a></div><h1>Laibu</h1><p>Paite books to read online, shared by their authors</p></header>
 <main class="bk-shelf">${cards || '<p class="wempty">No books yet.</p>'}</main>`));
   }
-  const m = /^\/books\/([a-z0-9-]{1,220})(\/file|\/cover)?$/.exec(pathname);
+  const m = /^\/books\/([a-z0-9-]{1,220})(\/file|\/cover|\/download|\/page\/(\d{1,4}))?$/.exec(pathname);
   if (!m) return null;
   const r = await env.DB.prepare("SELECT * FROM books WHERE slug = ?1").bind(m[1]).first<Book>();
   if (!r || r.status !== "ready") return null;
-  const open = (await visible(env, r)) || (await isReviewer(req, env, deps));
-  if (!open) return null;
+  const pub = await visible(env, r);
+  if (!pub && !(await isReviewer(req, env, deps))) return null;
 
   if (m[2] === "/cover") {
     const obj = r.cover_key ? await env.WIKI_FILES.get(r.cover_key) : null;
     return obj ? new Response(obj.body, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } }) : null;
   }
-  if (m[2] === "/file") return await pdfBytes(req, env, r);
+  if (m[3]) return await pagePicture(req, env, r, Number(m[3]), pub);
+  if (m[2] === "/file") return await pdfBytes(req, env, r, "inline");
+  if (m[2] === "/download") return r.downloadable ? await pdfBytes(req, env, r, `attachment; filename="${r.slug}.pdf"`) : null;
 
-  const data = { file: `/books/${r.slug}/file`, pages: r.pages, spreads: r.spreads, w: r.page_w, h: r.page_h, slug: r.slug, title: r.title };
+  const data = { file: `/books/${r.slug}/file`, pic: r.pictures > 0 ? `/books/${r.slug}/page/` : null, pages: r.pages, spreads: r.spreads, w: r.page_w, h: r.page_h, slug: r.slug, title: r.title };
+  const mb = Math.max(1, Math.round(r.size / 1048576));
+  const dl = r.downloadable
+    ? `<a class="rd-btn rd-dl" href="/books/${esc(r.slug!)}/download" download aria-label="Download the book (PDF, ${mb} MB)" title="Download (PDF, ${mb} MB)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>`
+    : "";
+  const note = r.downloadable
+    ? `Shared by the author for the Paite community, to read here or download (PDF, ${mb} MB).`
+    : "Shared by the author for the Paite community, to read here. It cannot be downloaded.";
+  // The first picture is asked for at once, before the reader's script runs (most readers start at the cover).
+  const first = r.pictures > 0 ? `<link rel="preload" as="image" href="/books/${esc(r.slug!)}/page/1" fetchpriority="high">` : "";
   return html(shell(`${r.title} · ${r.author} · Paite Daily`, `${r.title} by ${r.author}, to read online on Paite Daily.`, `${SITE}/books/${r.slug}`,
     `<main class="rd" id="reader" data-book="${esc(JSON.stringify(data))}">
-<header class="rd-head"><a class="rd-back" href="/books">&larr; Laibu</a><div class="rd-title"><h1>${esc(r.title)}</h1><p>${esc(r.author)}${r.year ? ` · ${esc(r.year)}` : ""}</p></div><button type="button" class="rd-full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></header>
+<header class="rd-head"><a class="rd-back" href="/books">&larr; Laibu</a><div class="rd-title"><h1>${esc(r.title)}</h1><p>${esc(r.author)}${r.year ? ` · ${esc(r.year)}` : ""}</p></div>${dl}<button type="button" class="rd-btn rd-full" aria-pressed="false" aria-label="Full page" title="Full page"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="rd-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="rd-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></header>
 <div class="rd-stage" aria-live="polite"><div class="rd-book"><div class="rd-leaf rd-l"></div><div class="rd-leaf rd-r"></div></div><p class="rd-wait">Opening the book…</p></div>
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
-<p class="rd-note">Shared by the author for the Paite community, to read here. It cannot be downloaded.</p>
+<p class="rd-note">${note}</p>
 </main>
-<script type="module" src="/reader.js?v=160"></script>`));
+<script type="module" src="/reader.js?v=161"></script>`, first));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 
-/** The PDF for the reader, with byte ranges so pdf.js fetches only the pages it shows. */
-async function pdfBytes(req: Request, env: Env, r: Book): Promise<Response> {
-  const head = { "content-type": "application/pdf", "accept-ranges": "bytes", "cache-control": "private, max-age=3600", "content-disposition": "inline", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" };
+/** One page's picture. Kept at the edge (Cache API) for a book anyone may read, so it comes back at once. */
+async function pagePicture(req: Request, env: Env, r: Book, n: number, pub: boolean): Promise<Response | null> {
+  if (n < 1 || n > r.pages) return null;
+  const edge = pub && typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : null;
+  const ck = new Request(new URL(`/books/${r.slug}/page/${n}`, req.url).toString());
+  const hit = edge ? await edge.match(ck).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const obj = await env.WIKI_FILES.get(picKey(r.id, n));
+  if (!obj) return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
+  const res = new Response(obj.body, { headers: { "content-type": "image/webp", "cache-control": pub ? "public, max-age=86400" : "private, max-age=600", etag: obj.httpEtag, "x-content-type-options": "nosniff", "x-robots-tag": "noindex" } });
+  if (edge) { await edge.put(ck, res.clone()).catch(() => {}); }
+  return res;
+}
+
+/** The PDF: for the reader (inline, with byte ranges so pdf.js fetches only the pages it shows) or as a download. */
+async function pdfBytes(req: Request, env: Env, r: Book, disposition: string): Promise<Response> {
+  const head = { "content-type": "application/pdf", "accept-ranges": "bytes", "cache-control": "private, max-age=3600", "content-disposition": disposition, "x-content-type-options": "nosniff", "x-robots-tag": "noindex" };
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (range && (range[1] || range[2])) {
     let start: number, end: number;

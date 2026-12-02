@@ -42,6 +42,41 @@ async function pageJpeg(doc, n, width) {
   await page.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp }).promise;
   return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.82));
 }
+/** The picture of one PDF page for the reader: 1600 pixels tall (sharp on a phone held close, light to send). */
+async function pageWebp(doc, n, tall = 1600) {
+  const page = await doc.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: tall / base.height });
+  const c = document.createElement("canvas");
+  c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvas: c, canvasContext: g, viewport: vp }).promise;
+  let blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.8));
+  if (blob && blob.size > 2.8 * 1048576) blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.6));
+  page.cleanup();
+  return blob && blob.type === "image/webp" ? blob : null;
+}
+/** Make the reader's page pictures, skipping pages that have one. Returns true when every page has one. */
+async function makePictures(id, doc, status, bar, isRunning = () => true) {
+  const st = await api(`/pictures?id=${id}`);
+  if (!st.ok) { status.textContent = say(st); return false; }
+  const pages = st.data.pages, have = new Set(st.data.have);
+  for (let n = 1; n <= pages && isRunning(); n++) {
+    if (have.has(n)) continue;
+    status.textContent = `Making page pictures for quick reading: page ${n} of ${pages} (${Math.round((have.size / pages) * 100)}%)…`;
+    let r = null;
+    for (let tries = 0; tries < 3 && !(r && r.ok); tries++) {
+      try { const pic = await pageWebp(doc, n); r = pic ? await api(`/picture?id=${id}&n=${n}`, undefined, pic) : { ok: false, status: 0, data: { error: "This browser cannot make WebP pictures. Use Chrome, Edge or Firefox." } }; }
+      catch { r = { ok: false, status: 0, data: { error: "page could not be drawn" } }; }
+      if (r.data.error && r.status === 0) break;
+    }
+    if (!r.ok) { status.textContent = `Pictures stopped at page ${n}: ${say(r)}`; return false; }
+    have.add(n);
+    if (bar) bar.value = Math.round((have.size / pages) * 100);
+  }
+  return have.size >= pages;
+}
 async function coverWebp(doc, spreads, printed = 1) {
   // Printed page n: in a spread PDF, PDF page ceil(n/2), left half for odd n, right half for even n.
   const page = await doc.getPage(spreads ? Math.ceil(printed / 2) : printed);
@@ -64,6 +99,7 @@ function panel() {
   const year = el("input", { maxlength: "20", "aria-label": "Year" });
   const lang = el("select", { "aria-label": "Language", "data-seg": "off" },...[["pck", "Paite"], ["mixed", "Paite and English"], ["en", "English"]].map(([v, t]) => el("option", { value: v, text: t })));
   const readable = el("input", { type: "checkbox", checked: true });
+  const download = el("input", { type: "checkbox" });
   const cc = el("input", { type: "checkbox", checked: true }); // the authors shared these files for the open Paite dataset
   const facts = el("p", { class: "meta" });
   const bar = el("progress", { max: "100", value: "0", hidden: true });
@@ -97,7 +133,7 @@ function panel() {
     if (!doc || !f) return;
     if (!title.value.trim() || !author.value.trim()) { status.textContent = "Write the title and the author."; return; }
     go.disabled = true; file.disabled = true; bar.hidden = false;
-    const start = await api("/start", { title: title.value.trim(), author: author.value.trim(), year: year.value.trim(), language: lang.value, readable: readable.checked, cc: cc.checked, pages: probe.pages, pageW: probe.w, pageH: probe.h, spreads: probe.spreads, scanned: probe.scanned, size: probe.size });
+    const start = await api("/start", { title: title.value.trim(), author: author.value.trim(), year: year.value.trim(), language: lang.value, readable: readable.checked, download: readable.checked && download.checked, cc: cc.checked, pages: probe.pages, pageW: probe.w, pageH: probe.h, spreads: probe.spreads, scanned: probe.scanned, size: probe.size });
     if (!start.ok) { status.textContent = say(start); go.disabled = false; file.disabled = false; return; }
     const id = start.data.id, part = start.data.partSize, total = Math.ceil(f.size / part), parts = [];
     for (let n = 1; n <= total; n++) {
@@ -111,6 +147,8 @@ function panel() {
     const fin = await api("/finish", { id, parts });
     if (!fin.ok) { status.textContent = `Upload could not finish: ${say(fin)}`; return; }
     try { const cover = await coverWebp(doc, probe.spreads); if (cover) await api(`/cover?id=${id}`, undefined, cover); } catch { /* the shelf shows the title instead */ }
+    // The reader shows these pictures, so a page opens at once instead of being drawn from the PDF.
+    if (readable.checked) await makePictures(id, doc, status, null);
     // A scanned book's upload is done here: its own bar is full, and the AI reading below has a bar of its own.
     if (probe.scanned) { bar.value = 100; status.textContent = "Upload complete. The pages are pictures: read them with the AI below."; aiReader(box, id, doc, fin.data.slug); return; }
     for (let n = 1; n <= probe.pages; n++) {
@@ -127,7 +165,8 @@ function panel() {
     lab("PDF file", file), facts,
     el("div", { class: "row" }, lab("Title", title), lab("Author", author)),
     el("div", { class: "row" }, lab("Year", year), lab("Language", lang)),
-    el("label", { class: "bookup-ok" }, readable, el("span", { text: " The author agrees that anyone may read the whole book online (no download)." })),
+    el("label", { class: "bookup-ok" }, readable, el("span", { text: " The author agrees that anyone may read the whole book online." })),
+    el("label", { class: "bookup-ok" }, download, el("span", { text: " The author also agrees that anyone may download the PDF." })),
     el("label", { class: "bookup-ok" }, cc, el("span", { text: " The author agrees that its text may go into the open Paite dataset under CC BY 4.0 (anyone may reuse it with credit, including to train AI)." })),
     el("div", { class: "row" }, go), bar, status);
   return box;
@@ -198,6 +237,34 @@ async function list(box) {
       } catch { btn.textContent = "Could not draw the cover"; }
       btn.disabled = false;
     } } }));
+    if (b.status === "ready") {
+      // Page pictures make the book open at once; a book added before them can have them made here.
+      const pics = el("span", { class: "meta", text: ` · pictures for ${b.pictures} of ${b.pages} pages` });
+      li.append(pics);
+      if (b.pictures < b.pages) li.append(" ", el("button", { type: "button", text: b.pictures ? "Go on making page pictures" : "Make page pictures", on: { click: async (e) => {
+        const btn = e.target; btn.disabled = true;
+        const bar = el("progress", { max: "100", value: String(Math.round((b.pictures / b.pages) * 100)) });
+        const status = el("p", { class: "meta", role: "status", text: "Opening the PDF…" });
+        let running = true;
+        const stop = el("button", { type: "button", text: "Pause", on: { click: () => { running = false; stop.disabled = true; status.textContent = "Pausing after this page…"; } } });
+        li.append(el("div", { class: "bookai" }, bar, " ", stop, status));
+        try {
+          // The whole PDF comes down once (big parts), then every page is drawn from it.
+          const d = await pdfjs.getDocument({ url: `/books/${b.slug}/file`, rangeChunkSize: 8 << 20, ...OPTS }).promise;
+          const all = await makePictures(b.id, d, status, bar, () => running);
+          status.textContent = all ? "Every page has its picture. The book now opens at once." : running ? status.textContent : "Paused. Press the button to go on.";
+          if (all) { btn.remove(); stop.remove(); } else { btn.disabled = false; btn.textContent = "Go on making page pictures"; stop.remove(); }
+        } catch { status.textContent = "The PDF could not be opened."; btn.disabled = false; stop.remove(); }
+      } } }));
+      li.append(" ", el("button", { type: "button", text: b.downloadable ? "Stop downloads" : "Allow download", on: { click: async (e) => {
+        const btn = e.target, on = !b.downloadable;
+        if (on && !window.confirm("Allow anyone to download this book's PDF? Only do this if the author agreed.")) return;
+        btn.disabled = true;
+        const r = await api("/download", { id: b.id, on });
+        if (r.ok) { b.downloadable = on ? 1 : 0; btn.textContent = on ? "Stop downloads" : "Allow download"; } else window.alert(say(r));
+        btn.disabled = false;
+      } } }));
+    }
     if (b.status === "ready" && b.scanned && b.pagesDone < b.pages && (b.sourceStatus === "pending" || b.sourceStatus === "approved")) li.append(" ", el("button", { type: "button", text: "Go on with the AI", on: { click: (e) => { e.target.remove(); aiReader(li, b.id, null, b.slug); } } }));
     ul.append(li);
   }

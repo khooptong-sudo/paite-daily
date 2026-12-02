@@ -99,4 +99,48 @@ describe("reading a book", () => {
     expect((await get(`/books/${slug}/file`)).status).toBe(404);
     expect(await (await get("/books")).text()).not.toContain(slug);
   });
+  it("is downloadable only when the author agreed", async () => {
+    const no = await addBook({ title: "Read Only" });
+    const yes = await addBook({ title: "Take Home", download: true });
+    for (const b of [no, yes]) await env.WIKI.prepare("UPDATE kb_sources SET status = 'approved' WHERE id = ?1").bind(b.sourceId).run();
+    expect((await get(`/books/${no.slug}/download`)).status).toBe(404);
+    expect(await (await get(`/books/${no.slug}`)).text()).toContain("cannot be downloaded");
+    const page = await (await get(`/books/${yes.slug}`)).text();
+    expect(page).toContain(`href="/books/${yes.slug}/download"`);
+    const dl = await get(`/books/${yes.slug}/download`);
+    expect(dl.status).toBe(200);
+    expect(dl.headers.get("content-disposition")).toBe(`attachment; filename="${yes.slug}.pdf"`);
+    expect(new Uint8Array(await dl.arrayBuffer())).toEqual(yes.bytes);
+    // A reviewer can switch it on and off later.
+    expect((await post("/review/api/books/download", { id: no.id, on: true })).status).toBe(200);
+    expect((await get(`/books/${no.slug}/download`)).status).toBe(200);
+    expect((await post("/review/api/books/download", { id: no.id, on: false })).status).toBe(200);
+    expect((await get(`/books/${no.slug}/download`)).status).toBe(404);
+  });
+});
+
+describe("page pictures", () => {
+  const webp = (n = 64) => { const b = new Uint8Array(n); b.set(new TextEncoder().encode("RIFF"), 0); b.set(new TextEncoder().encode("WEBP"), 8); return b; };
+  it("are stored per page, counted once, listed, and served to readers", async () => {
+    const { id, slug, sourceId } = await addBook({ title: "Quick Pages" });
+    expect(await (await get(`/books/${slug}`, REV)).text()).toContain("&quot;pic&quot;:null");
+    expect((await put(`/review/api/books/picture?id=${id}&n=2`, webp())).status).toBe(200);
+    expect((await put(`/review/api/books/picture?id=${id}&n=2`, webp(80))).status).toBe(200); // made again: replaced, not counted twice
+    expect((await put(`/review/api/books/picture?id=${id}&n=4`, webp())).status).toBe(400); // the PDF has 3 pages
+    expect((await put(`/review/api/books/picture?id=${id}&n=1`, pdf(100))).status).toBe(400);
+    expect((await put(`/review/api/books/picture?id=${id}&n=1`, webp(), null)).status).toBe(401);
+    const st = await (await get(`/review/api/books/pictures?id=${id}`, REV)).json<{ pages: number; have: number[] }>();
+    expect(st).toEqual({ pages: 3, have: [2] });
+    expect((await env.DB.prepare("SELECT pictures FROM books WHERE id = ?1").bind(id).first<{ pictures: number }>())!.pictures).toBe(1);
+    expect((await get(`/books/${slug}/page/2`)).status).toBe(404); // not public before approval
+    await env.WIKI.prepare("UPDATE kb_sources SET status = 'approved' WHERE id = ?1").bind(sourceId).run();
+    const page = await (await get(`/books/${slug}`)).text();
+    expect(page).toContain(`&quot;pic&quot;:&quot;/books/${slug}/page/&quot;`);
+    const pic = await get(`/books/${slug}/page/2`);
+    expect(pic.status).toBe(200);
+    expect(pic.headers.get("content-type")).toBe("image/webp");
+    expect((await pic.arrayBuffer()).byteLength).toBe(80);
+    expect((await get(`/books/${slug}/page/1`)).status).toBe(404); // no picture yet: the reader draws it from the PDF
+    expect((await get(`/books/${slug}/page/9`)).status).toBe(404);
+  });
 });

@@ -1,28 +1,37 @@
-// The book reader (/books/<slug>, plans/books.md): the real printed pages, drawn by pdf.js from the
-// PDF, on paper with a page-turn. A computer shows a spread (two printed pages), a phone one page.
-// A PDF whose pages are already spreads (landscape) is shown whole on a computer and cut in half on a
-// phone. Only the pages near the one being read are fetched (byte ranges) and drawn.
-import * as pdfjs from "/vendor/pdfjs-6.5.438/pdf.min.mjs";
+// The book reader (/books/<slug>, plans/books.md): the real printed pages on paper with a page-turn.
+// A computer shows a spread (two printed pages), a phone one page. A PDF whose pages are already
+// spreads (landscape) is shown whole on a computer and cut in half on a phone.
+// Pages are shown from pictures made when the book was added (/books/<slug>/page/<n>), so a page
+// comes up at once. A page without a picture is drawn from the PDF by pdf.js, which is loaded only then.
 
-pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs-6.5.438/pdf.worker.min.mjs";
 const root = document.getElementById("reader");
 const B = JSON.parse(root.dataset.book);
 const stage = root.querySelector(".rd-stage"), bookEl = root.querySelector(".rd-book");
 const L = root.querySelector(".rd-l"), R = root.querySelector(".rd-r");
 const slider = root.querySelector(".rd-slider"), where = root.querySelector(".rd-where"), wait = root.querySelector(".rd-wait");
+const fullBtn = root.querySelector(".rd-full");
 const KEY = `book:${B.slug}`;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const doc = await pdfjs.getDocument({
-  url: B.file, disableAutoFetch: true, disableStream: true, rangeChunkSize: 1 << 20,
-  cMapUrl: "/vendor/pdfjs-6.5.438/cmaps/", cMapPacked: true, standardFontDataUrl: "/vendor/pdfjs-6.5.438/standard_fonts/", wasmUrl: "/vendor/pdfjs-6.5.438/wasm/", iccUrl: "/vendor/pdfjs-6.5.438/iccs/",
-}).promise.catch(() => null);
-if (!doc) { wait.textContent = "The book could not be opened. Please reload the page."; throw new Error("pdf"); }
+// pdf.js and the PDF, opened only when a page has no picture.
+const PDFJS = "/vendor/pdfjs-6.5.438/";
+let docP = null;
+function pdfDoc() {
+  if (!docP) docP = import(`${PDFJS}pdf.min.mjs`).then((pdfjs) => {
+    pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`;
+    return pdfjs.getDocument({
+      url: B.file, disableAutoFetch: true, disableStream: true, rangeChunkSize: 1 << 20,
+      cMapUrl: `${PDFJS}cmaps/`, cMapPacked: true, standardFontDataUrl: `${PDFJS}standard_fonts/`, wasmUrl: `${PDFJS}wasm/`, iccUrl: `${PDFJS}iccs/`,
+    }).promise;
+  });
+  return docP;
+}
 
 // Printed pages: a spread PDF page holds two (left half, right half).
 const spreads = !!B.spreads;
-const printed = spreads ? doc.numPages * 2 : doc.numPages;
+const printed = spreads ? B.pages * 2 : B.pages;
 const aspect = spreads ? (B.w / 2) / B.h : B.w / B.h; // one printed page
+const pdfNo = (p) => (spreads ? Math.ceil(p / 2) : p);
 let wide = false;
 // A "view" is what is on screen: on a computer, a spread [left, right]; on a phone, one page.
 // Printed pages are numbered from 1. In spread view of a single-page PDF, page 1 (the cover) sits alone on the right.
@@ -36,17 +45,27 @@ function views() {
 }
 let V = [], at = 0;
 
-// Drawing: one canvas per printed page, kept for the last few pages read.
+// A page: its picture when there is one (any size: it scales), else a canvas drawn from the PDF.
+const noPic = new Set();
 const cache = new Map();
-async function draw(p, cssH) {
+function remember(k, v) { cache.set(k, v); while (cache.size > 24) cache.delete(cache.keys().next().value); return v; }
+function picture(p) {
+  const n = pdfNo(p);
+  if (!B.pic || noPic.has(n)) return Promise.reject(new Error("no picture"));
+  const box = document.createElement("div");
+  box.className = `rd-page rd-pic${spreads ? (p % 2 ? " sl" : " sr") : ""}`;
+  const img = new Image();
+  img.alt = ""; img.decoding = "async"; img.draggable = false;
+  img.src = B.pic + n;
+  box.append(img);
+  return img.decode().then(() => box, (e) => { noPic.add(n); throw e; });
+}
+async function canvas(p, cssH) {
+  const doc = await pdfDoc();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const k = `${p}@${Math.round(cssH * dpr)}`;
-  if (cache.has(k)) { const c = cache.get(k); cache.delete(k); cache.set(k, c); return c; }
-  const pdfNo = spreads ? Math.ceil(p / 2) : p;
-  const page = await doc.getPage(pdfNo);
+  const page = await doc.getPage(pdfNo(p));
   const base = page.getViewport({ scale: 1 });
-  const scale = (cssH * dpr) / base.height;
-  const vp = page.getViewport({ scale });
+  const vp = page.getViewport({ scale: (cssH * dpr) / base.height });
   const full = document.createElement("canvas");
   full.width = Math.ceil(vp.width); full.height = Math.ceil(vp.height);
   await page.render({ canvas: full, canvasContext: full.getContext("2d"), viewport: vp }).promise;
@@ -57,17 +76,33 @@ async function draw(p, cssH) {
     c.getContext("2d").drawImage(full, p % 2 ? 0 : full.width - c.width, 0, c.width, c.height, 0, 0, c.width, c.height);
   }
   c.className = "rd-page";
-  cache.set(k, c);
-  while (cache.size > 14) cache.delete(cache.keys().next().value);
   return c;
 }
-const clone = (c) => { const n = document.createElement("canvas"); n.width = c.width; n.height = c.height; n.getContext("2d").drawImage(c, 0, 0); n.className = "rd-page"; return n; };
+function draw(p, cssH) {
+  const kp = `p${p}`;
+  if (cache.has(kp)) return cache.get(kp);
+  const kc = `${p}@${Math.round(cssH)}`;
+  if (cache.has(kc)) return cache.get(kc);
+  // A picture fits any size, so it is kept by page; a canvas only fits the size it was drawn at.
+  const made = picture(p).catch(() => { cache.delete(kp); return remember(kc, canvas(p, cssH)); });
+  remember(kp, made);
+  made.catch(() => { cache.delete(kp); cache.delete(kc); });
+  return made;
+}
+// A copy of a page for the turning leaf (a canvas copies its drawing; a picture is already loaded).
+function clone(el) {
+  const n = el.cloneNode(true);
+  if (el instanceof HTMLCanvasElement) n.getContext("2d").drawImage(el, 0, 0);
+  return n;
+}
 
 // Size the book to the stage.
 let pageH = 600, pageW = 400;
 function measure() {
   wide = stage.clientWidth >= 860;
-  const maxW = stage.clientWidth - 24, maxH = Math.max(320, window.innerHeight - stage.getBoundingClientRect().top - 120);
+  const full = root.classList.contains("rd-fp");
+  const maxW = stage.clientWidth - (full ? 8 : 24);
+  const maxH = full ? Math.max(240, stage.clientHeight - 8) : Math.max(320, window.innerHeight - stage.getBoundingClientRect().top - 120);
   const perW = wide ? maxW / 2 : maxW;
   pageH = Math.floor(Math.min(maxH, perW / aspect));
   pageW = Math.floor(pageH * aspect);
@@ -77,21 +112,29 @@ function measure() {
 }
 const label = (v) => v.filter(Boolean).join("–");
 async function fill(leaf, p) {
-  leaf.replaceChildren();
+  const el = p ? await draw(p, pageH) : null;
   leaf.classList.toggle("empty", !p);
-  if (p) leaf.append(await draw(p, pageH));
+  if (el) leaf.replaceChildren(el.isConnected && el.parentNode !== leaf ? clone(el) : el); else leaf.replaceChildren();
 }
+let showing = 0;
 async function show(i) {
+  const me = ++showing;
   at = Math.max(0, Math.min(V.length - 1, i));
   const v = V[at];
-  if (wide) { await Promise.all([fill(L, v[0]), fill(R, v[1])]); }
-  else { L.replaceChildren(); L.classList.add("empty"); await fill(R, v[0]); }
-  wait.hidden = true;
   slider.max = String(V.length); slider.value = String(at + 1);
   where.textContent = `Page ${label(v)} of ${printed}`;
   try { localStorage.setItem(KEY, String(v.find(Boolean))); } catch { /* storage blocked */ }
-  // Draw the next and previous views ahead of time.
-  for (const j of [at + 1, at - 1]) if (V[j]) V[j].forEach((p) => p && draw(p, pageH).catch(() => {}));
+  try {
+    if (wide) await Promise.all([fill(L, v[0]), fill(R, v[1])]);
+    else { L.replaceChildren(); L.classList.add("empty"); await fill(R, v[0]); }
+  } catch {
+    if (me === showing) wait.textContent = "This page could not be opened. Please reload the page.";
+    return;
+  }
+  if (me !== showing) return;
+  wait.hidden = true;
+  // Get the pages around this one ready: two views ahead, one behind.
+  for (const j of [at + 1, at + 2, at - 1]) if (V[j]) V[j].forEach((p) => p && draw(p, pageH).catch(() => {}));
 }
 function viewOf(p) { const i = V.findIndex((v) => v.includes(p)); return i < 0 ? 0 : i; }
 
@@ -133,7 +176,7 @@ async function turn(dir) {
       await new Promise((r) => setTimeout(r, 240));
       R.classList.remove("in-r", "in-l");
     }
-  } finally { busy = false; }
+  } catch { /* the page shows its own message */ } finally { busy = false; }
 }
 
 // Controls: buttons, keys, slider, tapping the page edges, swiping.
@@ -147,6 +190,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); turn(-1); }
   if (e.key === "Home") show(0);
   if (e.key === "End") show(V.length - 1);
+  if (e.key === "Escape" && root.classList.contains("rd-fp") && !document.fullscreenElement) setFull(false);
+  if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) setFull(!root.classList.contains("rd-fp"));
 });
 // A tap on the right half turns forward, on the left half back; a swipe turns the way it goes.
 let sx = null, swiped = false;
@@ -157,24 +202,38 @@ bookEl.addEventListener("click", (e) => {
   const r = bookEl.getBoundingClientRect();
   turn(e.clientX - r.left > r.width / 2 ? 1 : -1);
 });
-root.querySelector(".rd-full").addEventListener("click", () => {
-  if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen?.().catch(() => {});
-});
 
-let resizeT = 0;
+// Full page: the book fills the whole window (and the whole screen where the browser allows it).
+// Phones without the Fullscreen API (iPhone) still get the whole window.
+function setFull(on) {
+  if (root.classList.contains("rd-fp") === on) return;
+  root.classList.toggle("rd-fp", on);
+  document.documentElement.classList.toggle("rd-lock", on);
+  fullBtn.setAttribute("aria-pressed", String(on));
+  fullBtn.setAttribute("aria-label", on ? "Leave full page" : "Full page");
+  fullBtn.title = on ? "Leave full page (Esc)" : "Full page (F)";
+  if (on && !document.fullscreenElement && root.requestFullscreen) root.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  relayout();
+}
+fullBtn.addEventListener("click", () => setFull(!root.classList.contains("rd-fp")));
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setFull(false); else relayout(); });
+
+const current = () => (V[at] || []).find(Boolean) || 1;
 function layout(keepPage) {
+  const was = wide;
   measure();
   V = views();
-  cache.clear();
+  // Pictures fit any size; only canvases drawn at the old size, or all pages when spreads change, are dropped.
+  for (const k of [...cache.keys()]) if (k.includes("@") || was !== wide) cache.delete(k);
   show(viewOf(keepPage));
 }
-window.addEventListener("resize", () => {
-  clearTimeout(resizeT);
-  const p = (V[at] || []).find(Boolean) || 1;
-  resizeT = setTimeout(() => layout(p), 200);
-});
-document.addEventListener("fullscreenchange", () => layout((V[at] || []).find(Boolean) || 1));
+let resizeT = 0;
+function relayout() { clearTimeout(resizeT); const p = current(); resizeT = setTimeout(() => layout(p), 60); }
+window.addEventListener("resize", () => { clearTimeout(resizeT); const p = current(); resizeT = setTimeout(() => layout(p), 200); });
 
 let start = 1;
 try { start = Number(localStorage.getItem(KEY)) || 1; } catch { /* storage blocked */ }
+// With no pictures, start loading pdf.js now so the first page is not kept waiting.
+if (!B.pic) pdfDoc().catch(() => { wait.textContent = "The book could not be opened. Please reload the page."; });
 layout(Math.min(Math.max(1, start), printed));
