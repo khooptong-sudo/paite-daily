@@ -370,6 +370,12 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
     if (!what) return fail("bad_request");
     if (!(await applyEdit(env, p, back, email, now))) return fail("source_failed", 500);
     await logAction(env, email, now, { action: "restore", writingId: p.id, writerId: p.writer_id, old, summary: `Restored the version from before the change of ${new Date(l.created_at).toISOString().slice(0, 16).replace("T", " ")} UTC: ${what}.` });
+    // Tell the writer, as for a reviewer's edit (placeholder authors with a .invalid address get nothing).
+    const writer = await env.DB.prepare("SELECT email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ email: string }>();
+    if (writer && !writer.email.endsWith(".invalid")) {
+      const sent = mail(env, writer.email, "Paite Daily: an earlier version of your piece is back", `A reviewer put back an earlier version of your piece "${plainMarks(back.title).replace(/\s+/g, " ")}".\n\nSee it here: ${SITE}/writings/${p.slug}\n`);
+      if (ctx) ctx.waitUntil(sent); else await sent;
+    }
     return json({ ok: true });
   }
   if (sub === "/comments" && method === "GET") {
@@ -504,6 +510,9 @@ async function writerRow(env: Env, kinds: string[], unit: [string, string]): Pro
      WHERE w.status = 'published' AND w.kind IN (SELECT value FROM json_each(?1)) GROUP BY r.id ORDER BY MAX(w.published_at) DESC, r.id DESC`).bind(JSON.stringify(kinds)).all<{ name: string; slug: string; av: string | null; n: number }>();
   return results.map((r) => ({ name: r.name, slug: r.slug, avatar: r.av ? "/" + r.av : null, n: r.n, unit }));
 }
+/** Pictures for recording voices (they have no writer account), by lower-case name; files in public/voices/. */
+const VOICE_PICS: Record<string, string> = { kyekym: "/voices/kyekym.webp?v=1" };
+const voicePic = (name: string) => VOICE_PICS[name.toLowerCase().replace(/\s+/g, " ").trim()] ?? null;
 /** Voice: people with accepted recordings, by the name stored with the recording (as /listen shows it; blank names are left out). Phone ids are never read. */
 async function voiceRow(env: Env): Promise<Person[]> {
   const { results } = await env.DB.prepare(
@@ -515,7 +524,7 @@ async function voiceRow(env: Env): Promise<Person[]> {
     if (!p) people.set(key, { name, top: r.n, n: r.n, last: r.last });
     else { p.n += r.n; if (r.n > p.top) { p.top = r.n; p.name = name; } if (r.last > p.last) p.last = r.last; }
   }
-  return [...people.values()].sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : 0)).map((p) => ({ name: p.name, slug: null, avatar: null, n: p.n, unit: ["recording", "recordings"] }));
+  return [...people.values()].sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : 0)).map((p) => ({ name: p.name, slug: null, avatar: voicePic(p.name), n: p.n, unit: ["recording", "recordings"] }));
 }
 async function panlate(env: Env): Promise<string> {
   const rows = [prow("Lavui · Poems", await writerRow(env, ["poem"], ["poem", "poems"])), prow("Laigelh / Thugelh · Articles", await writerRow(env, ["article", "story", "note"], ["piece", "pieces"])), prow("Aw · Voice", await voiceRow(env))].join("");
@@ -577,7 +586,7 @@ async function latest(env: Env): Promise<Response> {
   const face = new Map(writers.map((p) => [p.slug, p.avatar]));
   const voices = await voiceRow(env);
   const people = [...writers.slice(0, 3).map((p) => ({ name: p.name, href: `/writings/by/${p.slug}`, avatar: p.avatar, line: `${p.n} ${p.n === 1 ? p.unit[0] : p.unit[1]}` })),
-    ...voices.slice(0, 2).map((p) => ({ name: p.name, href: "/listen", avatar: null, line: `Aw · Voice · ${p.n} ${p.n === 1 ? "recording" : "recordings"}` }))];
+    ...voices.slice(0, 2).map((p) => ({ name: p.name, href: "/listen", avatar: p.avatar, line: `Aw · Voice · ${p.n} ${p.n === 1 ? "recording" : "recordings"}` }))];
   const body = {
     pieces: results.map((c) => ({ title: plainMarks(c.title), slug: c.slug, kind: kindText(c.kind), writer: c.wname, writerSlug: c.wslug, avatar: face.get(c.wslug) ?? null, date: dayOf(c.published_at), reads: c.reads, excerpt: excerpt(c.body, 260) })),
     people,
