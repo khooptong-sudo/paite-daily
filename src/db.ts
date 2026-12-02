@@ -150,3 +150,31 @@ export async function feedbackFor(db: D1Database, phoneId: string, after: number
     return { reviewId: x.reviewId, english: x.english, yours: x.yours, result, corrected: result === "fixed" || result === "other" ? x.fin : null, note: x.note, reviewer: x.reviewer, ...(x.direction === "pai2en" && { direction: "pai2en" as const }) };
   });
 }
+
+export type MineItem = { id: number; english: string; yours: string; sentAt: string; state: "waiting" | "accepted" | "corrected" | "not_used"; corrected: string | null; note: string | null };
+
+// The phone's own answers with the state feedbackFor would give them: the latest not-undone review of the sentence decides.
+const MINE = `WITH m AS (
+  SELECT a.id, a.paite, a.status, a.created_at, s.english, s.direction, s.paite_prompt,
+    r.decision, r.accepted_answer_id AS acc, r.final_paite AS fin, r.note
+  FROM answers a JOIN sentences s ON s.id = a.sentence_id
+  LEFT JOIN reviews r ON r.sentence_id = a.sentence_id AND r.undone_at IS NULL
+    AND r.id = (SELECT MAX(id) FROM reviews WHERE sentence_id = a.sentence_id AND undone_at IS NULL)
+    AND a.id IN (SELECT value FROM json_each(COALESCE(r.answer_ids, '[]')))
+  WHERE a.phone_id = ?1),
+st AS (
+  SELECT m.*, CASE WHEN decision IS NULL THEN 'waiting'
+    WHEN decision IN ('reject', 'retire') THEN 'not_used'
+    WHEN decision = 'accept' AND acc = id THEN CASE WHEN fin = paite THEN 'accepted' ELSE 'corrected' END
+    WHEN status = 'also_correct' THEN 'accepted' ELSE 'corrected' END AS state FROM m)`;
+
+export async function mineFor(db: D1Database, phoneId: string): Promise<{ items: MineItem[]; totals: { sent: number; waiting: number; accepted: number; corrected: number } }> {
+  const [list, tot] = await db.batch([
+    db.prepare(`${MINE} SELECT id, CASE WHEN direction = 'pai2en' THEN paite_prompt ELSE english END AS english, paite AS yours, created_at AS sentAt, state, fin, note FROM st ORDER BY id DESC LIMIT 30`).bind(phoneId),
+    db.prepare(`${MINE} SELECT count(*) AS sent, COALESCE(SUM(state = 'waiting'), 0) AS waiting, COALESCE(SUM(state = 'accepted'), 0) AS accepted, COALESCE(SUM(state = 'corrected'), 0) AS corrected FROM st`).bind(phoneId),
+  ]);
+  const items = (list.results as { id: number; english: string; yours: string; sentAt: string; state: MineItem["state"]; fin: string | null; note: string | null }[]).map((x) => ({
+    id: x.id, english: x.english, yours: x.yours, sentAt: x.sentAt, state: x.state, corrected: x.state === "corrected" ? x.fin : null, note: x.note,
+  }));
+  return { items, totals: tot.results[0] as { sent: number; waiting: number; accepted: number; corrected: number } };
+}

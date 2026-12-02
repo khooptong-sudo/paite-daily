@@ -7,7 +7,7 @@ import { converse, correct } from "./converse";
 import { getGoal } from "./goal";
 import { contributorOfTheDay } from "./today";
 import { badgeFor, getContributors } from "./contributors";
-import { answersInLastMinute, feedbackFor, nextSentence, recordAnswer, sharedSentence, skipSentence, type Register } from "./db";
+import { answersInLastMinute, feedbackFor, mineFor, nextSentence, recordAnswer, sharedSentence, skipSentence, type Register } from "./db";
 import { readSession, signSession } from "./session";
 import { cleanText, isId, isPhoneId } from "./text";
 import { refillOnDemand } from "./refill";
@@ -120,6 +120,8 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
     const after = Number(new URL(req.url).searchParams.get("after"));
     return json({ items: await feedbackFor(env.DB, phoneId, Number.isInteger(after) && after > 0 ? after : 0) });
   }
+
+  if (pathname === "/api/mine" && req.method === "GET") return json(await mineFor(env.DB, phoneId));
 
   if (pathname === "/api/me" && req.method === "GET") {
     const r = await env.DB.prepare(

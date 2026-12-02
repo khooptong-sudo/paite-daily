@@ -5,7 +5,7 @@ import sw from "../public/sw.js?raw";
 import js from "../public/wotd.js?raw";
 import { call, fakeDeps } from "./helpers";
 
-const get = async (iso: string) => { const r = await call("/api/word-of-day", {}, fakeDeps({ now: () => Date.parse(iso) })); return { r, j: await r.json() as { paite: string; english: string; type: string; date: string } }; };
+const get = async (iso: string) => { const r = await call("/api/word-of-day", {}, fakeDeps({ now: () => Date.parse(iso) })); return { r, j: await r.json() as { paite: string; english: string; type: string; date: string; senses: { text: string; type: string }[] } }; };
 
 describe("/api/word-of-day", () => {
   it("is the same word all IST day, a different one the next day, from the JSON", async () => {
@@ -20,6 +20,7 @@ describe("/api/word-of-day", () => {
     expect(c.j.paite).not.toBe(a.j.paite);
     expect(data.words.some(([p, e, t]) => p === a.j.paite && e === a.j.english && t === a.j.type)).toBe(true);
     for (const k of ["paite", "english", "type", "date"] as const) expect(a.j[k]).toBeTruthy();
+    expect(Array.isArray(a.j.senses) && a.j.senses.length > 0).toBe(true);
   });
 });
 

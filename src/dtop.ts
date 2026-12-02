@@ -19,6 +19,7 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
   ["x", "/same-opposite", "Same & Opposite", "Words that match or contrast"],
   ["x", "/contributors", "Panlate", "The people behind Paite Daily"],
+  ["x", "/write/", "Write", "Write for Laikung Pa'n"],
   ["x", "/paite-daily.apk", "Get the Android app", "Download the app (APK file)"],
 ];
 const NEW: DtopPage[] = ["books"];
@@ -45,5 +46,5 @@ export function dtop(on: DtopPage): string {
   const nav = LINKS.map(([k, href, label]) => `<a href="${href}"${k === on ? ' aria-current="page"' : ""}>${label}${NEW.includes(k) ? '<span class="dtop-new">New</span>' : ""}</a>`).join("")
     + `<details class="dtop-more"><summary${inMore ? ' aria-current="true"' : ""}>More</summary><div class="dtop-pop">${more}</div></details>`;
   const sheet = SHEET.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
-  return `<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main">${nav}</nav><div class="dtop-tools"></div><a class="dtop-cta" href="/write/">Write</a><button type="button" class="dtop-menu" aria-expanded="false" aria-controls="dtop-sheet"><span aria-hidden="true"></span>Menu</button></div><nav class="dtop-sheet" id="dtop-sheet" aria-label="All sections" hidden>${sheet}</nav></header>`;
+  return `<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main">${nav}</nav><div class="dtop-tools"></div><a class="dtop-cta" href="/signin">Sign in</a><button type="button" class="dtop-menu" aria-expanded="false" aria-controls="dtop-sheet"><span aria-hidden="true"></span>Menu</button></div><nav class="dtop-sheet" id="dtop-sheet" aria-label="All sections" hidden>${sheet}</nav></header>`;
 }

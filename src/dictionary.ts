@@ -220,6 +220,22 @@ export async function recordMiss(env: Env, q: string, now: number): Promise<void
   ).bind(f, q.trim().slice(0, MAX_Q), now).run();
 }
 
+/** GET /api/dictionary/all: the whole word list (reviewers' edits applied) for searching offline (public/dict.js). */
+export async function dictionaryAll(env: Env, now: number): Promise<Response> {
+  const edits = await loadEdits(env, now);
+  const keyOf = (r: [string, string, string, string]) => `${r[3] === "p" ? "pck" : "en"}|${fold(r[3] === "p" ? r[0] : r[1])}`;
+  const out: [string, string, string][] = [];
+  for (const r of ENTRIES) if (!edits.has(keyOf(r))) out.push([r[0], r[1], r[2]]);
+  for (const e of edits.values()) {
+    if (e.hidden) continue;
+    for (const s of e.senses) out.push(e.entry.startsWith("pck|") ? [e.head, s.text, s.type ?? ""] : [s.text, e.head, s.type ?? ""]);
+  }
+  let h = edits.size;
+  for (const e of edits.values()) for (const c of JSON.stringify([e.entry, e.head, e.senses, e.hidden])) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const v = `${out.length.toString(36)}-${h.toString(36)}-${String((data as { source?: string }).source ?? "").length.toString(36)}`;
+  return new Response(JSON.stringify({ v, entries: out }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=86400" } });
+}
+
 /** GET /api/dictionary?q=…[&final=1]. "final" (Enter pressed, or the page opened with ?q=) records a miss. */
 export async function dictionaryApi(req: Request, env: Env, now: number, ctx?: ExecutionContext): Promise<Response> {
   const u = new URL(req.url);

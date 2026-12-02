@@ -9,6 +9,9 @@
 
 const CACHE = "paite-daily-v174";
 
+// The whole word list for offline dictionary search (public/dict.js); kept across shell versions.
+const DICT = "paite-dict";
+
 const SHELL = [
   "/",
   "/index.html",
@@ -23,6 +26,7 @@ const SHELL = [
   "/app.js",
   "/askcard.js",
   "/wotd.js",
+  "/dict.js",
   "/play.js",
   "/chat.js",
   "/back.js",
@@ -59,7 +63,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key !== CACHE && key !== DICT).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -72,6 +76,20 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === "/api/dictionary/all") {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response.status === 200) (await caches.open(DICT)).put("/api/dictionary/all", response.clone()).catch(() => {});
+        return response;
+      } catch (error) {
+        const hit = await (await caches.open(DICT)).match("/api/dictionary/all");
+        if (hit) return hit;
+        throw error;
+      }
+    })());
+    return;
+  }
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/review") || url.pathname.startsWith("/admin")) return;
   // A book's PDF is read in byte ranges (206), which a cache cannot store; it and the page pictures
   // (the browser's own cache keeps those) are not for offline copies.

@@ -38,7 +38,7 @@
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="blue">
-<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main"><a href="/" aria-current="page">Today</a><a href="/dictionary">Dictionary</a><a href="/writings">Laikung Pa'n</a><a href="/books">Laibu<span class="dtop-new">New</span></a><details class="dtop-more"><summary>More</summary><div class="dtop-pop"><a href="/proverbs"><b>Pau Upa</b><small>Proverbs and idioms</small></a><a href="/wiki"><b>Paite Wiki</b><small>Paite life and history</small></a><a href="/#chat"><b>Zozam AI</b><small>Chat in Paite and English</small></a><a href="/listen"><b>Aw</b><small>Hear Paite read aloud</small></a><a href="/same-opposite"><b>Same & Opposite</b><small>Words that match or contrast</small></a><a href="/contributors"><b>Panlate</b><small>The people behind Paite Daily</small></a><a href="/paite-daily.apk" class="dtop-app" download><b>Get the Android app</b><small>Download the app (APK file)</small></a></div></details></nav><div class="dtop-tools"></div><a class="dtop-cta" href="/write/">Write</a><button type="button" class="dtop-menu" aria-expanded="false" aria-controls="dtop-sheet"><span aria-hidden="true"></span>Menu</button></div><nav class="dtop-sheet" id="dtop-sheet" aria-label="All sections" hidden><a href="/" aria-current="page"><b>Today</b><small>Today's sentences</small></a><a href="/dictionary"><b>Dictionary</b><small>Paite–English, both ways</small></a><a href="/books"><b>Laibu</b><small>Books to read online</small></a><a href="/writings"><b>Laikung Pa'n</b><small>Articles, poems and notes</small></a><a href="/contributors"><b>Panlate</b><small>Contributors</small></a><a href="/wiki"><b>Paite Wiki</b><small>Ask about Paite life and history</small></a><a href="/#chat"><b>Zozam AI</b><small>Chat in Paite and English</small></a><a href="/proverbs"><b>Paunakte leh Pau Upa / Pau Kulmut</b><small>Proverbs & Idioms</small></a><a href="/same-opposite"><b>Same & Opposite</b><small>Words that mean the same, or the opposite</small></a><a href="/glossary"><b>Paite Kammal Kaihkhawm</b><small>Paite Word List</small></a><a href="/listen"><b>Aw</b><small>Hear Paite read aloud</small></a><a href="/write/"><b>Write</b><small>Write for Laikung Pa'n</small></a></nav></header>
+<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main"><a href="/" aria-current="page">Today</a><a href="/dictionary">Dictionary</a><a href="/writings">Laikung Pa'n</a><a href="/books">Laibu<span class="dtop-new">New</span></a><details class="dtop-more"><summary>More</summary><div class="dtop-pop"><a href="/proverbs"><b>Pau Upa</b><small>Proverbs and idioms</small></a><a href="/wiki"><b>Paite Wiki</b><small>Paite life and history</small></a><a href="/#chat"><b>Zozam AI</b><small>Chat in Paite and English</small></a><a href="/listen"><b>Aw</b><small>Hear Paite read aloud</small></a><a href="/same-opposite"><b>Same & Opposite</b><small>Words that match or contrast</small></a><a href="/contributors"><b>Panlate</b><small>The people behind Paite Daily</small></a><a href="/write/"><b>Write</b><small>Write for Laikung Pa'n</small></a><a href="/paite-daily.apk" class="dtop-app" download><b>Get the Android app</b><small>Download the app (APK file)</small></a></div></details></nav><div class="dtop-tools"></div><a class="dtop-cta" href="/signin">Sign in</a><button type="button" class="dtop-menu" aria-expanded="false" aria-controls="dtop-sheet"><span aria-hidden="true"></span>Menu</button></div><nav class="dtop-sheet" id="dtop-sheet" aria-label="All sections" hidden><a href="/" aria-current="page"><b>Today</b><small>Today's sentences</small></a><a href="/dictionary"><b>Dictionary</b><small>Paite–English, both ways</small></a><a href="/books"><b>Laibu</b><small>Books to read online</small></a><a href="/writings"><b>Laikung Pa'n</b><small>Articles, poems and notes</small></a><a href="/contributors"><b>Panlate</b><small>Contributors</small></a><a href="/wiki"><b>Paite Wiki</b><small>Ask about Paite life and history</small></a><a href="/#chat"><b>Zozam AI</b><small>Chat in Paite and English</small></a><a href="/proverbs"><b>Paunakte leh Pau Upa / Pau Kulmut</b><small>Proverbs & Idioms</small></a><a href="/same-opposite"><b>Same & Opposite</b><small>Words that mean the same, or the opposite</small></a><a href="/glossary"><b>Paite Kammal Kaihkhawm</b><small>Paite Word List</small></a><a href="/listen"><b>Aw</b><small>Hear Paite read aloud</small></a><a href="/write/"><b>Write</b><small>Write for Laikung Pa'n</small></a></nav></header>
 <main>
   <header>
     <h1>Paite Daily</h1>
@@ -110,9 +110,10 @@
     <button type="button" class="primary" id="fb-ok" data-s="gotIt"></button>
   </section>
   <section class="card wotd" id="wotd" aria-labelledby="wotd-h" hidden>
-    <h2 id="wotd-h">Word of the Day</h2>
+    <h2 id="wotd-h">Dictionary · Word of the Day</h2>
     <p class="wotd-word" id="wotd-word"></p>
     <p class="wotd-en" id="wotd-en"></p>
+    <ol class="wotd-senses" id="wotd-senses" hidden></ol><figure class="wotd-ex" id="wotd-ex" hidden><blockquote lang="pck" id="wotd-ex-pai"></blockquote><figcaption id="wotd-ex-en"></figcaption></figure>
     <p class="wotd-src">From the "Paite English Dictionary" app</p>
     <form class="dict" id="dict" role="search" action="/api/dictionary" autocomplete="off">
       <label class="dict-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="dict-q" name="q" maxlength="80" enterkeyhint="search" spellcheck="false" placeholder="Search a word or phrase, Paite or English" aria-label="Search the dictionary, in Paite or English"></label>
@@ -131,23 +132,14 @@
   <section class="card week yourwork" id="yourwork" hidden aria-labelledby="yw-h">
     <div class="week-top"><h2 id="yw-h">Your Work</h2><button type="button" class="share-chip" id="yw-share"><img src="/whatsapp.png" alt="" width="16" height="16" decoding="async">Share</button></div>
     <p class="yw-line" id="week-line" hidden></p>
-    <div class="yw-shawl" id="mypuan" hidden>
-      <p class="yw-sub">Nampuan Liangbat Gat <small>Your woven shawl</small></p>
-      <canvas id="mypuan-c" role="img" aria-label="Your woven shawl"></canvas>
-      <p class="mypuan-note" id="mypuan-note"></p>
-      <details class="more-box fold yw-how">
-        <summary><span>How Your Shawl Is Woven</span><svg class="chat-chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-        <ul class="mypuan-how">
-          <li><b>What it is.</b> A shawl woven from your Paite. Each sentence or word you give, once a reviewer verifies it, adds one thread.</li>
-          <li><b>How it is woven.</b> Your name picks one of three nampuan: Puandum, BA / Siamsin Puan or Ngoutekhelh. The colours are that shawl's own. The order of the bands is yours alone.</li>
-          <li><b>What it does.</b> It grows as you give. At 50 threads the shawl is finished and the next one goes on the loom: BA / Siamsin Puan, then Aksi Puan, the star shawl. Tap Share to post it as your WhatsApp status.</li>
-        </ul>
-      </details>
+    <div class="yw-stats" id="yw-stats" hidden></div>
+    <p class="yw-line" id="yw-streak" hidden></p>
+    <div class="yw-latest" id="yw-latest" hidden>
+      <h3>Your Latest</h3>
+      <ul class="yw-list" id="yw-list"></ul>
+      <button type="button" class="share-chip" id="yw-more" hidden></button>
     </div>
-    <div class="yw-fixed" id="yw-fixed" hidden>
-      <h3>Corrected for You</h3>
-      <ul id="yw-fixed-list"></ul>
-    </div>
+    <div class="yw-acct" id="yw-acct" hidden></div>
   </section>
   <section class="card chat" id="chat" aria-labelledby="chat-h">
     <details class="chat-box" id="chat-box">
@@ -347,7 +339,6 @@
 <script src="/chat.js" defer></script>
 <script src="/footer.js" defer></script>
 <script src="/shawl.js" defer></script>
-<script src="/mypuan.js" defer></script>
 <script src="/hear.js" defer></script>
 <script src="/pwa.js" defer></script>
 <script src="/track.js" defer></script>

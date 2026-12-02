@@ -29,7 +29,7 @@ import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
 import { serveImage } from "./images";
 import { handleBooksPublic } from "./books";
-import { dictionaryApi } from "./dictionary";
+import { dictionaryAll, dictionaryApi } from "./dictionary";
 import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypage";
 
 /** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
@@ -46,7 +46,8 @@ export function createApp(deps: Deps) {
     const { pathname } = new URL(req.url);
     try {
       if (pathname === "/api/event" && req.method === "POST") return await handleEvent(req, env, deps.now());
-      if (pathname === "/api/word-of-day" && req.method === "GET") return wordOfDay(deps.now());
+      if (pathname === "/api/word-of-day" && req.method === "GET") return await wordOfDay(env, deps.now());
+      if (pathname === "/api/dictionary/all" && req.method === "GET") return await dictionaryAll(env, deps.now());
       if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env, deps.now(), ctx);
       if ((pathname === "/dictionary" || pathname === "/dictionary/") && req.method === "GET") return await dictionaryHome(req, env, deps.now(), ctx);
       if (pathname.startsWith("/dictionary/") && req.method === "GET" && pathname.length < 400) return await dictionaryWord(req, env, pathname.slice("/dictionary/".length), deps.now(), ctx);

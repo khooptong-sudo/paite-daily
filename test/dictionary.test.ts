@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { didYouMean, entryByKey, fold, looksEnglish, lookupWord, searchDictionary, slugOf, wordsMeaning } from "../src/dictionary";
 import data from "../src/dictionary.json";
+import dictJs from "../public/dict.js?raw";
 import { hasWord, wikiFor } from "../src/dictionaryextras";
 import { forgetEdits, isMessy, parseSenses } from "../src/dictionaryedits";
 import { addSentences, call, fakeDeps, session } from "./helpers";
@@ -238,5 +239,24 @@ describe("fixing the dictionary", () => {
     expect((await rpost("/review/api/dictionary/misses/add", { q: "Zawlkhawm", paite: "Zawlkhawm", english: "gathering of friends" })).status).toBe(200);
     expect(await env.DB.prepare("SELECT english, source, reviewed_by FROM glossary WHERE paite = 'Zawlkhawm'").first()).toEqual({ english: "gathering of friends", source: "contributed", reviewed_by: "rev@example.org" });
     expect((await env.DB.prepare("SELECT done FROM dictionary_misses WHERE q = 'zawlkhawm'").first<{ done: number }>())!.done).toBe(1);
+  });
+});
+
+describe("offline word list", () => {
+  it("GET /api/dictionary/all returns the whole list", async () => {
+    const r = await call("/api/dictionary/all", {}, deps());
+    expect(r.headers.get("cache-control")).toBe("public, max-age=86400");
+    const d = (await r.json()) as { v: string; entries: string[][] };
+    expect(d.v).toBeTruthy();
+    expect(d.entries.length).toBeGreaterThan(20000);
+    expect(d.entries[0]).toHaveLength(3);
+  });
+  it("public/dict.js folds and slugs like the server", async () => {
+    const src = dictJs;
+    const f = src.match(/const fold = (.*);\n/)![1], s = src.match(/const slugOf = (.*);\n/)![1];
+    const js = new Function(`const fold = ${f}; const slugOf = ${s}; return { fold, slugOf };`)() as { fold: (x: string) => string; slugOf: (x: string) => string };
+    const sample = rows.filter((_, i) => i % 1100 === 0).map((r) => r[0]).concat(["Pa'n", "  Ká’n  hong ", "Tu’n leh", "Éclair-ish", "ṭhal", "a`b"]);
+    expect(sample.length).toBeGreaterThanOrEqual(20);
+    for (const w of sample) { expect(js.fold(w)).toBe(fold(w)); expect(js.slugOf(w)).toBe(slugOf(w)); }
   });
 });

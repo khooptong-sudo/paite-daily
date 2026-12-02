@@ -162,7 +162,7 @@ body.blue:not(.cp) main > a.pan:not([download]) { display: none !important; }
 body.blue:not(.cp) main > a.pan[download], body.blue:not(.cp) main > #install-app { display: none !important; }
 .dtop-pop .dtop-app { margin-top: 6px; border-top: 1px solid var(--line) !important; border-radius: 0 0 12px 12px !important; padding-top: 14px !important; }
 /* Same space between every section. */
-body.blue:not(.cp) main > .lp-band, body.blue:not(.cp) main > .dt-explore { margin-top: 96px !important; }
+body.blue:not(.cp) main > .lp-band, body.blue:not(.cp) main > .dt-explore { margin-top: 36px !important; }
 /* The contents links: quieter, one line each, in two even columns. */
 body.blue:not(.cp) main > a.pan { grid-column: span 6; align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; padding: 18px 0; }
 body.blue:not(.cp) main > a.pan:nth-of-type(odd):last-of-type { grid-column: span 6; }

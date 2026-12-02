@@ -122,13 +122,72 @@
     if (page) history.replaceState(null, "", q ? `/dictionary?q=${encodeURIComponent(q)}` : "/dictionary");
     if (!q) { list.replaceChildren(); status.textContent = ""; if (add) add.hidden = true; showRecent(); return; }
     status.textContent = "Searching…";
+    if (navigator.onLine === false) return offline(q, me);
     try {
       const r = await fetch(`/api/dictionary?q=${encodeURIComponent(q)}${final ? "&final=1" : ""}`);
       const d = await r.json();
       if (me === seq) show(q, d.words || [], d.sentences || [], !!d.english, d.suggest || []);
       if (final) remember(q);
-    } catch { if (me === seq) status.textContent = "The dictionary could not be reached. Try again."; }
+      keepList();
+    } catch { if (!(await offline(q, me)) && me === seq) status.textContent = "The dictionary could not be reached. Try again."; }
   }
+
+  // The whole word list, kept on this phone (cache "paite-dict", also filled by the service worker) so the
+  // search still works with no signal. Fetched once, after the first online search; never on every page load.
+  const DICT = "paite-dict", ALL = "/api/dictionary/all";
+  let all = null, kept = false;
+  const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’‘`ʼ\-]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const slugOf = (s) => fold(s).replace(/ /g, "-");
+  function keepList() {
+    if (kept || !window.caches || (navigator.connection && navigator.connection.saveData)) return;
+    kept = true;
+    const go = async () => {
+      try {
+        const c = await caches.open(DICT);
+        if (await c.match(ALL)) return;
+        const r = await fetch(ALL);
+        if (r.ok) await c.put(ALL, r.clone());
+      } catch { kept = false; }
+    };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else setTimeout(go, 3000);
+  }
+  async function stored() {
+    if (all) return all;
+    try {
+      const hit = window.caches && (await (await caches.open(DICT)).match(ALL));
+      if (!hit) return null;
+      const rows = (await hit.json()).entries;
+      all = rows.map((r) => ({ p: fold(r[0]), e: fold(r[1]), r }));
+    } catch { return null; }
+    return all;
+  }
+  /** Searches the saved list: Paite words starting with the search (exact first), English meanings with it as a whole word. */
+  function localSearch(rows, raw) {
+    const q = fold(raw.slice(0, 80));
+    if (!q) return [];
+    const got = new Map();
+    for (const x of rows) {
+      const rank = x.p === q ? 0 : x.p.startsWith(q) ? 1 : (" " + x.e + " ").includes(" " + q + " ") ? 2 : -1;
+      if (rank < 0) continue;
+      const key = fold(x.r[0]);
+      let g = got.get(key);
+      if (!g) got.set(key, g = { rank, w: { head: x.r[0], lang: "pck", slug: slugOf(x.r[0]), senses: [], from: "dictionary" } });
+      else if (rank < g.rank) g.rank = rank;
+      g.w.senses.push({ text: x.r[1], type: x.r[2] || null });
+    }
+    return [...got.values()].sort((a, b) => a.rank - b.rank || a.w.head.length - b.w.head.length).slice(0, 20).map((g) => g.w);
+  }
+  async function offline(q, me) {
+    const rows = await stored();
+    if (me !== seq) return true;
+    if (!rows) { status.textContent = "You're offline. Search the dictionary once with signal and it will work offline next time."; return true; }
+    if (add) add.hidden = true;
+    show(q, localSearch(rows, q), [], false, null);
+    status.textContent = "Offline: showing the saved dictionary" + " · " + status.textContent;
+    return true;
+  }
+  window.paiteDictLocal = { fold, slugOf, localSearch };
+  if (page) window.addEventListener("load", keepList);
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => search(false), 220); });
   form.addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(timer); search(true); });
   input.addEventListener("keydown", (e) => { if (e.key === "Escape") { input.value = ""; search(false); } });

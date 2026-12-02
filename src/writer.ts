@@ -1,6 +1,7 @@
 import { hashIp, mail } from "./apply";
 import { ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, SESSION_MS, hex, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
 import { uploadImage } from "./images";
+import { readSession } from "./session";
 import { cleanText } from "./text";
 import { json, type Deps, type Env } from "./types";
 import { handleWriterPieces, limited, note, slugify, type Writer } from "./writings";
@@ -205,6 +206,17 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
     if (hon !== null && hon !== "Pu" && hon !== "Pi") return json({ error: "bad_request", message: "Title must be Pu, Pi or none." }, 400);
     await env.DB.prepare("UPDATE writers SET name = ?2, bio = ?3, honorific = ?4 WHERE id = ?1").bind(w.id, name, bio, hon).run();
     return json({ ok: true });
+  }
+  // Phones this account holds. The first one linked is the account's home phone.
+  if (sub === "/phone") {
+    const first = () => env.DB.prepare("SELECT phone_id FROM writer_phones WHERE writer_id = ?1 ORDER BY linked_at, phone_id LIMIT 1").bind(w.id).first<{ phone_id: string }>();
+    if (req.method === "GET") return json({ phoneId: (await first())?.phone_id ?? null });
+    if (req.method === "POST") {
+      const held = await readSession(req.headers.get("X-Session"), now, env.SESSION_SECRET);
+      if (typeof b.phoneId !== "string" || !held || held !== b.phoneId) return json({ error: "forbidden" }, 403);
+      await env.DB.prepare("INSERT OR IGNORE INTO writer_phones (phone_id, writer_id, linked_at) VALUES (?1, ?2, ?3)").bind(held, w.id, now).run();
+      return json({ ok: true, phoneId: (await first())?.phone_id ?? held });
+    }
   }
   if (sub === "/img" && req.method === "POST") return await uploadImage(req, env, `w:${w.id}`, now);
   if (sub === "/avatar" && req.method === "POST") {

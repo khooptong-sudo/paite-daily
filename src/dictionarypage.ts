@@ -102,6 +102,7 @@ export async function dictionaryHome(req: Request, env: Env, now: number, ctx?: 
 <main class="dict-main">
 <section class="card dict-card">${form}</section>
 ${addForm(q, missing, looksEnglish(q), true)}
+<p class="dict-credit">Works offline after your first search.</p>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
 </main>`, { noindex: !!q, sitekey: env.TURNSTILE_SITE_KEY }));
 }
