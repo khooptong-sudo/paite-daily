@@ -31,7 +31,8 @@
 
   const status = (msg, ok = false) => { $("status").innerHTML = msg; $("status").className = "status " + (ok ? "ok" : msg ? "err" : ""); };
   const todayKey = () => "count:" + new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
-  const showToday = () => { const n = store.get(todayKey(), 0); $("today").textContent = n ? `🔥 ${n} ${t("today")}` : ""; };
+  // Today's count is still kept on the phone (week and milestone logic read it); the header no longer shows it.
+  const showToday = () => {};
 
   // Defined before the deferred Turnstile script runs (this file is a plain script at the end of <body>).
   // Both scripts are deferred and Turnstile comes first, so it may already be here.
@@ -399,9 +400,7 @@
       const r = await api("/api/me");
       if (!r.ok) return;
       const me = await r.json();
-      $("badge").textContent = me.badge || ""; $("badge").hidden = !me.badge;
-      $("streak").textContent = `${me.streak} days in a row`; $("streak").hidden = !(me.streak >= 2);
-      showCounts(me);
+      $("badge").textContent = me.badge || ""; $("badge").hidden = !me.badge;      showCounts(me);
       // mypuan.js weaves the personal shawl from these counts.
       document.dispatchEvent(new CustomEvent("paite:me", { detail: me }));
     } catch {}

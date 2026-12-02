@@ -7,6 +7,7 @@ export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "c
 
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
+  ["dictionary", "/dictionary", "Dictionary"],
   ["proverbs", "/proverbs", "Pau Upa"],
   ["wiki", "/wiki", "Paite Wiki"],
   ["writings", "/writings", "Laikung Pa'n"],

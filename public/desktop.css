@@ -7,11 +7,11 @@
   background: color-mix(in srgb, var(--bg) 52%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
 .dtop-in { max-width: 1240px; margin: 0 auto; padding: 0 48px; height: 68px; display: flex; align-items: center; gap: 36px; }
 .blue .dtop .dtop-mark { font: 600 .8rem/1 var(--body); letter-spacing: .32em; text-transform: uppercase; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
-.dtop-nav { display: flex; gap: 26px; flex: 1 1 auto; min-width: 0; }
+.dtop-nav { display: flex; gap: 20px; flex: 1 1 auto; min-width: 0; }
 .blue .dtop .dtop-nav a { padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted) !important; text-decoration: none; font: 500 .875rem/1 var(--body); white-space: nowrap; transition: color .15s, border-color .15s; }
 .blue .dtop .dtop-nav a:hover { color: var(--fg) !important; }
 .blue .dtop .dtop-nav a[aria-current] { color: var(--fg) !important; border-bottom-color: var(--fg); }
-.dtop-find { display: flex; align-items: center; gap: 8px; height: 40px; width: 220px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.dtop-find { display: flex; align-items: center; gap: 8px; height: 40px; width: 200px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
 .dtop-find:focus-within { border-color: var(--hair); }
 .dtop-find svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
 .blue .dtop-find input[type=search] { flex: 1; min-width: 0; height: auto; min-height: 0; border: 0 !important; padding: 0; background: transparent; box-shadow: none !important; outline: 0; font: 400 .875rem/1 var(--body); color: var(--fg); }
@@ -22,8 +22,8 @@
 .dtop .dtop-cta { display: inline-flex; }
 .blue .dtop .dtop-cta { height: 40px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--fg); color: var(--bg) !important; font: 600 .875rem/1 var(--body); text-decoration: none; white-space: nowrap; }
 .blue .dtop .dtop-cta:hover { opacity: .88; }
-@media (max-width: 1280px) { .dtop-find { width: 170px; } .dtop-in { gap: 24px; padding-inline: 32px; } .dtop-nav { gap: 20px; } }
-@media (max-width: 1120px) { .dtop-find { display: none; } }
+@media (max-width: 1280px) { .dtop-find { width: 160px; } .dtop-in { gap: 22px; padding-inline: 32px; } .dtop-nav { gap: 16px; } }
+@media (max-width: 1200px) { .dtop-find { display: none; } }
 /* The phone header's own wordmark: the top bar has it now. */
 body.blue:not(.cp) main > header h1, body.blue:not(.cp) main > header .hdr-links { display: none; }
 
@@ -45,7 +45,7 @@ body.blue:not(.cp) { padding-inline: 16px; }
 body.blue:not(.cp) main { max-width: 1240px; padding: 40px 48px 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 32px; row-gap: 28px; align-items: start; grid-auto-flow: row dense; }
 body.blue:not(.cp) main > * { grid-column: 1 / -1; min-width: 0; }
 body.blue:not(.cp) main > header { padding-bottom: 0; justify-content: flex-start; }
-body.blue:not(.cp) main > header:not(:has(.streak:not(:empty))) { display: none; }
+body.blue:not(.cp) main > header:not(:has(.badge:not([hidden]))) { display: none; }
 /* Today: the sentence is the hero on the left; goal, contributor, word and news make a rail. */
 /* desk.js moves the sentence, feedback and Your Work into .dt-left and the goal, contributor, word and
    news into .dt-rail: two columns that each stack on their own, so neither leaves a gap in the other. */

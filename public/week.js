@@ -1,10 +1,10 @@
-// Your Work, on the front page: the streak and the last seven days in one line, the list of lines a
+// Your Work, on the front page: the last seven days in one line, the list of lines a
 // reviewer corrected for you, and (as a fallback for the card's Share chip) a 1080 x 1920 week card.
 // Hidden until there is something to show; mypuan.js draws the shawl and owns the Share click.
 (() => {
   const card = document.getElementById("yourwork");
   if (!card) return;
-  let w = null, streak = 0;
+  let w = null;
   // Share draws the shawl or, without one, the week card: hide it when there is neither.
   const ywShow = () => {
     const y = document.getElementById("yourwork"), on = (i) => !document.getElementById(i).hidden;
@@ -15,7 +15,6 @@
   const line = () => `${w.sent} sent · ${w.verified} verified · ${w.words} words` + (w.rank ? ` · #${w.rank} this week` : "");
   const show = () => {
     const parts = [];
-    if (streak >= 2) parts.push(`${streak} days in a row`);
     if (w && w.sent > 0) parts.push("This week: " + line());
     const el = document.getElementById("week-line");
     el.textContent = parts.join(" · "); el.hidden = !parts.length;
@@ -34,7 +33,6 @@
     } catch {}
   }
   ready();
-  document.addEventListener("paite:me", (e) => { streak = e.detail.streak || 0; show(); });
   // Corrected for You: the newest three corrections, built with textContent only.
   document.addEventListener("paite:feedback", (e) => {
     const items = (e.detail || []).filter((i) => (i.result === "fixed" || i.result === "other") && i.corrected).sort((a, b) => b.reviewId - a.reviewId).slice(0, 3);
