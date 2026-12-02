@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=161" defer></script>
+<script src="/segmented.js?v=162" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="blue">
@@ -114,6 +114,11 @@
     <p class="wotd-word" id="wotd-word"></p>
     <p class="wotd-en" id="wotd-en"></p>
     <p class="wotd-src">From the "Paite English Dictionary" app</p>
+    <form class="dict" id="dict" role="search" action="/api/dictionary" autocomplete="off">
+      <label class="dict-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="dict-q" name="q" maxlength="80" enterkeyhint="search" spellcheck="false" placeholder="Search the dictionary in Paite or English" aria-label="Search the dictionary, in Paite or English"></label>
+      <p class="dict-status" id="dict-status" role="status" aria-live="polite"></p>
+      <ul class="dict-list" id="dict-list"></ul>
+    </form>
   </section>
   <section class="card whatsnew" id="whatsnew" hidden aria-label="What's New">
     <details>

@@ -29,6 +29,7 @@ import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
 import { serveImage } from "./images";
 import { handleBooksPublic } from "./books";
+import { dictionaryApi } from "./dictionary";
 
 export function createApp(deps: Deps) {
   return async (req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
@@ -36,6 +37,7 @@ export function createApp(deps: Deps) {
     try {
       if (pathname === "/api/event" && req.method === "POST") return await handleEvent(req, env, deps.now());
       if (pathname === "/api/word-of-day" && req.method === "GET") return wordOfDay(deps.now());
+      if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env);
       if (pathname === "/glossary") { const xs = await getGlossary(env); return new Response(renderGlossary(xs, await getWordExtras(env, xs, deps.now()), Number(new URL(req.url).searchParams.get("w")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); }
       if (pathname === "/proverbs") return new Response(renderProverbs(await getProverbs(env), env.TURNSTILE_SITE_KEY, Number(new URL(req.url).searchParams.get("s")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (pathname === "/proverbs.json") return new Response(proverbsJson(await getProverbs(env)), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });

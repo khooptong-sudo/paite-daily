@@ -113,6 +113,23 @@ button.pan { font: inherit; text-align: left; cursor: pointer; color: var(--fg);
 .wotd-en { margin: 0; font-style: italic; font-size: .95rem; color: var(--muted); }
 .blue .wotd-en { font: italic 400 1.1rem/1.25 var(--italic); }
 .wotd-src { margin: 0; font-size: .75rem; color: var(--muted); }
+/* The dictionary search under the Word of the Day. */
+.dict { display: grid; gap: 8px; margin: 10px 0 0; }
+.dict-box { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; }
+.dict-box:focus-within { border-color: var(--fg); }
+.dict-box svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
+.dict .dict-box input { flex: 1; min-width: 0; width: auto; margin: 0; padding: 10px 0; border: 0 !important; outline: 0; box-shadow: none !important; background: transparent !important; color: var(--fg); font: inherit; font-size: 16px; }
+.dict-status { margin: 0; font-size: .75rem; color: var(--muted); }
+.dict-status:empty { display: none; }
+.dict-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
+.dict-list:empty { display: none; }
+.dict-item { padding: 9px 2px; border-top: 1px solid var(--line); }
+.dict-item:first-child { border-top: 0; }
+.dict-paite { margin: 0; font-weight: 600; font-size: 1rem; line-height: 1.3; }
+.dict-en { margin: 2px 0 0; font-size: .9rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.dict-type { font-size: .72rem; font-style: italic; }
+.dict-tag { font-size: .68rem; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); }
+.dict-note { margin: 3px 0 0; font-size: .8rem; color: var(--muted); }
 /* Community goal: shared by the front page and Panlate. */
 .goal { display: grid; gap: 6px; font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .goal b { color: var(--fg); }

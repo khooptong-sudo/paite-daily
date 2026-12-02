@@ -58,13 +58,13 @@ async function pageWebp(doc, n, tall = 1600) {
   return blob && blob.type === "image/webp" ? blob : null;
 }
 /** Make the reader's page pictures, skipping pages that have one. Returns true when every page has one. */
-async function makePictures(id, doc, status, bar, isRunning = () => true) {
+async function makePictures(id, doc, status, bar, isRunning = () => true, onCount = () => {}) {
   const st = await api(`/pictures?id=${id}`);
   if (!st.ok) { status.textContent = say(st); return false; }
   const pages = st.data.pages, have = new Set(st.data.have);
   for (let n = 1; n <= pages && isRunning(); n++) {
     if (have.has(n)) continue;
-    status.textContent = `Making page pictures for quick reading: page ${n} of ${pages} (${Math.round((have.size / pages) * 100)}%)…`;
+    status.textContent = `Making page pictures · page ${n} of ${pages} · ${Math.round((have.size / pages) * 100)}%`;
     let r = null;
     for (let tries = 0; tries < 3 && !(r && r.ok); tries++) {
       try { const pic = await pageWebp(doc, n); r = pic ? await api(`/picture?id=${id}&n=${n}`, undefined, pic) : { ok: false, status: 0, data: { error: "This browser cannot make WebP pictures. Use Chrome, Edge or Firefox." } }; }
@@ -73,6 +73,7 @@ async function makePictures(id, doc, status, bar, isRunning = () => true) {
     }
     if (!r.ok) { status.textContent = `Pictures stopped at page ${n}: ${say(r)}`; return false; }
     have.add(n);
+    onCount(have.size);
     if (bar) bar.value = Math.round((have.size / pages) * 100);
   }
   return have.size >= pages;
@@ -213,62 +214,131 @@ function aiReader(box, id, doc, slug) {
   box.append(wrap);
 }
 
-/** Books already added: go on reading the pages of a scanned one, or open the preview. */
+/** Books already added: one card each, with what is done and what can be done next. */
+const LIST_CSS = `
+.bl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:12px}
+.bl-item{display:grid;grid-template-columns:60px minmax(0,1fr);gap:16px;padding:16px;border:1px solid var(--line,#e3ddd0);border-radius:14px}
+.bl-cover{width:60px;height:80px;border-radius:2px 6px 6px 2px;overflow:hidden;background:#efe8da;box-shadow:inset 3px 0 4px -2px rgba(0,0,0,.25),0 4px 10px rgba(30,22,12,.16)}
+.bl-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.bl-body{min-width:0;display:grid;gap:10px;align-content:start}
+.bl-head h4{margin:0;font-size:1rem;font-weight:600;line-height:1.3}
+.bl-head p{margin:2px 0 0;font-size:.82rem;color:var(--muted,#6b6459)}
+.bl-chips{display:flex;flex-wrap:wrap;gap:6px}
+.bl-chip{font-size:.74rem;line-height:1.5;padding:1px 9px;border-radius:999px;background:rgba(127,127,127,.12);color:var(--muted,#6b6459);white-space:nowrap}
+.bl-chip.ok{background:rgba(61,154,69,.14);color:#3d9a45}
+.bl-chip.warn{background:rgba(199,134,27,.15);color:#c7861b}
+.bl-actions{display:flex;flex-wrap:wrap;gap:6px}
+.bl .bl-btn{width:auto!important;min-width:0!important;max-width:none!important;min-height:0!important;height:auto!important;flex:none!important;margin:0!important;padding:6px 12px!important;font:inherit;font-size:.8rem!important;line-height:1.25!important;border-radius:8px!important;border:1px solid var(--line,#d9d2c3);background:transparent;color:inherit;text-decoration:none;cursor:pointer;display:inline-flex!important;align-items:center;box-shadow:none;writing-mode:horizontal-tb;white-space:nowrap}
+.bl .bl-btn::before,.bl .bl-btn::after{content:none!important;display:none!important}
+.bl .bl-btn:hover:not(:disabled){background:rgba(127,127,127,.1)}
+.bl .bl-btn.primary{background:var(--fg,#1d1a16)!important;color:var(--bg,#fff)!important;border-color:var(--fg,#1d1a16)!important}
+.bl .bl-btn.primary:hover:not(:disabled){opacity:.88;background:var(--fg,#1d1a16)}
+.bl .bl-btn:disabled{opacity:.45;cursor:default}
+.bl-job{display:grid;gap:6px;padding:10px 12px;border-radius:10px;background:rgba(127,127,127,.08)}
+.bl-job[hidden]{display:none}
+.bl-job-top{display:flex;align-items:center;gap:10px}
+.bl-job progress{flex:1;width:auto;height:6px;margin:0;-webkit-appearance:none;appearance:none;border:0;border-radius:3px;overflow:hidden;background:rgba(127,127,127,.2)}
+.bl-job progress::-webkit-progress-bar{background:rgba(127,127,127,.2)}
+.bl-job progress::-webkit-progress-value{background:var(--fg,#1d1a16);border-radius:3px}
+.bl-job progress::-moz-progress-bar{background:var(--fg,#1d1a16)}
+.bl-job p{margin:0;font-size:.78rem;color:var(--muted,#6b6459);font-variant-numeric:tabular-nums}
+@media (max-width:520px){.bl-item{grid-template-columns:1fr}.bl-cover{display:none}}`;
+function chip(text, kind) { return el("span", { class: `bl-chip${kind ? ` ${kind}` : ""}`, text }); }
+function btn(text, onClick, primary) { return el("button", { type: "button", class: `bl-btn${primary ? " primary" : ""}`, text, on: { click: onClick } }); }
+
 async function list(box) {
   const r = await api("/list");
   if (!r.ok || !r.data.books || !r.data.books.length) return;
-  const ul = el("ul", { class: "booklist" });
-  for (const b of r.data.books) {
-    const li = el("li", null, el("b", { text: b.title }), el("span", { class: "meta", text: ` ${b.author} · ${b.pages} pages · ${b.status === "ready" ? `source ${b.sourceStatus || "?"}` : "upload not finished"} · text on ${b.pagesDone} of ${b.pages} pages` }));
-    if (b.status === "ready") li.append(" ", el("a", { href: `/books/${b.slug}`, target: "_blank", rel: "noopener", text: "Preview" }));
-    // Draw the shelf cover again from the book's first printed page (for a spread PDF, the left half).
-    if (b.status === "ready") li.append(" ", el("button", { type: "button", text: "Remake Cover", on: { click: async (e) => {
+  if (!document.getElementById("bl-css")) document.head.append(el("style", { id: "bl-css", text: LIST_CSS }));
+  const ul = el("ul", { class: "bl" });
+  for (const b of r.data.books) ul.append(card(b));
+  box.append(el("h3", { text: "Books Added" }), ul);
+}
+
+function card(b) {
+  const ready = b.status === "ready";
+  const li = el("li", { class: "bl-item" });
+  const cover = el("div", { class: "bl-cover" });
+  if (ready && b.has_cover) cover.append(el("img", { src: `/books/${b.slug}/cover`, alt: "", loading: "lazy" }));
+
+  // What is done: review, text, pictures, downloads.
+  const chips = el("div", { class: "bl-chips" });
+  const picChip = chip(""), dlChip = chip("");
+  const showPics = () => { picChip.textContent = `Pictures ${b.pictures}/${b.pages}`; picChip.className = `bl-chip ${b.pictures >= b.pages ? "ok" : "warn"}`; };
+  const showDl = () => { dlChip.textContent = b.downloadable ? "Download on" : "Download off"; dlChip.className = `bl-chip${b.downloadable ? " ok" : ""}`; };
+  if (!ready) chips.append(chip("Upload not finished", "warn"));
+  else {
+    const s = b.sourceStatus;
+    chips.append(chip(s === "approved" ? "Approved" : s === "pending" ? "Waiting for review" : s === "rejected" ? "Rejected" : "No source", s === "approved" ? "ok" : "warn"));
+    chips.append(chip(`Text ${b.pagesDone}/${b.pages}`, b.pagesDone >= b.pages ? "ok" : "warn"));
+    showPics(); showDl();
+    chips.append(picChip, dlChip);
+  }
+
+  // A job in progress (making pictures): a slim bar with Pause beside it, and one line of text.
+  const bar = el("progress", { max: "100", value: "0" });
+  const status = el("p", { role: "status" });
+  const top = el("div", { class: "bl-job-top" }, bar);
+  const job = el("div", { class: "bl-job", hidden: true }, top, status);
+
+  const actions = el("div", { class: "bl-actions" });
+  if (ready) {
+    if (b.pictures < b.pages) {
+      const make = btn(b.pictures ? "Continue page pictures" : "Make page pictures", async () => {
+        make.disabled = true; job.hidden = false; status.textContent = "Opening the PDF…";
+        bar.value = Math.round((b.pictures / b.pages) * 100);
+        let running = true;
+        const pause = btn("Pause", () => { running = false; pause.disabled = true; status.textContent = "Pausing after this page…"; });
+        top.append(pause);
+        try {
+          // The whole PDF comes down once (big parts), then every page is drawn from it.
+          const d = await pdfjs.getDocument({ url: `/books/${b.slug}/file`, rangeChunkSize: 8 << 20, ...OPTS }).promise;
+          const all = await makePictures(b.id, d, status, bar, () => running, (n) => { b.pictures = n; showPics(); });
+          if (all) { status.textContent = "Done. Every page has its picture, so the book opens at once."; make.remove(); }
+          else { if (!running) status.textContent = "Paused. Continue any time; finished pages are kept."; make.disabled = false; make.textContent = "Continue page pictures"; }
+        } catch { status.textContent = "The PDF could not be opened."; make.disabled = false; }
+        pause.remove();
+      }, true);
+      actions.append(make);
+    }
+    actions.append(el("a", { class: "bl-btn", href: `/books/${b.slug}`, target: "_blank", rel: "noopener", text: "Preview" }));
+    // Draw the shelf cover again from a chosen printed page (for a spread PDF, half of a PDF page).
+    const coverBtn = btn("Remake cover", async () => {
       const total = b.spreads ? b.pages * 2 : b.pages;
       const asked = window.prompt(`Which page is the cover? Type its number as the reader shows it (1 to ${total}).`, "1");
       if (asked === null) return;
       const at = Math.trunc(Number(asked));
       if (!(at >= 1 && at <= total)) { window.alert(`Type a page number from 1 to ${total}.`); return; }
-      const btn = e.target; btn.disabled = true; btn.textContent = "Drawing the cover…";
+      coverBtn.disabled = true; coverBtn.textContent = "Drawing…";
       try {
         const d = await pdfjs.getDocument({ url: `/books/${b.slug}/file`, disableAutoFetch: true, disableStream: true, ...OPTS }).promise;
-        const cover = await coverWebp(d, !!b.spreads, at);
-        const r = cover ? await api(`/cover?id=${b.id}`, undefined, cover) : { ok: false, data: {} };
-        btn.textContent = r.ok ? "Cover remade" : "Could not save the cover";
-      } catch { btn.textContent = "Could not draw the cover"; }
-      btn.disabled = false;
-    } } }));
-    if (b.status === "ready") {
-      // Page pictures make the book open at once; a book added before them can have them made here.
-      const pics = el("span", { class: "meta", text: ` · pictures for ${b.pictures} of ${b.pages} pages` });
-      li.append(pics);
-      if (b.pictures < b.pages) li.append(" ", el("button", { type: "button", text: b.pictures ? "Go on making page pictures" : "Make page pictures", on: { click: async (e) => {
-        const btn = e.target; btn.disabled = true;
-        const bar = el("progress", { max: "100", value: String(Math.round((b.pictures / b.pages) * 100)) });
-        const status = el("p", { class: "meta", role: "status", text: "Opening the PDF…" });
-        let running = true;
-        const stop = el("button", { type: "button", text: "Pause", on: { click: () => { running = false; stop.disabled = true; status.textContent = "Pausing after this page…"; } } });
-        li.append(el("div", { class: "bookai" }, bar, " ", stop, status));
-        try {
-          // The whole PDF comes down once (big parts), then every page is drawn from it.
-          const d = await pdfjs.getDocument({ url: `/books/${b.slug}/file`, rangeChunkSize: 8 << 20, ...OPTS }).promise;
-          const all = await makePictures(b.id, d, status, bar, () => running);
-          status.textContent = all ? "Every page has its picture. The book now opens at once." : running ? status.textContent : "Paused. Press the button to go on.";
-          if (all) { btn.remove(); stop.remove(); } else { btn.disabled = false; btn.textContent = "Go on making page pictures"; stop.remove(); }
-        } catch { status.textContent = "The PDF could not be opened."; btn.disabled = false; stop.remove(); }
-      } } }));
-      li.append(" ", el("button", { type: "button", text: b.downloadable ? "Stop downloads" : "Allow download", on: { click: async (e) => {
-        const btn = e.target, on = !b.downloadable;
-        if (on && !window.confirm("Allow anyone to download this book's PDF? Only do this if the author agreed.")) return;
-        btn.disabled = true;
-        const r = await api("/download", { id: b.id, on });
-        if (r.ok) { b.downloadable = on ? 1 : 0; btn.textContent = on ? "Stop downloads" : "Allow download"; } else window.alert(say(r));
-        btn.disabled = false;
-      } } }));
+        const c = await coverWebp(d, !!b.spreads, at);
+        const res = c ? await api(`/cover?id=${b.id}`, undefined, c) : { ok: false, data: {} };
+        if (res.ok) { cover.replaceChildren(el("img", { src: `/books/${b.slug}/cover?t=${Date.now()}`, alt: "" })); coverBtn.textContent = "Remake cover"; }
+        else coverBtn.textContent = "Could not save";
+      } catch { coverBtn.textContent = "Could not draw"; }
+      coverBtn.disabled = false;
+    });
+    const dlBtn = btn(b.downloadable ? "Turn off download" : "Allow download", async () => {
+      const on = !b.downloadable;
+      if (on && !window.confirm("Allow anyone to download this book's PDF? Only do this if the author agreed.")) return;
+      dlBtn.disabled = true;
+      const res = await api("/download", { id: b.id, on });
+      if (res.ok) { b.downloadable = on ? 1 : 0; dlBtn.textContent = on ? "Turn off download" : "Allow download"; showDl(); } else window.alert(say(res));
+      dlBtn.disabled = false;
+    });
+    actions.append(coverBtn, dlBtn);
+    if (b.scanned && b.pagesDone < b.pages && (b.sourceStatus === "pending" || b.sourceStatus === "approved")) {
+      const ai = btn("Continue AI reading", () => { ai.remove(); aiReader(body, b.id, null, b.slug); });
+      actions.append(ai);
     }
-    if (b.status === "ready" && b.scanned && b.pagesDone < b.pages && (b.sourceStatus === "pending" || b.sourceStatus === "approved")) li.append(" ", el("button", { type: "button", text: "Go on with the AI", on: { click: (e) => { e.target.remove(); aiReader(li, b.id, null, b.slug); } } }));
-    ul.append(li);
   }
-  box.append(el("h3", { text: "Books Added" }), ul);
+
+  const body = el("div", { class: "bl-body" },
+    el("div", { class: "bl-head" }, el("h4", { text: b.title }), el("p", { text: `${b.author} · ${b.pages} pages` })),
+    chips, actions, job);
+  li.append(cover, body);
+  return li;
 }
 
 const me = document.querySelector('script[src^="/review/books-upload.js"]');
