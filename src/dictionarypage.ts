@@ -34,14 +34,14 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=170">
+<link rel="stylesheet" href="/dictionary.css?v=171">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
 <div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=170" defer></script>
+<script src="/dict.js?v=171" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
