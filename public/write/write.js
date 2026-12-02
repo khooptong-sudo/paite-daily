@@ -112,7 +112,9 @@
       form = el("form", { on: { submit: async (e) => {
         e.preventDefault();
         await call("link", { email: email.value.trim(), purpose: "reset" });
-        say("If that email has an account, a link to choose a new password is on its way.");
+        // The same words whether or not the address has an account (accounts stay private), plus the way forward for anyone without one.
+        say("If there's an account for this address, a link to choose a new password is on its way. No account yet? Create one below. Reviewers: reset your password on the reviewer sign-in page.");
+        if (!form.querySelector(".no-acct")) form.append(el("p", { class: "no-acct" }, el("a", { href: "/write/?mode=up", text: "Create an account →" })));
       } } }, field("Email", email), el("div", { class: "actions" }, el("button", { type: "submit", class: "primary", text: "Send Reset Link" })));
     }
     card.append(tabs, form);
