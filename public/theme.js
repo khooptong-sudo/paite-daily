@@ -32,3 +32,12 @@
   s.src = "/christmas.js"; s.defer = true;
   document.head.append(s);
 })();
+
+// Wide screens: the top bar's "More" list closes on a click outside it, on Escape, or when another opens.
+document.addEventListener("click", (e) => {
+  for (const d of document.querySelectorAll(".dtop-more[open]")) if (!d.contains(e.target)) d.open = false;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  for (const d of document.querySelectorAll(".dtop-more[open]")) { d.open = false; d.querySelector("summary")?.focus(); }
+});

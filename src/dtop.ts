@@ -8,13 +8,19 @@ export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "c
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
   ["dictionary", "/dictionary", "Dictionary"],
-  ["proverbs", "/proverbs", "Pau Upa"],
-  ["wiki", "/wiki", "Paite Wiki"],
   ["writings", "/writings", "Laikung Pa'n"],
   ["books", "/books", "Laibu"],
-  ["chat", "/#chat", "Zozam AI"],
-  ["listen", "/listen", "Aw"],
 ];
+/** Under "More" on wide screens: [page, href, label, one line]. */
+const MORE: [DtopPage | "x", string, string, string][] = [
+  ["proverbs", "/proverbs", "Pau Upa", "Proverbs and idioms"],
+  ["wiki", "/wiki", "Paite Wiki", "Paite life and history"],
+  ["chat", "/#chat", "Zozam AI", "Chat in Paite and English"],
+  ["listen", "/listen", "Aw", "Hear Paite read aloud"],
+  ["x", "/same-opposite", "Same & Opposite", "Words that match or contrast"],
+  ["x", "/contributors", "Panlate", "The people behind Paite Daily"],
+];
+const NEW: DtopPage[] = ["books"];
 
 /** The phone menu: every section, Paite name first and the English under it. */
 const SHEET: [DtopPage | "x", string, string, string][] = [
@@ -33,7 +39,10 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
 ];
 
 export function dtop(on: DtopPage): string {
-  const nav = LINKS.map(([k, href, label]) => `<a href="${href}"${k === on ? ' aria-current="page"' : ""}>${label}</a>`).join("");
+  const inMore = MORE.some(([k]) => on && k === on);
+  const more = MORE.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
+  const nav = LINKS.map(([k, href, label]) => `<a href="${href}"${k === on ? ' aria-current="page"' : ""}>${label}${NEW.includes(k) ? '<span class="dtop-new">New</span>' : ""}</a>`).join("")
+    + `<details class="dtop-more"><summary${inMore ? ' aria-current="true"' : ""}>More</summary><div class="dtop-pop">${more}</div></details>`;
   const sheet = SHEET.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
   return `<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main">${nav}</nav><form class="dtop-find" action="/dictionary" method="get" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" name="q" placeholder="Search the dictionary" aria-label="Search the Paite–English dictionary" autocomplete="off"></form><div class="dtop-tools"></div><a class="dtop-cta" href="/write/">Write</a><button type="button" class="dtop-menu" aria-expanded="false" aria-controls="dtop-sheet"><span aria-hidden="true"></span>Menu</button></div><nav class="dtop-sheet" id="dtop-sheet" aria-label="All sections" hidden>${sheet}</nav></header>`;
 }

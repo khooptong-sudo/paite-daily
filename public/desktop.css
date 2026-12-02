@@ -11,7 +11,7 @@
 .blue .dtop .dtop-nav a { padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted) !important; text-decoration: none; font: 500 .875rem/1 var(--body); white-space: nowrap; transition: color .15s, border-color .15s; }
 .blue .dtop .dtop-nav a:hover { color: var(--fg) !important; }
 .blue .dtop .dtop-nav a[aria-current] { color: var(--fg) !important; border-bottom-color: var(--fg); }
-.dtop-find { display: flex; align-items: center; gap: 8px; height: 40px; width: 200px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.dtop-find { display: flex; align-items: center; gap: 8px; height: 40px; width: 240px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); }
 .dtop-find:focus-within { border-color: var(--hair); }
 .dtop-find svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
 .blue .dtop-find input[type=search] { flex: 1; min-width: 0; height: auto; min-height: 0; border: 0 !important; padding: 0; background: transparent; box-shadow: none !important; outline: 0; font: 400 .875rem/1 var(--body); color: var(--fg); }
@@ -22,8 +22,21 @@
 .dtop .dtop-cta { display: inline-flex; }
 .blue .dtop .dtop-cta { height: 40px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--fg); color: var(--bg) !important; font: 600 .875rem/1 var(--body); text-decoration: none; white-space: nowrap; }
 .blue .dtop .dtop-cta:hover { opacity: .88; }
-@media (max-width: 1280px) { .dtop-find { width: 160px; } .dtop-in { gap: 22px; padding-inline: 32px; } .dtop-nav { gap: 16px; } }
-@media (max-width: 1200px) { .dtop-find { display: none; } }
+/* The newest section carries a small tag; the rest of the sections sit under "More". */
+.dtop-new { margin-left: 6px; padding: 3px 7px; border-radius: 999px; background: var(--fg); color: var(--bg); font: 600 .58rem/1 var(--body); letter-spacing: .08em; text-transform: uppercase; vertical-align: 2px; }
+.dtop-more { position: relative; }
+.dtop-more > summary { list-style: none; cursor: pointer; padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted); font: 500 .875rem/1 var(--body); white-space: nowrap; }
+.dtop-more > summary::-webkit-details-marker { display: none; }
+.dtop-more > summary::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.dtop-more > summary:hover, .dtop-more[open] > summary { color: var(--fg); }
+.dtop-more > summary[aria-current] { color: var(--fg); border-bottom-color: var(--fg); }
+.dtop-pop { position: absolute; top: calc(100% + 12px); left: -18px; z-index: 60; width: 300px; padding: 8px; display: grid; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); box-shadow: 0 2px 6px rgb(0 0 0 / .05), 0 18px 40px rgb(0 0 0 / .12); }
+.blue .dtop .dtop-pop a { display: grid; gap: 4px; padding: 12px 14px; border: 0; border-radius: 12px; color: var(--fg) !important; white-space: normal; }
+.blue .dtop .dtop-pop a:hover, .blue .dtop .dtop-pop a[aria-current] { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+.dtop-pop b { font: 500 .92rem/1.2 var(--body); }
+.dtop-pop small { font: 400 .8rem/1.3 var(--body); color: var(--muted); }
+@media (max-width: 1280px) { .dtop-find { width: 200px; } .dtop-in { gap: 22px; padding-inline: 32px; } .dtop-nav { gap: 18px; } }
+@media (max-width: 1100px) { .dtop-find { display: none; } }
 /* The phone header's own wordmark: the top bar has it now. */
 body.blue:not(.cp) main > header h1, body.blue:not(.cp) main > header .hdr-links { display: none; }
 
@@ -54,11 +67,26 @@ body.blue:not(.cp) main > .dt-rail { grid-column: 9 / -1; display: grid; gap: 28
 .dt-left > *, .dt-rail > * { min-width: 0; margin: 0; }
 body.blue:not(.cp) .dt-left > .tcard { counter-increment: sec; }
 body.blue:not(.cp) .dt-left > .tcard::before { content: counter(sec, decimal-leading-zero); display: block; margin-bottom: -4px; font: 400 clamp(2.4rem, 5vw, 3.4rem)/.9 var(--display); color: var(--fg); opacity: .2; letter-spacing: -.03em; }
-.dt-rail > #goal { padding-bottom: 0; }
-.dt-rail > #goal .kp-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-.dt-rail > #goal #goal-n { font-size: 3.6rem; }
-.dt-rail > #goal .kp-name { text-align: left; }
-.dt-rail > #goal .kp-name b { font-size: 1.5rem; }
+/* The rail is quiet: the goal as a number and a slim bar (the shawl stays on phones), the word of the
+   day without a box, and Zozam AI as one line that opens into the chat. */
+body.blue:not(.cp) .dt-left > .tcard::before { content: none !important; }
+.dt-rail { gap: 0 !important; }
+.dt-rail > * + * { margin-top: 28px !important; }
+.dt-rail > #goal { padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+.dt-rail > #goal .kp-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+.dt-rail > #goal .kp-name, .dt-rail > #goal .kp-wrap { display: none !important; }
+.dt-rail > #goal #goal-n { font: 400 3.2rem/1 var(--display); letter-spacing: -.03em; }
+.dt-rail > #goal .goal-bar { display: block !important; position: static !important; inset: auto !important; clip-path: none !important; clip: auto !important; margin: 16px 0 10px !important; width: 100%; height: 6px; margin: 16px 0 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.dt-rail > #goal .goal-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--fg); }
+.dt-rail > #goal .kp-note { margin: 0; font-size: .85rem; line-height: 1.5; color: var(--muted); }
+.dt-rail > #wotd, .dt-rail > #cotd, .dt-rail > #whatsnew { padding: 28px 0 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.dt-rail > #chat { margin-top: 32px !important; padding: 0 !important; border: 1px solid var(--line) !important; border-radius: 18px !important; background: color-mix(in srgb, var(--fg) 2.5%, transparent) !important; box-shadow: none !important; }
+.dt-rail > #chat .chat-summary { padding: 18px 20px; }
+.dt-rail > #chat .chat-summary .label { font-size: .68rem; }
+.dt-rail > #chat .chat-summary .label small { display: none; }
+.dt-rail > #chat .chat .hello, .dt-rail > #chat .hello { font: 400 1.2rem/1.25 var(--display) !important; }
+.dt-rail > #chat .hello-en { font-size: .82rem; }
+.dt-rail > #chat .chat-box[open] > :not(summary) { padding: 0 20px 20px; }
 .dt-rail .whatsnew .news li { overflow-wrap: anywhere; }
 body.blue:not(.cp) .tcard .sentence { font-size: clamp(2.2rem, 3.4vw, 3rem); line-height: 1.12; }
 /* The chat greeting keeps its full width; Hear It sits beside nothing. */
@@ -96,19 +124,47 @@ body.blue:not(.cp) .chat .hello { font-size: clamp(3.4rem, 6.4vw, 6.4rem); }
 .ex-card i { margin-top: auto; font: 500 .875rem/1 var(--body); }
 @media (prefers-reduced-motion: reduce) { .ex-card { transition: none; } .ex-card:hover { transform: none; } }
 /* More ways to help: the four task cards in two columns; the contents links in two columns. */
-/* The four task cards: open, in two balanced columns that each stack on their own, so a short card
-   never stretches into blank space and an opened fold inside one card never pushes a gap into the other column. */
-body.blue:not(.cp) main > .more-ways { margin-top: 56px; display: block; columns: 2; column-gap: 32px; }
-body.blue:not(.cp) main > .more-ways > .more-h { column-span: all; margin: 0 0 28px; }
-body.blue:not(.cp) main > .more-ways > .card { margin: 0 0 28px; break-inside: avoid; display: block; }
+/* Five minutes to spare: the four tasks as quiet tiles under Explore. A tile opens across the whole
+   row (desk.js closes the others), so nothing stretches and no column is left with a gap. */
+body.blue:not(.cp) main > .more-ways { margin-top: 40px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; align-items: stretch; grid-auto-flow: row dense; }
+body.blue:not(.cp) .more-ways .more-box { height: 100%; }
+body.blue:not(.cp) .more-ways .more-box:not([open]) > summary { height: 100%; }
+body.blue:not(.cp) main > .more-ways > .more-h { grid-column: 1 / -1; margin: 0; font: 600 .7rem/1 var(--body) !important; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+body.blue:not(.cp) main > .more-ways > .more-h::after { content: " · five minutes to spare?"; }
+body.blue:not(.cp) main > .more-ways > .card { margin: 0; padding: 0 !important; border: 1px solid var(--line) !important; border-radius: 20px !important; background: transparent !important; box-shadow: none !important; transition: border-color .15s; }
+body.blue:not(.cp) main > .more-ways > .card::before, body.blue:not(.cp) main > .more-ways > .card::after { display: none !important; }
+body.blue:not(.cp) main > .more-ways > .card:hover { border-color: var(--hair) !important; }
+body.blue:not(.cp) main > .more-ways > .card:has(details[open]) { grid-column: 1 / -1; background: color-mix(in srgb, var(--fg) 2.5%, transparent); }
+body.blue:not(.cp) .more-ways .more-box > summary { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 168px; padding: 26px; cursor: pointer; list-style: none; }
+body.blue:not(.cp) .more-ways .more-box > summary::-webkit-details-marker { display: none; }
+body.blue:not(.cp) .more-ways .more-box > summary .chat-chev { display: none; }
+body.blue:not(.cp) .more-ways .more-box > summary::after { content: "Start \2192"; order: 3; margin-top: auto; font: 500 .85rem/1 var(--body); color: var(--fg); }
+body.blue:not(.cp) .more-ways .more-box[open] > summary { min-height: 0; }
+body.blue:not(.cp) .more-ways .more-box[open] > summary::after { content: "Close"; color: var(--muted); }
+body.blue:not(.cp) .more-ways .more-box > :not(summary) { padding-inline: 26px; }
+body.blue:not(.cp) .more-ways .more-box[open] { padding-bottom: 26px; }
+#more-say > summary::before { content: "Share a proverb or idiom your elders used"; }
+#more-meaning > summary::before { content: "Explain a Paite word in English"; }
+#more-link > summary::before { content: "Pair words that match or contrast"; }
+#more-word > summary::before { content: "Add a word missing from the dictionary"; }
+body.blue:not(.cp) .more-ways .more-box > summary::before { order: 2; font: 400 .9rem/1.5 var(--body); color: var(--muted); }
+body.blue:not(.cp) .more-ways .more-box > summary h2 { order: 1; margin: 0; }
 /* Zozam AI in the rail: a long conversation scrolls inside the card instead of stretching the rail
    (which left the sentence column with a tall blank under it). */
 .dt-rail .chat .thread { max-height: min(420px, 50vh); overflow-y: auto; overscroll-behavior: contain; }
-body.blue:not(.cp) .more-ways .more-box > summary { cursor: default; pointer-events: none; }
-body.blue:not(.cp) .more-ways .more-box > summary a, body.blue:not(.cp) .more-ways .more-box > summary button { pointer-events: auto; }
-body.blue:not(.cp) .more-ways .more-box > summary .chat-chev { display: none; }
-body.blue:not(.cp) .more-ways .card h2 { font-size: 1.55rem; line-height: 1.2; letter-spacing: -.005em; }
-body.blue:not(.cp) .more-ways .card h2 small { font-size: 1rem; }
+body.blue:not(.cp) .more-ways .card h2 { font: 400 1.3rem/1.2 var(--display); letter-spacing: -.005em; }
+body.blue:not(.cp) .more-ways .card h2 small { font-size: .9rem; }
+/* The list of links repeated the menu and the tiles: on a computer only the app download stays. */
+body.blue:not(.cp) main > a.pan:not([download]) { display: none !important; }
+/* The app download and (when the browser offers it) Install sit side by side as two quiet pills. */
+body.blue:not(.cp) main > a.pan[download], body.blue:not(.cp) main > #install-app { min-height: 0 !important; margin-top: 56px; padding: 12px 22px !important; gap: 12px; border: 1px solid var(--line) !important; border-radius: 999px !important; background: transparent !important; width: auto; }
+body.blue:not(.cp) main > a.pan[download] { grid-column: 1 / span 6 !important; justify-self: end; }
+body.blue:not(.cp) main > #install-app { grid-column: 7 / span 6 !important; justify-self: start; cursor: pointer; }
+body.blue:not(.cp) main > a.pan[download]:has(+ #install-app[hidden]) { grid-column: 1 / -1 !important; justify-self: center; }
+body.blue:not(.cp) main > a.pan[download] small, body.blue:not(.cp) main > #install-app small { display: none; }
+body.blue:not(.cp) main > a.pan[download] b, body.blue:not(.cp) main > #install-app b { font: 500 .92rem/1 var(--body) !important; }
+/* Same space between every section. */
+body.blue:not(.cp) main > .lp-band, body.blue:not(.cp) main > .dt-explore { margin-top: 96px !important; }
 /* The contents links: quieter, one line each, in two even columns. */
 body.blue:not(.cp) main > a.pan { grid-column: span 6; align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; padding: 18px 0; }
 body.blue:not(.cp) main > a.pan:nth-of-type(odd):last-of-type { grid-column: span 6; }

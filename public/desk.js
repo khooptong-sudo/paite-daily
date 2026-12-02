@@ -24,11 +24,13 @@
     for (const id of ["feedback", "yourwork"]) { const n = document.getElementById(id); if (n) left.append(n); }
     left.prepend(tcard);
     for (const id of ["goal", "cotd", "wotd", "whatsnew", "chat"]) { const n = document.getElementById(id); if (n) rail.append(n); }
-    // The four task cards stay open on a computer: no folding, no chevrons.
-    for (const d of document.querySelectorAll(".more-ways details.more-box")) { // only the four task cards; other folds keep folding
-      d.open = true;
-      d.querySelector("summary")?.addEventListener("click", (e) => e.preventDefault());
-    }
+    // The four task cards are tiles on a computer: one opens across the row; opening another closes it.
+    const boxes = [...document.querySelectorAll(".more-ways details.more-box")];
+    for (const d of boxes) d.addEventListener("toggle", () => {
+      if (!d.open) return;
+      for (const o of boxes) if (o !== d) o.open = false;
+      d.closest(".card")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
   }
 
   // Front page: the newest piece as the lead, Panlate beside it, the next pieces under Panlate.
