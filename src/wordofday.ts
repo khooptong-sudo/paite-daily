@@ -1,4 +1,5 @@
 import { fold, lookupWord, searchSentences, slugOf } from "./dictionary";
+import { clipFor } from "./dictionaryextras";
 import type { Env } from "./types";
 import data from "./word-of-day.json";
 
@@ -32,5 +33,6 @@ export async function wordOfDay(env: Env, now: number): Promise<Response> {
     const [e] = await searchSentences(env, fold(paite.split(/[,;/]/)[0]), 1);
     if (e) example = { paite: e.paite, english: e.english };
   } catch { /* the word still shows without an example */ }
-  return new Response(JSON.stringify({ paite, english, type, date, slug, senses, example }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600" } });
+  const clip = (await clipFor(env, paite.split(/[,;/]/)[0])) ?? null;
+  return new Response(JSON.stringify({ paite, english, type, date, slug, senses, example, clip }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600" } });
 }

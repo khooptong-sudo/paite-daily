@@ -10,7 +10,7 @@ export const MAX_BYTES = 1_000_000;
 export const MAX_MS = 20_000;
 // A line is offered until this many people have a live (pending or accepted) clip of it.
 export const VOICES_PER_LINE = 3;
-const TYPES = ["audio/webm", "audio/ogg", "audio/mp4"];
+export const TYPES = ["audio/webm", "audio/ogg", "audio/mp4"];
 
 // The verified Paite of a reviewed pair: the reviewer's final line, or the prompt when the pair ran Paite to English.
 const VERIFIED = `SELECT r.id AS reviewId, s.id AS sentenceId,
@@ -81,7 +81,7 @@ export async function submitRecording(req: Request, env: Env, phoneId: string, n
   return json({ ok: true });
 }
 
-async function stream(env: Env, key: string, cache: string): Promise<Response> {
+export async function stream(env: Env, key: string, cache: string): Promise<Response> {
   const obj = await env.AUDIO.get(key);
   if (!obj) return json({ error: "not_found" }, 404);
   return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType || "audio/webm", "cache-control": cache } });

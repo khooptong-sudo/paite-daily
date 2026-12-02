@@ -1,5 +1,6 @@
 import data from "./dictionary.json";
 import { applyEdits, loadEdits, matchEdits, type Edit } from "./dictionaryedits";
+import { clipFor } from "./dictionaryextras";
 import { finalPaite } from "./final";
 import type { Env } from "./types";
 
@@ -12,7 +13,7 @@ import type { Env } from "./types";
 
 export type Sense = { text: string; type: string | null };
 /** key: the entry's key ("pck|tui", "en|water"), used for reviewers' corrections (src/dictionaryedits.ts). */
-export type Word = { head: string; lang: "pck" | "en"; slug: string; senses: Sense[]; from: "dictionary" | "glossary"; note?: string | null; key?: string };
+export type Word = { head: string; lang: "pck" | "en"; slug: string; senses: Sense[]; from: "dictionary" | "glossary"; note?: string | null; key?: string; clip?: number | string };
 export type Example = { paite: string; english: string };
 
 const MAX_Q = 80, LIMIT = 20;
@@ -241,6 +242,7 @@ export async function dictionaryApi(req: Request, env: Env, now: number, ctx?: E
   const u = new URL(req.url);
   const q = (u.searchParams.get("q") ?? "").trim().slice(0, MAX_Q);
   const { words, sentences } = await searchAll(env, q);
+  for (const w of words) if (w.lang === "pck" && w.from === "dictionary") { const c = await clipFor(env, w.head); if (c) w.clip = c; }
   if (u.searchParams.get("final") === "1" && !words.length) {
     const p = recordMiss(env, q, now).catch(() => {});
     if (ctx) ctx.waitUntil(p); else await p;

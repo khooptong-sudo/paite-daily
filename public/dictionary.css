@@ -46,6 +46,9 @@
 .dict-play .i-stop, .dict-play.playing .i-play { display: none; }
 .dict-play.playing .i-stop { display: inline; }
 .dict-play.playing { background: var(--fg); color: var(--bg, #fff); border-color: var(--fg); }
+.dictpage .dict-play.dict-play-sm { width: 32px; height: 32px; min-height: 32px; margin: 0 8px 0 0; }
+.dict-hw { display: flex; align-items: center; gap: 12px; }
+.dict-said { margin: 2px 0 0; font-size: .8rem; color: var(--muted); }
 .dict-clip mark { background: color-mix(in srgb, #e8b84a 35%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
 .dict-morelink { margin: 10px 0 0; font-size: .85rem; }
 
@@ -83,3 +86,25 @@
 .dict-fix summary { cursor: pointer; font-weight: 600; font-size: .95rem; }
 .dict-fix[open] summary { margin-bottom: 10px; }
 @media (max-width: 520px) { .dict-add-row { grid-template-columns: 1fr; } }
+
+/* Record this word: a small inline recorder under the headword (public/dict.js). */
+.dict-say { margin: 8px 0 0; }
+.dict-say-open, .dict-say-box button { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fg); font: 600 .82rem/1 var(--body); cursor: pointer; }
+.dict-say-box { display: grid; gap: 8px; margin-top: 8px; }
+.dict-say-box[hidden], .dict-say [hidden] { display: none; }
+.dict-say-consent { font-size: .82rem; }
+.dict-say-row { display: flex; gap: 8px; margin: 0; }
+.dict-say-audio { width: 100%; }
+
+/* The word recorder: one tidy panel; consent checkbox beside its words; Record is the one dark button. */
+.dict-say-box { display: grid; gap: 12px; max-width: 460px; margin: 12px 0 4px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--fg) 2.5%, transparent); }
+.dict-say-box[hidden] { display: none; }
+.dict-say-consent { display: flex !important; align-items: flex-start; gap: 10px; margin: 0; font: 400 .88rem/1.45 var(--body); color: var(--fg); cursor: pointer; }
+.dict-say-consent input { flex: none; width: 18px !important; height: 18px !important; min-height: 0 !important; margin: 1px 0 0 !important; accent-color: var(--fg); }
+.dict-say-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.dict-say-row button { display: inline-flex; align-items: center; gap: 8px; width: auto !important; height: 40px !important; min-height: 0 !important; margin: 0 !important; padding: 0 18px !important; border: 1px solid var(--fg) !important; border-radius: 999px !important; background: transparent !important; color: var(--fg) !important; font: 600 .85rem/1 var(--body) !important; cursor: pointer; }
+.dict-say-row .dict-say-rec, .dict-say-row .dict-say-send { background: var(--fg) !important; color: var(--bg) !important; }
+.dict-say-row .dict-say-rec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #d4142f; }
+.dict-say-row button[hidden] { display: none !important; }
+.dict-say-audio { width: 100%; height: 40px; }
+.dict-say-status:empty { display: none; }

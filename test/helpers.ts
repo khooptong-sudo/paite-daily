@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeEach } from "vitest";
 import { createApp } from "../src/index";
+import { resetVoices } from "../src/dictionaryextras";
 import { clearGapCache } from "../src/gaps";
 import { clearRulesCache } from "../src/rules";
 import { clearSpellingCache } from "../src/spelling";
@@ -14,8 +15,8 @@ import type { Deps } from "../src/types";
 // Storage is not isolated between tests in this pool version; wipe all tables (children first).
 beforeEach(async () => {
   // Per-worker caches would carry one test's words into the next.
-  clearGapCache(); clearRulesCache(); clearSpellingCache(); clearWordExtrasCache(); clearTodayCache(); forgetSalt();
-  await env.DB.batch(["writing_comment_reports", "writing_comments", "writing_log", "writing_read_seen", "writing_reads", "writings", "writer_phones", "writer_attempts", "writer_links", "writer_sessions", "writer_passwords", "writers", "chat_corrections", "chat_replies", "reviewer_login_attempts", "reviewer_password_links", "reviewer_sessions", "reviewer_passwords", "grammar_checks","recordings", "chat_wants", "job_locks", "word_submissions", "word_links", "reviewer_applications", "reviewers", "proverb_answers", "proverbs", "glossary", "locks", "skips", "reviewer_phones", "reviews", "exports", "job_runs", "seen", "answers", "sentences", "errors", "events", "visit_stats", "visit_salts"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  clearGapCache(); clearRulesCache(); clearSpellingCache(); clearWordExtrasCache(); clearTodayCache(); forgetSalt(); resetVoices();
+  await env.DB.batch(["writing_comment_reports", "writing_comments", "writing_log", "writing_read_seen", "writing_reads", "writings", "writer_phones", "writer_attempts", "writer_links", "writer_sessions", "writer_passwords", "writers", "chat_corrections", "chat_replies", "reviewer_login_attempts", "reviewer_password_links", "reviewer_sessions", "reviewer_passwords", "grammar_checks","recordings", "word_recordings", "chat_wants", "job_locks", "word_submissions", "word_links", "reviewer_applications", "reviewers", "proverb_answers", "proverbs", "glossary", "locks", "skips", "reviewer_phones", "reviews", "exports", "job_runs", "seen", "answers", "sentences", "errors", "events", "visit_stats", "visit_salts"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   // The wiki database too; chunks first so the FTS delete trigger clears the index.
   await env.WIKI.batch(["kb_source_drafts", "kb_test_results", "kb_test_runs", "kb_tests", "kb_article_revs", "kb_articles", "kb_vectors","kb_ask_dismissed", "kb_flags","kb_ask_cache", "kb_asks", "kb_counters", "kb_chunks", "kb_sources"].map((t) => env.WIKI.prepare(`DELETE FROM ${t}`)));
 });

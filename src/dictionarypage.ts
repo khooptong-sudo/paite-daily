@@ -2,7 +2,8 @@ import { esc } from "./contributors";
 import { didYouMean, fold, looksEnglish, lookupWord, recordMiss, searchAll, searchGlossary, searchSentences, slugOf, wordsMeaning, type Example, type Word } from "./dictionary";
 import data from "./dictionary.json";
 import { applyEdits, loadEdits, matchEdits, sensesText, type Edit } from "./dictionaryedits";
-import { extrasFor, type Clip, type Extras } from "./dictionaryextras";
+import { extrasFor, hasWord, type Clip, type Extras } from "./dictionaryextras";
+import { isHeadword } from "./wordrecordings";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
 import type { Env } from "./types";
@@ -161,13 +162,23 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
     : addForm(english ? "" : shown, true, english).replace(/<form class="dict-add card"[^>]*>\s*<h2>[^<]*<\/h2>\s*<p class="dict-add-lead">[\s\S]*?<\/p>/,
       '<form class="dict-add" novalidate><p class="dict-add-lead">Send the right word or meaning. A reviewer checks it, then it joins the word list.</p>');
 
+  // A play button beside the headword: the shortest recorded sentence that says it.
+  // A recording of the word itself, when a reviewer accepted one, plays instead.
+  const paiteWord = langOf === "pck" && isHeadword(slug);
+  const wr = paiteWord ? await env.DB.prepare("SELECT id, nullif(trim(contributor_name), '') AS name FROM word_recordings WHERE slug = ?1 AND status = 'accepted' ORDER BY id DESC LIMIT 1").bind(slug).first<{ id: number; name: string | null }>().catch(() => null) : null;
+  const hc = langOf === "pck" ? extra.clips.find((c) => hasWord(c.paite, q)) : undefined;
+  const headPlay = wr ? `<button type="button" class="dict-play dict-play-head" data-audio="w/${wr.id}" aria-label="Hear “${esc(shown)}”">${PLAY}</button>`
+    : hc ? `<button type="button" class="dict-play dict-play-head" data-audio="${hc.id}" aria-label="Hear “${esc(shown)}” in a sentence">${PLAY}</button>` : "";
+  const headSaid = wr ? (wr.name ? `<p class="dict-said">Said by ${esc(wr.name)}</p>` : "") : hc ? `<p class="dict-said">in a sentence: ${esc(hc.paite)}</p>` : "";
+  const sayIt = paiteWord ? sayBox(slug, shown, !!wr) : "";
+
   const first = words[0] ?? community[0] ?? meaning[0];
   const desc = first ? `${shown}: ${first.senses.map((s) => s.text).slice(0, 3).join("; ")}. Paite–English dictionary on Paite Daily.` : `${shown} in Paite and English.`;
   return page(shell(`${shown} · Paite–English Dictionary · Paite Daily`, desc.slice(0, 300), `${SITE}/dictionary/${encodeURIComponent(slug)}`,
     `<main class="dict-main">
 <nav class="dict-crumb"><a href="/dictionary">&larr; Dictionary</a></nav>
 <article class="card dict-word-card">
-<header class="dict-wh"><p class="dict-entry-lang">${label}</p><h1 lang="${langOf}">${esc(shown)}</h1></header>
+<header class="dict-wh"><p class="dict-entry-lang">${label}</p><div class="dict-hw"><h1 lang="${langOf}">${esc(shown)}</h1>${headPlay}</div>${headSaid}${sayIt}</header>
 ${entries}
 ${parts.join("\n")}
 <details class="dict-fixit"><summary>Suggest a correction</summary>${fix}</details>
@@ -196,6 +207,14 @@ function marked(text: string, q: string): string {
   return text.split(/(\s+)/).map((t) => (fold(t) === q ? `<mark>${esc(t)}</mark>` : esc(t))).join("");
 }
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l11-6.5z"/><path class="i-stop" d="M7 7h10v10H7z"/></svg>';
+
+/** "Record this word": an inline recorder, opened and run by public/dict.js (it asks for the speaker's consent first). */
+function sayBox(slug: string, word: string, has: boolean): string {
+  return `<div class="dict-say" data-slug="${esc(slug)}" data-word="${esc(word)}"><button type="button" class="dict-say-open">${has ? "Record it too" : "Record this word"}</button>
+<div class="dict-say-box" hidden><label class="dict-say-consent"><input type="checkbox" class="dict-say-ok"> I agree my voice is published under CC BY 4.0.</label>
+<p class="dict-say-row"><button type="button" class="dict-say-rec">Record</button><button type="button" class="dict-say-stop" hidden>Stop</button><button type="button" class="dict-say-send" hidden>Send</button><button type="button" class="dict-say-again" hidden>Again</button></p>
+<audio class="dict-say-audio" controls hidden></audio><p class="dict-said dict-say-status" role="status" aria-live="polite"></p></div></div>`;
+}
 
 /** Hear It Said: recordings of verified sentences that use the word, each with a play button (public/dict.js). */
 function hearIt(clips: Clip[], q: string): string {

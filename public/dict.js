@@ -2,6 +2,7 @@
 // Results come as you type; Enter (or opening /dictionary?q=) also tells the server when nothing was found,
 // so reviewers can see which words people look for. Each word links to its own page, /dictionary/<word>.
 // When nothing is found, the add-word form (.dict-add) offers to send the word in (POST /api/word).
+const DICT_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l11-6.5z"/><path class="i-stop" d="M7 7h10v10H7z"/></svg>';
 (() => {
   const form = document.getElementById("dict"), input = document.getElementById("dict-q");
   const list = document.getElementById("dict-list"), status = document.getElementById("dict-status");
@@ -14,10 +15,12 @@
   const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
   function wordItem(w) {
-    const li = el("li", "dict-item");
+    const li = el("li", w.clip ? "dict-item has-play" : "dict-item");
     const a = el("a", "dict-word");
     a.href = `/dictionary/${encodeURIComponent(w.slug)}`;
-    const top = el("p", "dict-paite", w.head);
+    const top = el("p", "dict-paite");
+    if (w.clip) { const b = el("button", "dict-play dict-play-sm"); b.type = "button"; b.dataset.audio = w.clip; b.setAttribute("aria-label", `Hear “${w.head}”`); b.innerHTML = DICT_PLAY; li.append(b); }
+    top.append(w.head);
     top.append(el("span", "dict-lang", w.lang === "pck" ? "Paite" : "English"));
     if (w.from === "glossary") top.append(el("span", "dict-tag", "community"));
     a.append(top);
@@ -206,7 +209,7 @@
     const again = b === on;
     stop();
     if (again) return;
-    audio = new Audio(`/audio/${encodeURIComponent(b.dataset.audio)}`);
+    audio = new Audio(`/audio/${b.dataset.audio.split("/").map(encodeURIComponent).join("/")}`);
     on = b; b.classList.add("playing"); b.setAttribute("aria-pressed", "true");
     audio.addEventListener("ended", stop);
     audio.addEventListener("error", () => { b.title = "This recording could not be played."; stop(); });
@@ -248,11 +251,13 @@ const dictSend = (() => {
     if (!r.ok) throw new Error("session");
     return (await r.json()).session;
   };
-  return async (path, body, retried = false) => {
-    if (window.paiteApi) return window.paiteApi(path, { method: "POST", body: JSON.stringify(body) });
+  // body: an object (sent as JSON) or a Blob (audio, sent as it is with its own headers).
+  return async (path, body, retried = false, headers = {}) => {
+    const raw = body instanceof Blob, payload = raw ? body : JSON.stringify(body);
+    if (window.paiteApi) return window.paiteApi(path, { method: "POST", body: payload, headers });
     if (!session) session = await getSession();
-    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "X-Session": session }, body: JSON.stringify(body) });
-    if (r.status === 401 && !retried) { session = null; return dictSend(path, body, true); }
+    const r = await fetch(path, { method: "POST", headers: { ...(raw ? {} : { "content-type": "application/json" }), ...headers, "X-Session": session }, body: payload });
+    if (r.status === 401 && !retried) { session = null; return dictSend(path, body, true, headers); }
     return r;
   };
 })();
@@ -289,5 +294,45 @@ document.querySelectorAll("form.dict-add").forEach((add) => {
       else say.textContent = r.status === 429 ? "Too many at once. Try again in a little while." : "It could not be sent. Try again.";
     } catch { say.textContent = "No connection. Try again."; }
     btn.disabled = false;
+  });
+});
+
+// "Record this word" on a word page: the same recording steps as the sentences on the front page (public/hear.js),
+// sent to POST /api/word-recordings. A reviewer listens before it goes live.
+document.querySelectorAll(".dict-say").forEach((root) => {
+  if (!window.MediaRecorder || !navigator.mediaDevices) { root.hidden = true; return; }
+  const $ = (c) => root.querySelector(".dict-say-" + c), CONSENT = "CC-BY-4.0", MAX_MS = 20000;
+  const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  let rec = null, chunks = [], blob = null, started = 0, ms = 0, timer = null;
+  const say = (t) => { $("status").textContent = t; };
+  const show = (state) => { $("rec").hidden = state === "recording" || state === "done"; $("stop").hidden = state !== "recording"; $("send").hidden = $("again").hidden = $("audio").hidden = state !== "done"; };
+  try { $("ok").checked = JSON.parse(localStorage.getItem("pd:voiceConsent")) === CONSENT; } catch { /* storage blocked */ }
+  $("ok").addEventListener("change", (e) => { try { localStorage.setItem("pd:voiceConsent", JSON.stringify(e.target.checked ? CONSENT : null)); } catch { /* storage blocked */ } });
+  $("open").addEventListener("click", () => { $("box").hidden = !$("box").hidden; });
+  $("rec").addEventListener("click", async () => {
+    if (!$("ok").checked) { say("Tick the box first: your voice will be published under CC BY 4.0."); $("ok").focus(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { say("The microphone is blocked. Allow it for this site, then try again."); return; }
+    chunks = []; rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop()); clearTimeout(timer);
+      ms = Date.now() - started; blob = new Blob(chunks, { type: (rec.mimeType || type || "audio/webm").split(";")[0] });
+      $("audio").src = URL.createObjectURL(blob); $("send").disabled = false; show("done"); say("Listen back. Send it, or record again.");
+    };
+    rec.start(); started = Date.now(); show("recording"); say("Recording. Say the word, then tap Stop.");
+    timer = setTimeout(() => rec.state === "recording" && rec.stop(), MAX_MS);
+  });
+  $("stop").addEventListener("click", () => rec && rec.state === "recording" && rec.stop());
+  $("again").addEventListener("click", () => { blob = null; show("ready"); say(""); });
+  $("send").addEventListener("click", async () => {
+    if (!blob) return;
+    $("send").disabled = true; say("Sending…");
+    try {
+      const r = await dictSend(`/api/word-recordings?slug=${encodeURIComponent(root.dataset.slug)}&word=${encodeURIComponent(root.dataset.word)}`, blob, false, { "content-type": blob.type, "X-Consent": CONSENT, "X-Duration": String(ms) });
+      if (r.ok) { blob = null; show("ready"); $("rec").hidden = true; say("Thank you — a reviewer will listen before it goes live."); return; }
+      say(r.status === 429 ? "Slow down a little, then send again." : "Could not send this clip. Record it again.");
+    } catch { say("Could not send. Check your connection."); }
+    $("send").disabled = false;
   });
 });

@@ -24,6 +24,9 @@
     for (const id of ["feedback", "yourwork"]) { const n = document.getElementById(id); if (n) left.append(n); }
     left.prepend(tcard);
     for (const id of ["goal", "cotd", "wotd", "whatsnew", "chat"]) { const n = document.getElementById(id); if (n) rail.append(n); }
+    // Zozam AI starts open on a computer, so the rail runs the length of the sentence column.
+    const chatBox = document.getElementById("chat-box");
+    if (chatBox && !location.hash) chatBox.open = true;
     // The four task cards are tiles on a computer: one opens across the row; opening another closes it.
     const boxes = [...document.querySelectorAll(".more-ways details.more-box")];
     for (const d of boxes) d.addEventListener("toggle", () => {

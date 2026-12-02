@@ -16,12 +16,37 @@ export type ProverbHit = { id: number; paite: string; english: string };
 export type WikiHit = { slug: string; title: string };
 export type Extras = { clips: Clip[]; links: Linked[]; proverbs: ProverbHit[]; wiki: WikiHit[] };
 
+const loadClips = async (env: Env): Promise<Clip[]> => (await env.DB.prepare(
+  `SELECT r.id, r.paite, s.english, nullif(trim(r.contributor_name), '') AS readBy FROM recordings r JOIN sentences s ON s.id = r.sentence_id
+   WHERE r.status = 'accepted' ORDER BY r.id DESC LIMIT 3000`,
+).all<Clip>()).results;
+
+// Search results and the Word of the Day each get a play button: the accepted clips are read once a minute per isolate.
+type Voices = { at: number; sentences: { id: number; f: string }[]; words: Map<string, number> };
+let voices: Voices | null = null;
+export const resetVoices = (): void => { voices = null; };
+async function loadVoices(env: Env): Promise<Voices> {
+  if (voices && Date.now() - voices.at < 60_000) return voices;
+  const clips = (await loadClips(env)).sort((a, b) => a.paite.length - b.paite.length);
+  const words = new Map<string, number>(); // slug -> newest accepted recording of the word itself
+  try {
+    for (const r of (await env.DB.prepare("SELECT id, slug FROM word_recordings WHERE status = 'accepted' ORDER BY id").all<{ id: number; slug: string }>()).results) words.set(r.slug, r.id);
+  } catch { /* the table is not there yet */ }
+  return (voices = { at: Date.now(), sentences: clips.map((c) => ({ id: c.id, f: ` ${fold(c.paite)} ` })), words });
+}
+/** What to play for a Paite headword: a recording of the word itself ("w/<id>"), else the shortest accepted sentence that has it as a whole word (a number); undefined when none. */
+export async function clipFor(env: Env, head: string): Promise<number | string | undefined> {
+  const q = fold(head);
+  if (!q) return undefined;
+  try {
+    const v = await loadVoices(env), w = v.words.get(q.replace(/ /g, "-"));
+    return w ? `w/${w}` : v.sentences.find((c) => c.f.includes(` ${q} `))?.id;
+  } catch { return undefined; }
+}
+
 /** Accepted recordings whose sentence uses the word, shortest first (the word is easiest to pick out). */
 export async function clipsWith(env: Env, q: string, limit = 3): Promise<Clip[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT r.id, r.paite, s.english, nullif(trim(r.contributor_name), '') AS readBy FROM recordings r JOIN sentences s ON s.id = r.sentence_id
-     WHERE r.status = 'accepted' ORDER BY r.id DESC LIMIT 3000`,
-  ).all<Clip>();
+  const results = await loadClips(env);
   return results.filter((c) => hasWord(c.paite, q) || hasWord(c.english, q)).sort((a, b) => a.paite.length - b.paite.length).slice(0, limit);
 }
 

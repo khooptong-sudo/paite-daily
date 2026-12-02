@@ -13,6 +13,7 @@ import { cleanText, isId, isPhoneId } from "./text";
 import { refillOnDemand } from "./refill";
 import { nextLinkWord, nextWordToTranslate, submitLink, submitMeaning, submitPair, submitWord } from "./words";
 import { submitProverbAnswer, submitProverbPair } from "./proverbs";
+import { submitWordRecording } from "./wordrecordings";
 import { nextLine, submitRecording, verifiedCount } from "./recordings";
 import { checkGrammar } from "./grammar";
 import { checkSpelling } from "./spelling";
@@ -150,6 +151,7 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
     return line ? json(line) : new Response(null, { status: 204 });
   }
   if (pathname === "/api/record" && req.method === "POST") return submitRecording(req, env, phoneId, deps.now());
+  if (pathname === "/api/word-recordings" && req.method === "POST") return submitWordRecording(req, env, phoneId, deps.now());
 
   if (pathname === "/api/spelling" && req.method === "POST") return checkSpelling(env, await body(req), deps.now(), phoneId);
   if (pathname === "/api/grammar" && req.method === "POST") return checkGrammar(env, phoneId, await body(req), deps.now(), deps.fetch ?? ((u, i) => fetch(u, i)));

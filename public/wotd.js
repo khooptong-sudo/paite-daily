@@ -9,6 +9,13 @@
     const word = document.getElementById("wotd-word");
     if (d.slug) { const a = document.createElement("a"); a.href = `/dictionary/${encodeURIComponent(d.slug)}`; a.textContent = d.paite; word.replaceChildren(a); }
     else word.textContent = d.paite;
+    // Hear it: a recording of the word (or a sentence with it), played by the delegation in public/dict.js.
+    if (d.clip) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "dict-play dict-play-sm"; b.dataset.audio = d.clip; b.setAttribute("aria-label", `Hear “${d.paite}”`);
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l11-6.5z"/><path class="i-stop" d="M7 7h10v10H7z"/></svg>';
+      word.append(" ", b);
+    }
     const senses = Array.isArray(d.senses) ? d.senses : [];
     const en = document.getElementById("wotd-en");
     en.textContent = (senses[0] && senses[0].type) || d.type || "";

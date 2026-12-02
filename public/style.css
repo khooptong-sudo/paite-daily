@@ -267,7 +267,8 @@ body:has(.foot .reach) { padding-bottom: 0; }
 .bub { padding: .55em .85em; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); }
 .turn.they .bub { border-bottom-left-radius: 5px; }
 .turn.me .bub { border-bottom-right-radius: 5px; background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-.bub .pai { font: 400 1.08rem/1.35 var(--display); }
+/* Conversation lines in the text face, medium weight: the display serif read too heavy in bubbles. */
+.bub .pai { font: 500 1.02rem/1.4 var(--body) !important; letter-spacing: -.005em; }
 .bub .eng { font-size: .84rem; color: var(--muted); margin-top: 2px; }
 .turn.me .bub .eng { color: rgba(255, 255, 255, .78); }
 .chat .ask { display: flex; gap: 8px; }
@@ -326,7 +327,7 @@ button.primary small, .seg button[aria-pressed="true"] small { color: var(--mute
 .status.err { text-decoration: none; color: #b3141a; }
 
 /* Paite leads, English glosses: in the chat, Paite is the larger line and English a quiet italic. */
-.bub .pai { font-size: 1.28rem; }
+.bub .pai { font-size: 1.05rem; }
 .bub .eng { font-style: italic; }
 /* The goal bar fills with the Puandum weave instead of plain black. */
 .goal-bar { height: 10px; background: #ececea; }
@@ -1172,3 +1173,12 @@ html, body { overflow-x: clip; }
 .yw-acct p { flex: 1 1 260px; margin: 0; font-size: .92rem; line-height: 1.5; }
 .yw-acct a { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--fg); color: var(--fg) !important; text-decoration: none !important; font: 600 .85rem/1 var(--body); white-space: nowrap; }
 .yw-acct a:first-of-type { background: var(--fg); color: var(--bg) !important; }
+
+/* Play buttons on search results and the Word of the Day (public/dict.js, public/wotd.js). */
+.dict-play-sm { width: 32px; height: 32px; min-height: 32px; padding: 0; margin: 0 8px 0 0; display: inline-grid; place-items: center; vertical-align: middle; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+.dict-play-sm svg { width: 14px; height: 14px; fill: currentColor; }
+.dict-play-sm .i-stop, .dict-play-sm.playing .i-play { display: none; }
+.dict-play-sm.playing .i-stop { display: inline; }
+.dict-play-sm.playing { background: var(--fg); color: var(--bg, #fff); border-color: var(--fg); }
+.dict-item.has-play { display: flex; align-items: flex-start; gap: 4px; }
+.dict-item.has-play .dict-word { flex: 1 1 auto; min-width: 0; }

@@ -39,6 +39,7 @@ import { recentErrors } from "./observability";
 import { handleVisitorsApi } from "./visitors";
 import { handleWords } from "./words";
 import { handleRecordingReview } from "./recordings";
+import { handleWordRecordingReview } from "./wordrecordings";
 import { checkGrammar } from "./grammar";
 import { checkSpelling } from "./spelling";
 import { getRules } from "./rules";
@@ -89,6 +90,8 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   if (pathname === "/review/api/spelling" && req.method === "POST") return checkSpelling(env, b, deps.now());
   if (pathname === "/review/api/grammar" && req.method === "POST") return checkGrammar(env, email.toLowerCase(), b, deps.now(), deps.fetch ?? ((u, i) => fetch(u, i)));
 
+  const heardWord = await handleWordRecordingReview(req, pathname, b, env, email, me);
+  if (heardWord) return heardWord;
   const heard = await handleRecordingReview(req, pathname, b, env, email, me);
   if (heard) return heard;
 
