@@ -79,6 +79,24 @@
 
 })();
 
+// Hear It Said on a word page: one recording plays at a time; pressing it again stops it.
+(() => {
+  let audio = null, on = null;
+  const stop = () => { if (audio) audio.pause(); if (on) { on.classList.remove("playing"); on.setAttribute("aria-pressed", "false"); } audio = null; on = null; };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(".dict-play[data-audio]");
+    if (!b) return;
+    const again = b === on;
+    stop();
+    if (again) return;
+    audio = new Audio(`/audio/${encodeURIComponent(b.dataset.audio)}`);
+    on = b; b.classList.add("playing"); b.setAttribute("aria-pressed", "true");
+    audio.addEventListener("ended", stop);
+    audio.addEventListener("error", () => { b.title = "This recording could not be played."; stop(); });
+    audio.play().catch(stop);
+  });
+})();
+
 // Sending a missing word in (any .dict-add form): it waits for a reviewer like any other new word.
 document.querySelectorAll("form.dict-add").forEach((add) => {
   add.addEventListener("submit", async (e) => {

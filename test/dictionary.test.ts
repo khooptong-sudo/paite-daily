@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { fold, looksEnglish, lookupWord, searchDictionary, slugOf, wordsMeaning } from "../src/dictionary";
 import data from "../src/dictionary.json";
+import { hasWord, wikiFor } from "../src/dictionaryextras";
 import { addSentences, call, fakeDeps } from "./helpers";
 
 // The dictionary (src/dictionary.ts, src/dictionarypage.ts, public/dict.js).
@@ -130,6 +131,35 @@ describe("dictionary pages", () => {
     const html = await nf.text();
     expect(html).toContain('name="robots" content="noindex"');
     expect(html).toContain("dict-add");
+  });
+  it("a word page plays recordings that say the word, and links same/opposite words, proverbs and the wiki", async () => {
+    const [sid] = await addSentences("The egg is fresh.");
+    const a = await env.DB.prepare("INSERT INTO answers (sentence_id, paite, register, phone_id, status) VALUES (?1, 'Aktui a thak.', 'both', 'p', 'accepted') RETURNING id").bind(sid).first<{ id: number }>();
+    const rv = await env.DB.prepare("INSERT INTO reviews (sentence_id, reviewer_email, decision, accepted_answer_id, final_paite, register) VALUES (?1, 'rev@example.org', 'accept', ?2, 'Aktui a thak.', 'spoken') RETURNING id").bind(sid, a!.id).first<{ id: number }>();
+    const rec = (paite: string, status: string) => env.DB.prepare(
+      `INSERT INTO recordings (review_id, sentence_id, paite, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent, status, reviewed_by, reviewed_at)
+       VALUES (?1, ?2, ?3, ?5, 'Mang', ?5, 'audio/webm', 5, 2500, 'CC-BY-4.0', ?4, 'rev@example.org', '2026-11-01 10:00:00') RETURNING id`).bind(rv!.id, sid, paite, status, `phone-${status}`).first<{ id: number }>();
+    const ok = await rec("Tui a vot hi.", "accepted");
+    await rec("Tui a lum hi.", "pending"); // not checked yet: not shown
+    await env.DB.prepare("INSERT INTO word_links (paite, other, kind, phone_id, status) VALUES ('Tui', 'Dawntui', 'same', 'x', 'approved'), ('Tui', 'Meikuang', 'opposite', 'x', 'approved'), ('Tui', 'Notyet', 'same', 'x', 'pending')").run();
+    await env.DB.prepare("INSERT INTO proverbs (kind, paite, english, explainer, explainer_en, entered_from, status) VALUES ('proverb', 'Tui in suang a vawt.', 'Water wears the stone.', NULL, NULL, 'pai2en', 'live')").run();
+    const html = await (await call("/dictionary/tui", {}, deps())).text();
+    expect(html).toContain(`data-audio="${ok!.id}"`);
+    expect(html).toContain("<mark>Tui</mark> a vot hi.");
+    expect(html).not.toContain("Tui a lum hi.");
+    expect(html).toContain("Read by Mang");
+    expect(html).toContain('<a href="/dictionary/dawntui">Dawntui</a>');
+    expect(html).toContain('<a href="/dictionary/meikuang">Meikuang</a>');
+    expect(html).not.toContain("Notyet");
+    expect(html).toMatch(/<a href="\/proverbs\?s=\d+#p-\d+">Tui in suang a vawt\.<\/a>/);
+    // A word known only from a same/opposite pair still has a page.
+    expect((await call("/dictionary/dawntui", {}, deps())).status).toBe(200);
+    // Wiki articles named after the word, only while the wiki is open.
+    await env.WIKI.prepare("INSERT INTO kb_articles (slug, title, status, created_by, published_by, published_at, updated_at, created_at) VALUES ('tui-leh-gam', 'Tui leh Gam', 'published', 'a@example.org', 'b@example.org', 1, 1, 1)").run();
+    expect(await wikiFor({ ...env, WIKI_PUBLIC: "1" }, "tui")).toEqual([{ slug: "tui-leh-gam", title: "Tui leh Gam" }]);
+    expect(await wikiFor({ ...env, WIKI_PUBLIC: "0" }, "tui")).toEqual([]);
+    expect(hasWord("Pa'n hong", "pan")).toBe(true);
+    expect(hasWord("Tuikhuk", "tui")).toBe(false);
   });
   it("lists the word pages in /sitemap.xml", async () => {
     const xml = await (await call("/sitemap.xml", {}, deps())).text();
