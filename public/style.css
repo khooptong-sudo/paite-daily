@@ -115,10 +115,15 @@ button.pan { font: inherit; text-align: left; cursor: pointer; color: var(--fg);
 .wotd-src { margin: 0; font-size: .75rem; color: var(--muted); }
 /* The dictionary search under the Word of the Day. */
 .dict { display: grid; gap: 8px; margin: 10px 0 0; }
-.dict-box { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; }
-.dict-box:focus-within { border-color: var(--fg); }
-.dict-box svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
-.dict .dict-box input { flex: 1; min-width: 0; width: auto; margin: 0; padding: 10px 0; border: 0 !important; outline: 0; box-shadow: none !important; background: transparent !important; color: var(--fg); font: inherit; font-size: 16px; }
+/* One soft pill: the box shows focus itself, so the field inside has no ring, border or box of its own. */
+.dict-box { display: flex; align-items: center; gap: 10px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); transition: border-color .15s, box-shadow .15s; cursor: text; }
+.dict-box:focus-within { border-color: color-mix(in srgb, var(--fg) 35%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 8%, transparent); }
+.dict-box svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
+.dict .dict-box input, .dict .dict-box input:focus, .dict .dict-box input:focus-visible, .dict .dict-box input:hover {
+  flex: 1; min-width: 0; width: auto; height: auto; min-height: 0; margin: 0; padding: 11px 0; border: 0 !important; border-radius: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important;
+  -webkit-appearance: none; appearance: none; color: var(--fg); font: 400 16px/1.3 var(--body); letter-spacing: 0; }
+.dict .dict-box input::placeholder { color: var(--muted); opacity: 1; font-weight: 400; }
+.dict .dict-box input::-webkit-search-cancel-button { cursor: pointer; }
 .dict-status { margin: 0; font-size: .75rem; color: var(--muted); }
 .dict-status:empty { display: none; }
 .dict-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
@@ -130,6 +135,11 @@ button.pan { font: inherit; text-align: left; cursor: pointer; color: var(--fg);
 .dict-type { font-size: .72rem; font-style: italic; }
 .dict-tag { font-size: .68rem; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); }
 .dict-note { margin: 3px 0 0; font-size: .8rem; color: var(--muted); }
+.dict-group { padding: 12px 2px 4px; font: 700 .66rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.dict-group:first-child { padding-top: 2px; }
+.dict-group + .dict-item { border-top: 0; }
+.dict-ex .dict-paite { font-weight: 500; }
+.dict-ex .dict-en { font-style: italic; }
 /* Community goal: shared by the front page and Panlate. */
 .goal { display: grid; gap: 6px; font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .goal b { color: var(--fg); }

@@ -21,10 +21,25 @@
   if (!form || !input) return;
   let timer = 0, seq = 0;
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
-  function show(q, results) {
+  const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+  function show(q, results, sentences) {
     list.replaceChildren();
-    if (!results.length) { status.textContent = `No word found for “${q}”.`; return; }
-    status.textContent = results.length === 1 ? "1 word" : `${results.length} words`;
+    if (!results.length && !sentences.length) { status.textContent = `Nothing found for “${q}”.`; return; }
+    status.textContent = [results.length && count(results.length, "word", "words"), sentences.length && count(sentences.length, "sentence", "sentences")].filter(Boolean).join(" · ");
+    // Verified sentences from the community: the word or phrase in use. A phrase shows them first,
+    // a single word shows its dictionary entries first.
+    const ex = [];
+    if (sentences.length) {
+      ex.push(el("li", "dict-group", "In community sentences"));
+      for (const s of sentences) {
+        const li = el("li", "dict-item dict-ex");
+        li.append(el("p", "dict-paite", s.paite), el("p", "dict-en", s.english));
+        ex.push(li);
+      }
+    }
+    const phrase = /\s/.test(q);
+    if (phrase) list.append(...ex);
+    if (results.length && sentences.length) list.append(el("li", "dict-group", "In the dictionary"));
     for (const h of results) {
       const li = el("li", "dict-item");
       const top = el("p", "dict-paite", h.paite);
@@ -35,6 +50,7 @@
       if (h.note) li.append(el("p", "dict-note", h.note));
       list.append(li);
     }
+    if (!phrase) list.append(...ex);
   }
   async function search() {
     const q = input.value.trim();
@@ -44,7 +60,7 @@
     try {
       const r = await fetch(`/api/dictionary?q=${encodeURIComponent(q)}`);
       const d = await r.json();
-      if (me === seq) show(q, d.results || []);
+      if (me === seq) show(q, d.results || [], d.sentences || []);
     } catch { if (me === seq) status.textContent = "The dictionary could not be reached. Try again."; }
   }
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 220); });

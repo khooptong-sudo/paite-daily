@@ -1,4 +1,5 @@
 import data from "./dictionary.json";
+import { finalPaite } from "./final";
 import type { Env } from "./types";
 
 // The dictionary search on the Word of the Day panel: GET /api/dictionary?q=<word or phrase>.
@@ -66,11 +67,39 @@ async function searchGlossary(env: Env, q: string): Promise<(Hit & { rank: numbe
   return out.sort((a, b) => a.rank - b.rank).slice(0, 10);
 }
 
+export type Example = { paite: string; english: string };
+
+/** Verified community sentences that use the word or phrase (every word of the query, the whole phrase first). */
+export async function searchSentences(env: Env, q: string, limit = 6): Promise<Example[]> {
+  const words = q.split(" ").filter(Boolean);
+  if (!words.length) return [];
+  // A sentence asked in Paite (pai2en) keeps its Paite in paite_prompt and the checked English as the answer.
+  const { results } = await env.DB.prepare(
+    `SELECT s.direction, s.english, s.paite_prompt, ${finalPaite("a")} AS answer FROM sentences s
+     JOIN answers a ON a.id = (SELECT r.accepted_answer_id FROM reviews r WHERE r.sentence_id = s.id AND r.undone_at IS NULL AND r.accepted_answer_id IS NOT NULL ORDER BY r.id DESC LIMIT 1)
+     WHERE s.status = 'verified' ORDER BY s.id DESC LIMIT 5000`,
+  ).all<{ direction: string | null; english: string; paite_prompt: string | null; answer: string }>();
+  const out: { r: number; len: number; x: Example }[] = [];
+  const re = new RegExp(`(^| )${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`);
+  for (const s of results) {
+    const x = s.direction === "pai2en" && s.paite_prompt ? { paite: s.paite_prompt, english: s.answer } : { paite: s.answer, english: s.english };
+    if (!x.paite || !x.english) continue;
+    const p = ` ${fold(x.paite)} `, e = ` ${fold(x.english)} `;
+    const has = (t: string) => words.every((w) => t.includes(` ${w}`));
+    let r = -1;
+    if (re.test(p.trim()) || re.test(e.trim())) r = 0; // the whole word or phrase
+    else if (has(p) || has(e)) r = 1; // every word, as the start of a word
+    if (r >= 0) out.push({ r, len: x.paite.length, x });
+  }
+  out.sort((a, b) => a.r - b.r || a.len - b.len);
+  return out.slice(0, limit).map((o) => o.x);
+}
+
 export async function dictionaryApi(req: Request, env: Env): Promise<Response> {
   const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, MAX_Q);
   const head = { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600" };
   const f = fold(q);
-  if (!f) return new Response(JSON.stringify({ q, results: [] }), { headers: head });
+  if (!f) return new Response(JSON.stringify({ q, results: [], sentences: [] }), { headers: head });
   const dict = searchDictionary(q, 24);
   const gloss = await searchGlossary(env, f).catch(() => []);
   // A community word already in the dictionary with the same meaning is shown once.
@@ -79,5 +108,6 @@ export async function dictionaryApi(req: Request, env: Env): Promise<Response> {
     .sort((a, b) => a.rank - b.rank)
     .slice(0, LIMIT)
     .map(({ rank: _r, ...h }) => h);
-  return new Response(JSON.stringify({ q, results }), { headers: head });
+  const sentences = await searchSentences(env, f).catch(() => []);
+  return new Response(JSON.stringify({ q, results, sentences }), { headers: head });
 }
