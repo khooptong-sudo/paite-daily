@@ -562,7 +562,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=174">
+<link rel="stylesheet" href="/marks.css?v=175">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">
