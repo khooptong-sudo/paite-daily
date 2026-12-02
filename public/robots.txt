@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /review
+Disallow: /admin
+Disallow: /api/
+Disallow: /write/
+
+Sitemap: https://paite.lamkalabs.com/sitemap.xml

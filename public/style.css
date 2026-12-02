@@ -135,6 +135,15 @@ button.pan { font: inherit; text-align: left; cursor: pointer; color: var(--fg);
 .dict-type { font-size: .72rem; font-style: italic; }
 .dict-tag { font-size: .68rem; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); }
 .dict-note { margin: 3px 0 0; font-size: .8rem; color: var(--muted); }
+/* A word in the results: the whole entry links to its page; several meanings are numbered. */
+.dict-word { display: block; margin: -9px -2px; padding: 9px 2px; color: inherit !important; text-decoration: none !important; border-radius: 8px; }
+.dict-word:hover .dict-paite { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.dict-lang { margin-left: 8px; font-size: .66rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.dict-paite .dict-tag { margin-left: 6px; font-weight: 400; }
+.dict-senses { margin: 3px 0 0; padding-left: 1.3em; font-size: .9rem; color: var(--muted); display: grid; gap: 1px; }
+.dict-senses .dict-type { margin-left: 6px; }
+.dict-more { margin: 2px 0 0; font-size: .75rem; color: var(--muted); }
+.dict-open { justify-self: start; font-size: .82rem; color: var(--fg); }
 .dict-group { padding: 12px 2px 4px; font: 700 .66rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .dict-group:first-child { padding-top: 2px; }
 .dict-group + .dict-item { border-top: 0; }

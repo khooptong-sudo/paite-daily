@@ -1,0 +1,42 @@
+/* /dictionary and /dictionary/<word> (src/dictionarypage.ts). The search and its results share the
+   .dict-* rules in style.css with the Word of the Day card. */
+.dictpage .dict-hero h1 { margin-bottom: 6px; }
+.dictpage .dict-hero p { max-width: 46ch; }
+.dict-main { max-width: 760px; margin: 0 auto; padding: 0 16px 48px; display: grid; gap: 16px; border-top: 0 !important; background: none !important; }
+.dict-main > * { width: auto; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.dict-card .dict { margin: 0; }
+.dict-card .dict-list { max-height: none; overflow: visible; }
+.dict-again { margin: 0 0 10px; font: 700 .7rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.dict-crumb { padding-top: 14px; font-size: .9rem; }
+.dict-crumb a { color: var(--muted) !important; text-decoration: none; }
+.dict-head h1 { margin: 6px 0 2px; font: 400 clamp(1.8rem, 5vw, 2.6rem)/1.15 var(--display); }
+.dict-head p { margin: 0; color: var(--muted); }
+.dict-credit { margin: 4px 0 0; font-size: .75rem; color: var(--muted); text-align: center; }
+
+/* One word's entry. */
+.dict-entry { display: grid; gap: 6px; }
+.dict-entry-lang { margin: 0; font: 700 .68rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.dict-entry h2 { margin: 0; font: 400 clamp(1.9rem, 6vw, 2.8rem)/1.1 var(--display); overflow-wrap: anywhere; }
+.dict-entry-senses { margin: 6px 0 0; padding-left: 1.4em; display: grid; gap: 6px; font-size: 1.05rem; line-height: 1.45; }
+.dict-entry-senses li::marker { color: var(--muted); font-size: .9em; }
+.dict-entry-senses em { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.dict-sec h2, .blue .card.dict-sec h2, .blue .card.dict-card h2.dict-again { margin: 0 0 6px; font: 700 .7rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.blue .card.dict-entry h2 { margin: 0; font: 400 clamp(1.9rem, 6vw, 2.8rem)/1.1 var(--display); text-transform: none; letter-spacing: 0; }
+.blue .card.dict-add h2 { margin: 0; font: 400 1.25rem/1.25 var(--display); text-transform: none; letter-spacing: 0; }
+.dict-sec .dict-list { max-height: none; overflow: visible; }
+
+/* Sending in a word that is missing, or a better meaning. */
+.dict-add { display: grid; gap: 10px; }
+.dict-add[hidden] { display: none; }
+.dict-add h2 { margin: 0; font: 400 1.25rem/1.25 var(--display); }
+.dict-add-lead { margin: 0; font-size: .9rem; color: var(--muted); }
+.dict-add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dict-add label { display: grid; gap: 4px; font-size: .8rem; font-weight: 600; }
+.dict-add label small { font-weight: 400; color: var(--muted); }
+.dict-add input { width: 100%; box-sizing: border-box; font-size: 16px; }
+.dict-add button { justify-self: start; }
+.dict-add-status { margin: 0; font-size: .85rem; color: var(--muted); }
+.dict-add-status:empty { display: none; }
+.dict-fix summary { cursor: pointer; font-weight: 600; font-size: .95rem; }
+.dict-fix[open] summary { margin-bottom: 10px; }
+@media (max-width: 520px) { .dict-add-row { grid-template-columns: 1fr; } }

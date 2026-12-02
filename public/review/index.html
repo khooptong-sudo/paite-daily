@@ -12,10 +12,10 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/review/visitors.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=164" defer></script>
-<link rel="stylesheet" href="/editor.css?v=164">
-<link rel="stylesheet" href="/marks.css?v=164">
-<script src="/marks.js?v=164"></script><script src="/editor.js?v=164"></script>
+<script src="/segmented.js?v=165" defer></script>
+<link rel="stylesheet" href="/editor.css?v=165">
+<link rel="stylesheet" href="/marks.css?v=165">
+<script src="/marks.js?v=165"></script><script src="/editor.js?v=165"></script>
 <style>
   .answer { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: rgba(0,0,0,.035); }
   .answer p { margin: 0; font-size: 1.2rem; }
@@ -210,6 +210,7 @@
 <section class="card" id="errors-card" aria-labelledby="errors-h" hidden><h2 id="errors-h">Errors (7 Days)</h2><ul id="errors" style="list-style:none;margin:0;padding:0;display:grid;gap:8px"></ul></section>
 <section class="card" id="revs-card" aria-labelledby="revs-h" hidden><h2 id="revs-h">Reviewers</h2><ul id="revs" class="revlist"></ul></section>
 <section class="card" aria-labelledby="newwords-h"><h2 id="newwords-h">New Words</h2><ul id="newwords" style="list-style:none;margin:0;padding:0;display:grid;gap:10px"></ul></section>
+<section class="card"><details class="rv-fold"><summary><h2>Searched, Not Found <span class="rv-n" id="misses-n"></span></h2></summary><p class="meta">Words people looked up in the dictionary and did not find, most searched first. Add the ones you know to the word list (or send them in from the dictionary page), then mark them done.</p><ul id="misses" style="list-style:none;margin:0;padding:0;display:grid;gap:8px"></ul></details></section>
 <section class="card" aria-labelledby="newlinks-h"><h2 id="newlinks-h">Same and Opposite</h2><ul id="newlinks" style="list-style:none;margin:0;padding:0;display:grid;gap:10px"></ul></section>
 <section class="card"><details class="rv-fold"><summary><h2>Checked Pairs <span class="rv-n" id="checkedlinks-n"></span></h2></summary><p class="meta">Same and Opposite pairs already checked. Correct or remove one accepted by mistake; every change is kept in a log.</p><ul id="checkedlinks" style="list-style:none;margin:0;padding:0;display:grid;gap:10px"></ul></details></section>
 <section class="card"><details class="rv-fold"><summary><h2>Same English Meaning, Not Yet Checked <span class="rv-n" id="sharedgroups-n"></span></h2></summary><p class="meta">Words the word list gives the same English meaning. Confirm the ones that truly mean the same in Paite (they become checked pairs), or set the group aside.</p><ul id="sharedgroups" style="list-style:none;margin:0;padding:0;display:grid;gap:10px"></ul></details></section>

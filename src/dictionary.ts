@@ -2,31 +2,48 @@ import data from "./dictionary.json";
 import { finalPaite } from "./final";
 import type { Env } from "./types";
 
-// The dictionary search on the Word of the Day panel: GET /api/dictionary?q=<word or phrase>.
-// Searches both ways (Paite or English) in the "Paite English Dictionary" app's word list
-// (src/dictionary.json, scripts/build-dictionary.mjs: [paite, english, type, head]) and in the community
-// glossary (D1 glossary). Matching ignores case, accents and apostrophes, so "pan" finds "pa'n".
+// The Paite–English dictionary: the search on the Word of the Day panel and on /dictionary
+// (GET /api/dictionary?q=), and the word pages /dictionary/<word> (src/dictionarypage.ts).
+// Sources: the "Paite English Dictionary" app's word list (src/dictionary.json, built by
+// scripts/build-dictionary.mjs: [paite, english, type, head]), the community glossary (D1 glossary) and
+// verified community sentences. Matching ignores case, accents and apostrophes, so "pan" finds "pa'n".
+// Results are words, not rows: every meaning of one headword is shown together ("Tui": water; an egg; …).
 
-export type Hit = { paite: string; english: string; type: string | null; note: string | null; from: "dictionary" | "glossary" };
+export type Sense = { text: string; type: string | null };
+export type Word = { head: string; lang: "pck" | "en"; slug: string; senses: Sense[]; from: "dictionary" | "glossary"; note?: string | null };
+export type Example = { paite: string; english: string };
 
-const MAX_Q = 80, LIMIT = 30;
+const MAX_Q = 80, LIMIT = 20;
 /** A word or phrase for matching: lower case, no accents, no apostrophes or hyphens, single spaces. */
 export const fold = (s: string): string =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’‘`ʼ\-]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** The address of a word page: /dictionary/<slug>. */
+export const slugOf = (s: string): string => fold(s).replace(/ /g, "-");
 
 /** The words of one side of an entry: the whole text and each comma-separated part. */
 const parts = (s: string): string[] => [fold(s), ...s.split(/[,;/]/).map(fold)].filter(Boolean);
 
 const ENTRIES = data.entries as [string, string, string, string][];
-type Row = { head: string[]; other: string[]; len: number };
-let index: Row[] | null = null;
-function rows(): Row[] {
-  if (!index) index = ENTRIES.map(([paite, english, , h]) => {
-    const p = parts(paite), e = parts(english), headword = h === "p" ? paite : english;
-    return { head: h === "p" ? p : e, other: h === "p" ? e : p, len: headword.length };
+type Row = { head: string[]; other: string[]; len: number; key: string };
+type Group = { key: string; head: string; lang: "pck" | "en"; rows: number[] };
+let index: { rows: Row[]; groups: Map<string, Group> } | null = null;
+function idx() {
+  if (index) return index;
+  const groups = new Map<string, Group>();
+  const rows = ENTRIES.map(([paite, english, , h], i) => {
+    const p = parts(paite), e = parts(english), headword = h === "p" ? paite : english, lang = h === "p" ? "pck" as const : "en" as const;
+    const key = `${lang}|${fold(headword)}`;
+    const g = groups.get(key);
+    if (g) g.rows.push(i); else groups.set(key, { key, head: headword, lang, rows: [i] });
+    return { head: h === "p" ? p : e, other: h === "p" ? e : p, len: headword.length, key };
   });
+  index = { rows, groups };
   return index;
 }
+const toWord = (g: Group): Word => ({
+  head: g.head, lang: g.lang, slug: slugOf(g.head), from: "dictionary",
+  senses: g.rows.map((i) => { const [paite, english, type] = ENTRIES[i]; return { text: g.lang === "pck" ? english : paite, type: type || null }; }),
+});
 
 /** How well a folded text matches the folded query: 0 exact, 1 starts with it, 2 a whole word in it, 3 inside it; -1 no match. */
 function score(text: string, q: string): number {
@@ -38,36 +55,54 @@ function score(text: string, q: string): number {
 }
 const best = (texts: string[], q: string) => texts.reduce((m, t) => { const s = score(t, q); return s >= 0 && (m < 0 || s < m) ? s : m; }, -1);
 
-/** Rank: how well it matched, then a headword before a match inside a meaning, then the shorter headword. */
-export function searchDictionary(raw: string, limit = LIMIT): (Hit & { rank: number })[] {
+/** Words matching a query, best first: how well it matched (a headword before a meaning), then the shorter headword. */
+export function searchDictionary(raw: string, limit = LIMIT): (Word & { rank: number })[] {
   const q = fold(raw.slice(0, MAX_Q));
   if (!q) return [];
-  const found: { r: number; len: number; i: number }[] = [];
-  rows().forEach((row, i) => {
+  const { rows, groups } = idx();
+  const got = new Map<string, { r: number; len: number; i: number }>();
+  rows.forEach((row, i) => {
     const h = best(row.head, q), o = best(row.other, q);
     if (h < 0 && o < 0) return;
     const r = Math.min(h >= 0 ? h * 2 : 99, o >= 0 ? o * 2 + 1 : 99);
-    found.push({ r, len: row.len, i });
+    const was = got.get(row.key);
+    if (!was || r < was.r) got.set(row.key, { r, len: row.len, i: was ? Math.min(was.i, i) : i });
   });
-  found.sort((a, b) => a.r - b.r || a.len - b.len || a.i - b.i);
-  return found.slice(0, limit).map(({ r, i }) => {
-    const [paite, english, type] = ENTRIES[i];
-    return { paite, english, type: type || null, note: null, from: "dictionary" as const, rank: r };
-  });
+  return [...got.entries()]
+    .sort(([, a], [, b]) => a.r - b.r || a.len - b.len || a.i - b.i)
+    .slice(0, limit)
+    .map(([key, m]) => ({ ...toWord(groups.get(key)!), rank: m.r }));
+}
+
+/** Every dictionary word whose headword is this word (a Paite word and an English one may share a spelling). */
+export function lookupWord(slug: string): Word[] {
+  const q = slug.replace(/-/g, " ");
+  if (!q) return [];
+  const { rows, groups } = idx();
+  const keys = new Set<string>();
+  rows.forEach((row) => { if (row.head.includes(q)) keys.add(row.key); });
+  return [...keys].map((k) => groups.get(k)!).sort((a, b) => a.head.length - b.head.length).map(toWord);
+}
+
+/** The other way round: words whose meaning is exactly this word ("water" → Tui, Tuisik). */
+export function wordsMeaning(slug: string, limit = 12): Word[] {
+  const q = slug.replace(/-/g, " ");
+  const { rows, groups } = idx();
+  const keys = new Set<string>();
+  rows.forEach((row) => { if (row.other.includes(q)) keys.add(row.key); });
+  return [...keys].slice(0, limit).map((k) => toWord(groups.get(k)!));
 }
 
 /** Community glossary words matching the query (shown on the site, not hidden). */
-async function searchGlossary(env: Env, q: string): Promise<(Hit & { rank: number })[]> {
+export async function searchGlossary(env: Env, q: string, exact = false): Promise<(Word & { rank: number })[]> {
   const { results } = await env.DB.prepare("SELECT paite, english, note FROM glossary WHERE hidden = 0 ORDER BY id DESC LIMIT 5000").all<{ paite: string; english: string; note: string | null }>();
-  const out: (Hit & { rank: number })[] = [];
+  const out: (Word & { rank: number })[] = [];
   for (const r of results) {
-    const s = Math.min(...[best(parts(r.paite), q), best(parts(r.english), q)].map((x) => (x < 0 ? 99 : x * 2)));
-    if (s < 99) out.push({ paite: r.paite, english: r.english, type: null, note: r.note, from: "glossary", rank: s });
+    const s = Math.min(...[best(parts(r.paite), q), best(parts(r.english), q)].map((x) => (x < 0 || (exact && x > 0) ? 99 : x * 2)));
+    if (s < 99) out.push({ head: r.paite, lang: "pck", slug: slugOf(r.paite), senses: [{ text: r.english, type: null }], from: "glossary", note: r.note, rank: s });
   }
   return out.sort((a, b) => a.rank - b.rank).slice(0, 10);
 }
-
-export type Example = { paite: string; english: string };
 
 /** Verified community sentences that use the word or phrase (every word of the query, the whole phrase first). */
 export async function searchSentences(env: Env, q: string, limit = 6): Promise<Example[]> {
@@ -95,19 +130,53 @@ export async function searchSentences(env: Env, q: string, limit = 6): Promise<E
   return out.slice(0, limit).map((o) => o.x);
 }
 
-export async function dictionaryApi(req: Request, env: Env): Promise<Response> {
-  const q = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, MAX_Q);
-  const head = { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600" };
-  const f = fold(q);
-  if (!f) return new Response(JSON.stringify({ q, results: [], sentences: [] }), { headers: head });
-  const dict = searchDictionary(q, 24);
+let englishWords: Set<string> | null = null;
+/** Whether every word of a query is an English word the dictionary uses (to offer it as English when missing). */
+export function looksEnglish(q: string): boolean {
+  if (!englishWords) {
+    englishWords = new Set();
+    for (const [, english, , h] of ENTRIES) if (h === "e") for (const w of fold(english).split(" ")) englishWords.add(w);
+  }
+  const ws = fold(q).split(" ").filter(Boolean);
+  return ws.length > 0 && ws.every((w) => englishWords!.has(w));
+}
+
+/** Everything the search shows for a query: words (dictionary and community) and sentences. */
+export async function searchAll(env: Env, q: string): Promise<{ words: Word[]; sentences: Example[] }> {
+  const f = fold(q.slice(0, MAX_Q));
+  if (!f) return { words: [], sentences: [] };
+  const dict = searchDictionary(f);
   const gloss = await searchGlossary(env, f).catch(() => []);
   // A community word already in the dictionary with the same meaning is shown once.
-  const have = new Set(dict.map((h) => `${fold(h.paite)}|${fold(h.english)}`));
-  const results = [...dict, ...gloss.filter((h) => !have.has(`${fold(h.paite)}|${fold(h.english)}`))]
+  const have = new Set(dict.flatMap((w) => w.senses.map((s) => (w.lang === "pck" ? `${fold(w.head)}|${fold(s.text)}` : `${fold(s.text)}|${fold(w.head)}`))));
+  const words = [...dict, ...gloss.filter((g) => !have.has(`${fold(g.head)}|${fold(g.senses[0].text)}`))]
     .sort((a, b) => a.rank - b.rank)
     .slice(0, LIMIT)
-    .map(({ rank: _r, ...h }) => h);
+    .map(({ rank: _r, ...w }) => w);
   const sentences = await searchSentences(env, f).catch(() => []);
-  return new Response(JSON.stringify({ q, results, sentences }), { headers: head });
+  return { words, sentences };
+}
+
+/** A search that found no word is remembered (the folded query and how often), for reviewers to add. */
+export async function recordMiss(env: Env, q: string, now: number): Promise<void> {
+  const f = fold(q.slice(0, MAX_Q));
+  if (f.length < 2 || f.length > 60 || !/\p{L}/u.test(f)) return;
+  await env.DB.prepare(
+    `INSERT INTO dictionary_misses (q, shown, count, first_at, last_at) VALUES (?1, ?2, 1, ?3, ?3)
+     ON CONFLICT (q) DO UPDATE SET count = count + 1, last_at = ?3, shown = excluded.shown`,
+  ).bind(f, q.trim().slice(0, MAX_Q), now).run();
+}
+
+/** GET /api/dictionary?q=…[&final=1]. "final" (Enter pressed, or the page opened with ?q=) records a miss. */
+export async function dictionaryApi(req: Request, env: Env, now: number, ctx?: ExecutionContext): Promise<Response> {
+  const u = new URL(req.url);
+  const q = (u.searchParams.get("q") ?? "").trim().slice(0, MAX_Q);
+  const { words, sentences } = await searchAll(env, q);
+  if (u.searchParams.get("final") === "1" && !words.length) {
+    const p = recordMiss(env, q, now).catch(() => {});
+    if (ctx) ctx.waitUntil(p); else await p;
+  }
+  return new Response(JSON.stringify({ q, words, sentences, english: !words.length && looksEnglish(q) }), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": u.searchParams.has("final") ? "no-store" : "public, max-age=600" },
+  });
 }

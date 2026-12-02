@@ -433,6 +433,31 @@
     } catch {}
   }
 
+  // Searched, not found: dictionary searches with no word, most searched first. "Done" takes one off the list.
+  async function misses() {
+    try {
+      const r = await fetch("/review/api/dictionary/misses");
+      if (!r.ok) return;
+      const { misses: ms } = await r.json();
+      $("misses-n").textContent = ms.length ? String(ms.length) : "";
+      $("misses").replaceChildren(...ms.map((m) => {
+        const li = document.createElement("li"); li.className = "answer"; li.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap";
+        const a = document.createElement("a"); a.href = "/dictionary?q=" + encodeURIComponent(m.shown); a.target = "_blank"; a.rel = "noopener"; a.textContent = m.shown; a.style.fontWeight = "600";
+        const meta = document.createElement("span"); meta.className = "meta"; meta.style.flex = "1";
+        meta.textContent = (m.count === 1 ? "1 search" : m.count + " searches") + " · last " + new Date(m.last_at).toISOString().slice(0, 10);
+        const b = document.createElement("button"); b.type = "button"; b.textContent = "Done"; b.setAttribute("aria-label", "Done: " + m.shown);
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          let x; try { x = await post("/review/api/dictionary/misses/done", { q: m.q }); } catch { b.disabled = false; status("No connection. Try again."); return; }
+          if (x.ok || x.status === 404) { li.remove(); const n = $("misses").children.length; $("misses-n").textContent = n ? String(n) : ""; }
+          else { b.disabled = false; status(expired(x) ? "Sign-in expired. Reload the page." : "Could not save. Try again."); }
+        });
+        li.append(a, meta, b);
+        return li;
+      }));
+    } catch {}
+  }
+
   // Same and Opposite: pending word links, oldest first. The reviewer may correct the contributor's word.
   async function newLinks() {
     try {
@@ -662,5 +687,5 @@
 
   // Link this browser's contributor phone id to the signed-in reviewer (for the badge on /contributors).
   const linkPhone = () => { try { const id = JSON.parse(localStorage.getItem("pd:phone")); if (id) post("/review/api/link-phone", { phoneId: id }).catch(() => {}); } catch {} };
-  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); insights(); } } });
+  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); misses(); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); insights(); } } });
 })();

@@ -30,6 +30,16 @@ import type { Deps, Env } from "./types";
 import { serveImage } from "./images";
 import { handleBooksPublic } from "./books";
 import { dictionaryApi } from "./dictionary";
+import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypage";
+
+/** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
+function sitemap(): Response {
+  const base = "https://paite.lamkalabs.com";
+  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/contributors"];
+  const urls = [...pages, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${base}${u.replace(/&/g, "&amp;")}</loc></url>`).join("\n")}\n</urlset>\n`;
+  return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
+}
 
 export function createApp(deps: Deps) {
   return async (req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
@@ -37,7 +47,10 @@ export function createApp(deps: Deps) {
     try {
       if (pathname === "/api/event" && req.method === "POST") return await handleEvent(req, env, deps.now());
       if (pathname === "/api/word-of-day" && req.method === "GET") return wordOfDay(deps.now());
-      if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env);
+      if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env, deps.now(), ctx);
+      if ((pathname === "/dictionary" || pathname === "/dictionary/") && req.method === "GET") return await dictionaryHome(req, env, deps.now(), ctx);
+      if (pathname.startsWith("/dictionary/") && req.method === "GET" && pathname.length < 400) return await dictionaryWord(req, env, pathname.slice("/dictionary/".length), deps.now(), ctx);
+      if (pathname === "/sitemap.xml") return sitemap();
       if (pathname === "/glossary") { const xs = await getGlossary(env); return new Response(renderGlossary(xs, await getWordExtras(env, xs, deps.now()), Number(new URL(req.url).searchParams.get("w")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); }
       if (pathname === "/proverbs") return new Response(renderProverbs(await getProverbs(env), env.TURNSTILE_SITE_KEY, Number(new URL(req.url).searchParams.get("s")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (pathname === "/proverbs.json") return new Response(proverbsJson(await getProverbs(env)), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });

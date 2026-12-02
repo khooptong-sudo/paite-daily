@@ -107,6 +107,16 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
     return skipped ? json({ ok: true }) : json({ error: "not_found" }, 404);
   }
   if (pathname === "/review/api/glossary" && req.method === "GET") return json({ entries: await getGlossaryForReview(env) });
+  // Dictionary searches that found no word, most searched first: words to add next.
+  if (pathname === "/review/api/dictionary/misses" && req.method === "GET") {
+    const { results } = await env.DB.prepare("SELECT q, shown, count, first_at, last_at FROM dictionary_misses WHERE done = 0 ORDER BY count DESC, last_at DESC LIMIT 60").all();
+    return json({ misses: results });
+  }
+  if (pathname === "/review/api/dictionary/misses/done" && req.method === "POST") {
+    if (typeof b.q !== "string" || !b.q || b.q.length > 80) return json({ error: "bad_request" }, 400);
+    const r = await env.DB.prepare("UPDATE dictionary_misses SET done = 1 WHERE q = ?1").bind(b.q).run();
+    return r.meta.changes ? json({ ok: true }) : json({ error: "not_found" }, 404);
+  }
   if (pathname === "/review/api/glossary/hide" && req.method === "POST") {
     if (!isId(b.id) || (b.hidden !== undefined && typeof b.hidden !== "boolean")) return json({ error: "bad_request" }, 400);
     const hidden = b.hidden === false ? 0 : 1;
