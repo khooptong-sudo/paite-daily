@@ -156,13 +156,9 @@ body.blue:not(.cp) .more-ways .card h2 { font: 400 1.3rem/1.2 var(--display); le
 body.blue:not(.cp) .more-ways .card h2 small { font-size: .9rem; }
 /* The list of links repeated the menu and the tiles: on a computer only the app download stays. */
 body.blue:not(.cp) main > a.pan:not([download]) { display: none !important; }
-/* The app download and (when the browser offers it) Install sit side by side as two quiet pills. */
-body.blue:not(.cp) main > a.pan[download], body.blue:not(.cp) main > #install-app { min-height: 0 !important; margin-top: 56px; padding: 12px 22px !important; gap: 12px; border: 1px solid var(--line) !important; border-radius: 999px !important; background: transparent !important; width: auto; }
-body.blue:not(.cp) main > a.pan[download] { grid-column: 1 / span 6 !important; justify-self: end; }
-body.blue:not(.cp) main > #install-app { grid-column: 7 / span 6 !important; justify-self: start; cursor: pointer; }
-body.blue:not(.cp) main > a.pan[download]:has(+ #install-app[hidden]) { grid-column: 1 / -1 !important; justify-self: center; }
-body.blue:not(.cp) main > a.pan[download] small, body.blue:not(.cp) main > #install-app small { display: none; }
-body.blue:not(.cp) main > a.pan[download] b, body.blue:not(.cp) main > #install-app b { font: 500 .92rem/1 var(--body) !important; }
+/* The app download lives under More in the top bar; Install is for phones. */
+body.blue:not(.cp) main > a.pan[download], body.blue:not(.cp) main > #install-app { display: none !important; }
+.dtop-pop .dtop-app { margin-top: 6px; border-top: 1px solid var(--line) !important; border-radius: 0 0 12px 12px !important; padding-top: 14px !important; }
 /* Same space between every section. */
 body.blue:not(.cp) main > .lp-band, body.blue:not(.cp) main > .dt-explore { margin-top: 96px !important; }
 /* The contents links: quieter, one line each, in two even columns. */

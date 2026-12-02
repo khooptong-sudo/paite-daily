@@ -19,6 +19,7 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
   ["x", "/same-opposite", "Same & Opposite", "Words that match or contrast"],
   ["x", "/contributors", "Panlate", "The people behind Paite Daily"],
+  ["x", "/paite-daily.apk", "Get the Android app", "Download the app (APK file)"],
 ];
 const NEW: DtopPage[] = ["books"];
 
@@ -40,7 +41,7 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
 
 export function dtop(on: DtopPage): string {
   const inMore = MORE.some(([k]) => on && k === on);
-  const more = MORE.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
+  const more = MORE.map(([k, href, label, sub]) => `<a href="${href}"${href.endsWith(".apk") ? ' class="dtop-app" download' : ""}${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
   const nav = LINKS.map(([k, href, label]) => `<a href="${href}"${k === on ? ' aria-current="page"' : ""}>${label}${NEW.includes(k) ? '<span class="dtop-new">New</span>' : ""}</a>`).join("")
     + `<details class="dtop-more"><summary${inMore ? ' aria-current="true"' : ""}>More</summary><div class="dtop-pop">${more}</div></details>`;
   const sheet = SHEET.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
