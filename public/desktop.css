@@ -1,8 +1,8 @@
 /* WIDE SCREENS (1024px and up). Pages load this with media="(min-width: 1024px)", so phones never
    read it and the phone look stays exactly as it is. It only lays things out: colours, fonts and
-   surfaces come from style.css tokens (--fg, --muted, --line, --bg, --display, --body), light and dark. */
+   surfaces come from style.css tokens (--fg, --muted, --line, --bg, --display, --body). */
 
-/* ── Top bar: wordmark, sections, word-list search, theme switch, Write. ───────────────────── */
+/* ── Top bar: wordmark, sections, word-list search, Write. ───────────────────── */
 .dtop { display: block; position: sticky; top: 0; z-index: 50; margin: calc(-1 * max(20px, env(safe-area-inset-top))) -16px 0;
   background: color-mix(in srgb, var(--bg) 52%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
 .dtop-in { max-width: 1240px; margin: 0 auto; padding: 0 48px; height: 68px; display: flex; align-items: center; gap: 36px; }
@@ -20,22 +20,19 @@
 .dtop .dtop-menu, .dtop .dtop-sheet { display: none !important; }
 .dtop .dtop-nav, .dtop .dtop-cta { display: flex; }
 .dtop .dtop-cta { display: inline-flex; }
-.dtop-tools .theme-toggle { border: 1px solid var(--line) !important; }
 .blue .dtop .dtop-cta { height: 40px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--fg); color: var(--bg) !important; font: 600 .875rem/1 var(--body); text-decoration: none; white-space: nowrap; }
 .blue .dtop .dtop-cta:hover { opacity: .88; }
 @media (max-width: 1280px) { .dtop-find { width: 170px; } .dtop-in { gap: 24px; padding-inline: 32px; } .dtop-nav { gap: 20px; } }
 @media (max-width: 1120px) { .dtop-find { display: none; } }
-/* The phone header's own wordmark and theme switch: the top bar has them now. */
+/* The phone header's own wordmark: the top bar has it now. */
 body.blue:not(.cp) main > header h1, body.blue:not(.cp) main > header .hdr-links { display: none; }
-body.cp:has(.dtop) .hero-nav .theme-toggle { display: none; }
 
 /* Shared section heads for the new wide-screen sections. */
 .dt-only { display: block; }
 .dt-only[hidden] { display: none; }
 .dt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
 .dt-head h2 { margin: 8px 0 0; font: 400 2.6rem/1.05 var(--display); letter-spacing: -.015em; color: var(--fg); }
-.dt-kick { margin: 0; font: 600 .7rem/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: #ff8a8a; }
-html[data-theme=light] .dt-kick { color: #b3253c; }
+.dt-kick { margin: 0; font: 600 .7rem/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: #b3253c; }
 .dt-dek { margin: 8px 0 0; font: italic 400 1.35rem/1.3 "Instrument Serif", Georgia, serif; color: var(--muted); }
 .dt-note { margin: 6px 0 0; font-size: .92rem; color: var(--muted); }
 .dt-acts { display: flex; align-items: center; gap: 22px; }

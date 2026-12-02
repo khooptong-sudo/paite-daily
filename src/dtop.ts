@@ -1,9 +1,8 @@
 /** The site's top bar. On wide screens (1024px and up, /desktop.css) it shows the sections, the
-    word-list search, the theme switch and Write. On phones (style.css) it is a slim bar with the
+    word-list search and Write. On phones (style.css) it is a slim bar with the
     wordmark and a Menu button that opens `.dtop-sheet`, the list of every section (theme.js opens and
     closes it). public/index.html carries the same markup for "today" (test/dtop.test.ts keeps the two
-    identical); 404.html and 500.html carry it with nothing current. theme.js adds the theme switch into
-    `.dtop-tools`. */
+    identical); 404.html and 500.html carry it with nothing current. */
 export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "";
 
 const LINKS: [DtopPage, string, string][] = [

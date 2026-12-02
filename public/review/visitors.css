@@ -1,14 +1,13 @@
 /* The Visitors dashboard on the reviewers page (owner only). Loaded by /review. */
 /* ---------- Visitors dashboard (owner, 15 Nov): editorial, quiet, exact ----------
    Young Serif numerals, Instrument Serif italic for what the numbers say, hairlines in the line
-   colour, one accent (the site red) for today's line. Works in paper and ink. */
+   colour, one accent (the site red) for today's line. Ink on paper. */
 .vz {
   --vz: var(--blue, #c8102e);
   --vz-soft: color-mix(in srgb, var(--vz) 11%, transparent);
   --good: #00843f; --bad: #c8102e;
   gap: 28px !important; position: relative; container: vz / inline-size;
 }
-html:not([data-theme=light]) .vz { --good: #3ccf7f; --bad: #ff6b72; }
 .vz.loading .vz-plot, .vz.loading .vz-kpis, .vz.loading .vz-grid { opacity: .55; transition: opacity .2s; }
 .vz h3 { margin: 0; font: 400 1.12rem/1.2 var(--display); letter-spacing: -.005em; }
 .vz h3 small { display: block; margin-top: 4px; font: italic 400 .98rem/1.3 var(--italic, Georgia, serif); color: var(--muted); letter-spacing: 0; }

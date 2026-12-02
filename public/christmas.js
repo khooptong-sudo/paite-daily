@@ -130,9 +130,8 @@
     const frame = () => {
       if (!document.hidden) {
         ctx.clearRect(0, 0, W, H);
-        // On the light paper theme a white flake needs a darker halo to be seen; at night it needs almost none.
-        const paper = document.documentElement.dataset.theme === "light";
-        ctx.fillStyle = "rgba(255, 255, 255, .95)"; ctx.shadowColor = paper ? "rgba(52, 72, 104, .55)" : "rgba(120, 140, 170, .6)"; ctx.shadowBlur = paper ? 3.5 : 2;
+        // On paper a white flake needs a darker halo to be seen.
+        ctx.fillStyle = "rgba(255, 255, 255, .95)"; ctx.shadowColor = "rgba(52, 72, 104, .55)"; ctx.shadowBlur = 3.5;
         for (const f of flakes) {
           f.y += f.v; f.w += 0.015; f.x += Math.sin(f.w) * 0.5;
           if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }

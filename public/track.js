@@ -64,8 +64,7 @@
     try { var c = navigator.connection; if (c) o.net = c.saveData ? "saver" : c.effectiveType === "slow-2g" ? "2g" : c.effectiveType; } catch (e) {}
     try {
       o.scheme = mm("(prefers-color-scheme: dark)") ? "dark" : "light";
-      var th = document.documentElement.getAttribute("data-theme");
-      o.theme = th === "light" || th === "dark" ? th : o.scheme;
+      o.theme = "light"; // the site has one look since 2 Dec 2026
       o.pwa = mm("(display-mode: standalone)") || navigator.standalone ? 1 : 0;
     } catch (e) {}
     try {

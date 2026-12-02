@@ -7,7 +7,7 @@
 // thin white pick line dotted in colour running through the black between them.
 // The numbers come from the goal's progressbar (aria-valuenow / aria-valuemax), filled by app.js
 // on the front page and by the server on Panlate. It weaves in once when it comes into view,
-// holds still for people who ask for reduced motion, and redraws when the theme changes.
+// holds still for people who ask for reduced motion.
 (() => {
   const c = document.querySelector("canvas.kp"), bar = document.querySelector(".goal-bar[role=progressbar]");
   if (!c || !bar || !c.getContext) return;
@@ -20,7 +20,6 @@
   const TOTAL = SETT.reduce((s, [, w]) => s + w, 0), PASS = 20;
   let W = 0, H = 0, done = 0, goal = 0, shown = 0, t0 = 0, raf = 0, seen = false, drawn = false, waiting = 0, waitShown = 0, wraf = 0;
 
-  const light = () => document.documentElement.dataset.theme === "light";
   function size() {
     const d = Math.min(devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
     W = r.width; H = r.height; c.width = Math.max(1, W * d); c.height = Math.max(1, H * d); g.setTransform(d, 0, 0, d, 0, 0);
@@ -28,8 +27,8 @@
   function draw(n) {
     const cols = Math.max(1, Math.ceil(goal / PASS)), cw = W / cols, wovenX = (n / goal) * W;
     // Bare warp: the loom before the weft goes in.
-    g.fillStyle = light() ? "#ebe5d8" : "#1b1917"; g.fillRect(0, 0, W, H);
-    g.fillStyle = light() ? "rgba(21,18,15,.10)" : "rgba(244,241,234,.08)";
+    g.fillStyle = "#ebe5d8"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "rgba(21,18,15,.10)";
     for (let x = 0; x < cols; x++) g.fillRect(x * cw + cw * .45, 0, Math.max(.6, cw * .12), H);
     if (n > 0) {
     g.save(); g.beginPath(); g.rect(0, 0, wovenX, H); g.clip();
@@ -84,8 +83,7 @@
   const watch = () => { if (io) io.observe(c); else start(); };
   if (bar.getAttribute("aria-valuemax")) watch();
   else new MutationObserver((_, o) => { if (bar.getAttribute("aria-valuemax")) { o.disconnect(); watch(); } }).observe(bar, { attributes: true });
-  addEventListener("resize", () => { if (goal) { size(); draw(shown); } });
-  new MutationObserver(() => { if (goal) draw(shown); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  addEventListener("resize", () => { if (goal) { size(); draw(shown); } });
 
   // A sent answer is not verified yet, so it never changes the count or the woven length. It shows as one
   // pale "waiting" thread just past the woven edge (app.js sends paite:thread), drawn in over about 600 ms

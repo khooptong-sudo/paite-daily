@@ -17,7 +17,7 @@ for (const name of files) {
   });
 }
 
-it("the light theme rule sets the ink colours", async () => {
+it("the paper rule sets the ink colours", async () => {
   const outside = (await read("style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
-  expect(outside).toMatch(/(^|\n)\s*html\[data-theme=light\] body\.blue \{\s*--bg: #f5f1e8; --fg: #15120f;/);
+  expect(outside).toMatch(/(^|\n)\s*:root body\.blue \{\s*--bg: #f5f1e8; --fg: #15120f;/);
 });

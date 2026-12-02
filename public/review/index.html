@@ -12,10 +12,10 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/review/visitors.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=163" defer></script>
-<link rel="stylesheet" href="/editor.css?v=163">
-<link rel="stylesheet" href="/marks.css?v=163">
-<script src="/marks.js?v=163"></script><script src="/editor.js?v=163"></script>
+<script src="/segmented.js?v=164" defer></script>
+<link rel="stylesheet" href="/editor.css?v=164">
+<link rel="stylesheet" href="/marks.css?v=164">
+<script src="/marks.js?v=164"></script><script src="/editor.js?v=164"></script>
 <style>
   .answer { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: rgba(0,0,0,.035); }
   .answer p { margin: 0; font-size: 1.2rem; }
@@ -79,7 +79,6 @@
   body.blue main > header.rv-top { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 14px 12px; }
   .rv-top h1 { margin: 0; }
   .rv-top #who { display: flex; align-items: center; justify-self: end; white-space: nowrap; }
-  .rv-top .theme-toggle { grid-column: 3; grid-row: 1; }
   .rv-nav { grid-column: 1 / -1; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .rv-nav::-webkit-scrollbar { display: none; }
   .blue header .rv-nav a { flex: 1 0 auto; text-align: center; padding: 8px 16px; border-radius: 999px; font: 500 .88rem/1.2 var(--body); color: var(--muted); text-decoration: none; white-space: nowrap; transition: background-color .15s, color .15s; }
@@ -88,7 +87,6 @@
   @media (max-width: 560px) {
     body.blue main > header.rv-top { grid-template-columns: minmax(0, 1fr) auto; }
     .rv-top #who { grid-column: 1; grid-row: 2; justify-self: start; }
-    .rv-top .theme-toggle { grid-column: 2; grid-row: 1; }
     .rv-nav { grid-row: 3; border-radius: 14px; }
     .blue header .rv-nav a { flex: 0 0 auto; padding: 8px 12px; }
   }

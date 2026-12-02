@@ -729,55 +729,48 @@ body.blue:not(.cp) main:has(> #chat) > .card:not(.chat):not(.whatsnew):not(.week
 .blue .p .pod-share img { filter: invert(1); }
 .blue .gl .send { background: var(--fg); color: var(--bg); border-color: var(--fg); border-radius: 999px; }
 
-/* INK, LIGHT ("paper"): the same editorial design in ink on warm paper. theme.js sets html[data-theme=light]
-   when the phone is in light mode or the reader picked light; the Paper Silk footer is light on both. */
-html[data-theme=light] body.blue {
+/* INK ON PAPER: the site's only look (the dark "ink" theme and its switch were removed 2 Dec 2026).
+   These rules override the older ink-on-black base above; the Paper Silk footer is light too. */
+:root body.blue {
   --bg: #f5f1e8; --fg: #15120f; --muted: rgba(21, 18, 15, .62); --line: rgba(21, 18, 15, .14); --hair: rgba(21, 18, 15, .42);
   --accent: #15120f; --accent-fg: #f5f1e8; --surface: rgba(21, 18, 15, .03);
   --blue: #c8102e; --blue-hover: #a50d26; --ring: #c8102e;
   --silk: linear-gradient(100deg, var(--fg) 0 28%, #b87a00, #c8102e, #4b3bd6, #00843f, var(--fg) 72% 100%);
 }
-html[data-theme=light]:has(body.blue) { background: #f5f1e8; color-scheme: light; }
-html[data-theme=light] .blue ::selection { background: #15120f; color: #f5f1e8; }
-html[data-theme=light] .blue header, html[data-theme=light] .blue header a, html[data-theme=light] .blue .goal,
-html[data-theme=light] .blue .mypuan-how, html[data-theme=light] .blue .mypuan-how b,
-html[data-theme=light] .blue .mypuan-note, html[data-theme=light] .blue .hero .back, html[data-theme=light] .blue header a[style] { color: var(--fg) !important; }
-html[data-theme=light] .blue .yw-sub small, html[data-theme=light] .blue .mypuan-how, html[data-theme=light] .blue .mypuan-note { color: var(--muted) !important; }
+:root:has(body.blue) { background: #f5f1e8; color-scheme: light; }
+:root .blue ::selection { background: #15120f; color: #f5f1e8; }
+:root .blue header, :root .blue header a, :root .blue .goal,
+:root .blue .mypuan-how, :root .blue .mypuan-how b,
+:root .blue .mypuan-note, :root .blue .hero .back, :root .blue header a[style] { color: var(--fg) !important; }
+:root .blue .yw-sub small, :root .blue .mypuan-how, :root .blue .mypuan-note { color: var(--muted) !important; }
 /* Paper-coloured English only on filled ink buttons. The .cta links are outlined on paper now, so their
    English keeps the muted ink from the MAIN BUTTONS layer (it was paper on paper, invisible). */
-html[data-theme=light] .blue button.primary small, html[data-theme=light] .blue .seg button[aria-pressed="true"] small { color: rgba(245, 241, 232, .7); }
-html[data-theme=light] .blue .share-chip img, html[data-theme=light] .blue .card .share-chip img, html[data-theme=light] .blue .p .pod-share img { filter: none; }
-html[data-theme=light] .blue .share-chip:hover:not(:disabled) { background: rgba(21, 18, 15, .06); }
-html[data-theme=light] .blue .bub, html[data-theme=light] .blue .chat-note .answer, html[data-theme=light] .blue .answer, html[data-theme=light] .blue .clip { background: rgba(21, 18, 15, .035); }
-html[data-theme=light] .blue .turn.me .bub .eng { color: rgba(245, 241, 232, .72); }
-html[data-theme=light] .blue .shared-note { background: rgba(21, 18, 15, .04); }
-html[data-theme=light] .blue .status.err { color: #b3141a; }
-html[data-theme=light] .blue select option { background: #f5f1e8; color: #15120f; }
-html[data-theme=light] .blue input[type=radio] { border-color: rgba(21, 18, 15, .7); }
-html[data-theme=light] .blue input[type=checkbox] { accent-color: #15120f; }
-html[data-theme=light] .blue .news a { color: #c8102e; }
-html[data-theme=light] .blue .answer.variant { border-color: #c8102e; }
-html[data-theme=light] .milestone { background: #15120f; color: #f5f1e8; }
+:root .blue button.primary small, :root .blue .seg button[aria-pressed="true"] small { color: rgba(245, 241, 232, .7); }
+:root .blue .share-chip img, :root .blue .card .share-chip img, :root .blue .p .pod-share img { filter: none; }
+:root .blue .share-chip:hover:not(:disabled) { background: rgba(21, 18, 15, .06); }
+:root .blue .bub, :root .blue .chat-note .answer, :root .blue .answer, :root .blue .clip { background: rgba(21, 18, 15, .035); }
+:root .blue .turn.me .bub .eng { color: rgba(245, 241, 232, .72); }
+:root .blue .shared-note { background: rgba(21, 18, 15, .04); }
+:root .blue .status.err { color: #b3141a; }
+:root .blue select option { background: #f5f1e8; color: #15120f; }
+:root .blue input[type=radio] { border-color: rgba(21, 18, 15, .7); }
+:root .blue input[type=checkbox] { accent-color: #15120f; }
+:root .blue .news a { color: #c8102e; }
+:root .blue .answer.variant { border-color: #c8102e; }
+:root .milestone { background: #15120f; color: #f5f1e8; }
 
-/* The switch: a small sun / moon in the header, beside Reviewer. */
-.theme-toggle { display: inline-grid; place-items: center; width: 40px; height: 40px; min-height: 40px !important; padding: 0; border-radius: 50%; cursor: pointer; font-size: 1rem; line-height: 1; }
-.theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-/* The icon shows where a tap takes you: the moon on paper, the sun at night. */
-.theme-toggle .moon { display: none; }
-html[data-theme=light] .theme-toggle .moon { display: block; }
-html[data-theme=light] .theme-toggle .sun { display: none; }
 
 /* MAIN BUTTONS (12 Nov). Arrow Disc everywhere: the words on the left (Paite over its English),
    an ink disc with an arrow on the right that turns a quarter as you hover. The Pau Upa page
    (body.pauupa) uses Stamp instead: square corners and an offset ink block that presses in. */
 body.blue { --disc-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='%230c0b0a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-html[data-theme=light] body.blue { --disc-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='%23f5f1e8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+:root body.blue { --disc-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='%23f5f1e8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .blue button.primary, .blue .gl .send {
   display: inline-grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 18px; align-items: center; text-align: left;
   min-width: 0; min-height: 58px; padding: 6px 6px 6px 26px; border-radius: 999px; font-weight: 600; line-height: 1.2;
   background: transparent; color: var(--fg); border: 1px solid var(--hair); box-shadow: none; transition: border-color .3s;
 }
-.blue button.primary > small, .blue .gl .send > small, html[data-theme=light] .blue button.primary > small { grid-column: 1; display: block; margin: 2px 0 0; color: var(--muted); }
+.blue button.primary > small, .blue .gl .send > small, :root .blue button.primary > small { grid-column: 1; display: block; margin: 2px 0 0; color: var(--muted); }
 .blue button.primary::after, .blue .gl .send::after {
   content: ""; grid-column: 2; grid-row: 1 / span 2; width: 46px; height: 46px; border-radius: 50%;
   background: var(--disc-arrow) center / 18px no-repeat, var(--fg); transition: transform .45s cubic-bezier(.2, .7, .2, 1);
@@ -814,10 +807,7 @@ html[data-theme=light] body.blue { --disc-arrow: url("data:image/svg+xml,%3Csvg 
 .blue .card textarea:focus-visible, .blue .card input:not([type=radio]):not([type=checkbox]):focus-visible, .blue .card select:focus-visible {
   outline: 1.5px solid color-mix(in srgb, var(--ring) 70%, transparent); outline-offset: 4px;
 }
-/* Front-page header: the theme switch sits beside Reviewer, About This Project under both. */
-.hdr-links:has(.theme-toggle) { display: grid; grid-template-columns: auto auto; align-items: center; justify-items: end; column-gap: 10px; row-gap: 8px; }
 .hdr-links .back { grid-column: 1; grid-row: 1; }
-.hdr-links .theme-toggle { grid-column: 2; grid-row: 1; }
 .hdr-links .about-chip { grid-column: 1 / -1; grid-row: 2; }
 
 /* CHRISTMAS ON INK (12 Nov). The season sits on the editorial page instead of the old boxed cards:
@@ -831,8 +821,6 @@ html[data-theme=light] body.blue { --disc-arrow: url("data:image/svg+xml,%3Csvg 
 .blue .xmas-greet .bell { color: initial; -webkit-text-fill-color: initial; font-size: .6em; }
 .blue.cp .hero .xmas-greet { margin: 0 0 clamp(30px, 5.6vw, 72px); max-width: none; color: transparent; font-size: clamp(1.4rem, 4vw, 2.2rem); }
 body.blue:not(.cp) main > .xmas-greet { padding-top: 6px; }
-/* Night: gold into red, like lamplight. */
-html:not([data-theme=light]) .blue .xmas-greet { background-image: linear-gradient(100deg, #ffd23f 0 25%, #ff6b6b, #ffe27a, #33d17a, #ffd23f 75% 100%); }
 /* The hat on the big greeting. */
 .blue .chat .hello.xmas-hatted { position: relative; margin-top: .55em; }
 .blue .chat .hello .xmas-hat { left: -.28em; top: -.5em; width: .8em; }
@@ -849,22 +837,22 @@ html:not([data-theme=light]) .blue .xmas-greet { background-image: linear-gradie
 [data-season=christmas] body.blue .card::after, [data-season=christmas] body.blue.cp main::after { top: -18px; right: -6px; width: 40px; height: 30px; }
 [data-season=christmas] body.blue .card:is(.chat, .whatsnew, .week)::after { content: none; }
 /* Lights hang from a dark wire on paper. */
-html[data-theme=light] .blue .xmas-lights { background-image: radial-gradient(ellipse 50% 6px at 50% 0, transparent 5px, rgba(21, 18, 15, .35) 5.5px 6.5px, transparent 7px); }
+:root .blue .xmas-lights { background-image: radial-gradient(ellipse 50% 6px at 50% 0, transparent 5px, rgba(21, 18, 15, .35) 5.5px 6.5px, transparent 7px); }
 .blue .xmas-lights { max-width: none; margin: 4px 0 6px; }
 /* Stars belong to the night. */
-html[data-theme=light] .xmas-stars { display: none; }
+:root .xmas-stars { display: none; }
 .blue .xmas-trees { margin: 40px 0 -6px; }
 .blue .xmas-mute { background: var(--fg); color: var(--bg); border-color: #c8102e; }
 /* Hover on the Arrow Disc buttons: the pill fills with ink and its words turn paper-white, so
    they stay legible; the disc flips to paper with an ink arrow. (Stamp on Pau Upa keeps its own.) */
 body.blue { --disc-arrow-inv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='%23f4f1ea' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-html[data-theme=light] body.blue { --disc-arrow-inv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='%2315120f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+:root body.blue { --disc-arrow-inv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6' fill='none' stroke='%2315120f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 body.blue:not(.pauupa) button.primary:hover:not(:disabled), body.blue:not(.pauupa) .gl .send:hover, body.blue:not(.pauupa) .cta:hover,
-html[data-theme=light] body.blue:not(.pauupa) button.primary:hover:not(:disabled), html[data-theme=light] body.blue:not(.pauupa) .cta:hover {
+:root body.blue:not(.pauupa) button.primary:hover:not(:disabled), :root body.blue:not(.pauupa) .cta:hover {
   background: var(--fg); color: var(--bg); border-color: var(--fg);
 }
 body.blue:not(.pauupa) button.primary:hover:not(:disabled) > small, body.blue:not(.pauupa) .gl .send:hover > small, body.blue:not(.pauupa) .cta:hover small,
-html[data-theme=light] body.blue:not(.pauupa) button.primary:hover:not(:disabled) > small { color: color-mix(in srgb, var(--bg) 78%, transparent); }
+:root body.blue:not(.pauupa) button.primary:hover:not(:disabled) > small { color: color-mix(in srgb, var(--bg) 78%, transparent); }
 body.blue:not(.pauupa) button.primary:hover:not(:disabled)::after, body.blue:not(.pauupa) .gl .send:hover::after, body.blue:not(.pauupa) .cta:hover .go {
   background: var(--disc-arrow-inv) center / 18px no-repeat, var(--bg);
 }
@@ -954,7 +942,7 @@ body:has(.xmas-mute) .totop { bottom: max(76px, calc(env(safe-area-inset-bottom)
 .ask-flag button:focus-visible, .ask-flag textarea:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .ask-flag textarea { flex: 1 1 100%; min-width: 0; min-height: 3.2em; }
 .blue .ask-card { background: rgba(244, 241, 234, .04); border-color: var(--line); }
-html[data-theme=light] .blue .ask-card { background: rgba(21, 18, 15, .035); }
+:root .blue .ask-card { background: rgba(21, 18, 15, .035); }
 
 /* Segments (owner, 15 Nov): each section sits in a quiet box and each field has its own border.
    Hairline borders in the line colour and a faint surface only: clean and minimal, nothing loud.
@@ -976,7 +964,7 @@ html[data-theme=light] .blue .ask-card { background: rgba(21, 18, 15, .035); }
    shadow pulled in at the sides, so the box lifts a little off the page and nothing more.
    On ink the page is near black, so the shadow is deeper to read at all. */
 body.blue { --lift: 0 12px 28px -16px rgba(0, 0, 0, .95), 0 2px 6px -3px rgba(0, 0, 0, .6); }
-html[data-theme=light] body.blue { --lift: 0 10px 24px -16px rgba(21, 18, 15, .45), 0 2px 6px -3px rgba(21, 18, 15, .12); }
+:root body.blue { --lift: 0 10px 24px -16px rgba(21, 18, 15, .45), 0 2px 6px -3px rgba(21, 18, 15, .12); }
 /* Matte glass (owner, 15 Nov): each box is see-through with a fine grain, blurs what is behind it,
    and catches a pale edge and a light line along the top. Behind the page sits a faint, still wash
    of the site's own gold, red and violet so the frost has something to soften. Draft and comparison
@@ -990,7 +978,7 @@ body.blue {
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
   background: transparent;
 }
-html[data-theme=light] body.blue {
+:root body.blue {
   --glass-bg: rgba(255, 255, 255, .34); --glass-edge: rgba(255, 255, 255, .7); --glass-hi: rgba(255, 255, 255, .75);
   --wash: radial-gradient(60% 40% at 8% 14%, rgba(242, 183, 5, .20), transparent 70%),
           radial-gradient(55% 35% at 96% 40%, rgba(200, 16, 46, .13), transparent 70%),
@@ -1016,9 +1004,6 @@ body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-in
 @keyframes skel { from { opacity: .45; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .skel .n, .skel .old { animation: none; } }
 
-/* Theme toggle: the circle stays 40px, the tap area is 44px. */
-.theme-toggle { position: relative; }
-.theme-toggle::after { content: ""; position: absolute; inset: -2px; }
 
 /* Front page folds (plan 022): More Ways to Help cards and the Add Details fold reuse the chat chevron. */
 .more-ways { display: grid; gap: 16px; }
@@ -1065,9 +1050,8 @@ body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-in
 .dtop-nav, .dtop-find, .dtop-cta { display: none; }
 .dtop-in .dtop-mark { margin-right: auto; }
 .dtop-tools { display: flex; }
-.dtop-tools .theme-toggle { border: 1px solid var(--line) !important; }
-/* The page header's own wordmark and theme switch: the top bar has them now. */
-body.blue:not(.cp):has(.dtop) main > header h1, body:has(.dtop) :is(.hdr-links, .hero-nav, main > header) > .theme-toggle { display: none; }
+/* The page header's own wordmark: the top bar has it now. */
+body.blue:not(.cp):has(.dtop) main > header h1 { display: none; }
 .dtop .dtop-mark { font: 600 .78rem/1 var(--body); letter-spacing: .3em; text-transform: uppercase; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
 .dtop .dtop-menu { display: inline-flex; align-items: center; gap: 9px; height: 38px; min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; box-shadow: none; color: var(--fg); font: 500 .85rem/1 var(--body); cursor: pointer; }
 .dtop-menu span, .dtop-menu span::before, .dtop-menu span::after { display: block; width: 14px; height: 1.5px; background: currentColor; border-radius: 1px; transition: transform .2s, opacity .2s; }
