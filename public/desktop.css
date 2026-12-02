@@ -219,7 +219,7 @@ body.blue:not(.cp):has(> .dtop) > main:not(:has(.tcard)) { display: block; max-w
 .dt-rail > #chat { margin: 0; }
 .dt-rail > #chat .chat-box { padding: 6px 18px; }
 .dt-rail > #chat .chat-summary { gap: 10px; }
-.dt-rail > #chat .chat-intro .label { font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; line-height: 1.4; }
+.dt-rail > #chat .chat-intro .label { font: 600 .7rem/1.4 var(--body) !important; letter-spacing: .1em; text-transform: uppercase; color: var(--fg); }
 .dt-rail > #chat .hello { font-size: 2rem; line-height: 1.05; margin: 6px 0 4px; }
 .dt-rail > #chat .hello-en { font-size: 1rem; }
 .dt-rail > #chat .chat-chev { width: 22px; height: 22px; margin-top: 8px; }
