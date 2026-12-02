@@ -1,4 +1,4 @@
-import { lookupWord, searchSentences, slugOf } from "./dictionary";
+import { fold, lookupWord, searchSentences, slugOf } from "./dictionary";
 import type { Env } from "./types";
 import data from "./word-of-day.json";
 
@@ -28,7 +28,8 @@ export async function wordOfDay(env: Env, now: number): Promise<Response> {
   }
   let example: { paite: string; english: string } | null = null;
   try {
-    const [e] = await searchSentences(env, paite.split(/[,;/]/)[0].trim(), 1);
+    // searchSentences compares folded (lower-case, accent-free) text, so the word is folded first.
+    const [e] = await searchSentences(env, fold(paite.split(/[,;/]/)[0]), 1);
     if (e) example = { paite: e.paite, english: e.english };
   } catch { /* the word still shows without an example */ }
   return new Response(JSON.stringify({ paite, english, type, date, slug, senses, example }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600" } });
