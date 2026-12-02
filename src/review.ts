@@ -47,6 +47,7 @@ import { whoReviews } from "./own";
 import { handleWikiApi } from "./kbapi";
 import { ask, flagAnswer } from "./kbask";
 import { handleWritingsReview } from "./writings";
+import { handleDictionaryReview } from "./dictionaryedits";
 import { json, type Deps, type Env } from "./types";
 
 export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: ExecutionContext): Promise<Response> {
@@ -111,6 +112,10 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   if (pathname === "/review/api/dictionary/misses" && req.method === "GET") {
     const { results } = await env.DB.prepare("SELECT q, shown, count, first_at, last_at FROM dictionary_misses WHERE done = 0 ORDER BY count DESC, last_at DESC LIMIT 60").all();
     return json({ misses: results });
+  }
+  if (pathname.startsWith("/review/api/dictionary/") && !pathname.startsWith("/review/api/dictionary/misses/done") && pathname !== "/review/api/dictionary/misses") {
+    const r = await handleDictionaryReview(req, env, email.toLowerCase(), pathname.slice("/review/api/dictionary".length), b, deps.now());
+    if (r) return r;
   }
   if (pathname === "/review/api/dictionary/misses/done" && req.method === "POST") {
     if (typeof b.q !== "string" || !b.q || b.q.length > 80) return json({ error: "bad_request" }, 400);

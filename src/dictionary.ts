@@ -1,4 +1,5 @@
 import data from "./dictionary.json";
+import { applyEdits, loadEdits, matchEdits, type Edit } from "./dictionaryedits";
 import { finalPaite } from "./final";
 import type { Env } from "./types";
 
@@ -10,7 +11,8 @@ import type { Env } from "./types";
 // Results are words, not rows: every meaning of one headword is shown together ("Tui": water; an egg; …).
 
 export type Sense = { text: string; type: string | null };
-export type Word = { head: string; lang: "pck" | "en"; slug: string; senses: Sense[]; from: "dictionary" | "glossary"; note?: string | null };
+/** key: the entry's key ("pck|tui", "en|water"), used for reviewers' corrections (src/dictionaryedits.ts). */
+export type Word = { head: string; lang: "pck" | "en"; slug: string; senses: Sense[]; from: "dictionary" | "glossary"; note?: string | null; key?: string };
 export type Example = { paite: string; english: string };
 
 const MAX_Q = 80, LIMIT = 20;
@@ -41,7 +43,7 @@ function idx() {
   return index;
 }
 const toWord = (g: Group): Word => ({
-  head: g.head, lang: g.lang, slug: slugOf(g.head), from: "dictionary",
+  head: g.head, lang: g.lang, slug: slugOf(g.head), from: "dictionary", key: g.key,
   senses: g.rows.map((i) => { const [paite, english, type] = ENTRIES[i]; return { text: g.lang === "pck" ? english : paite, type: type || null }; }),
 });
 
@@ -82,6 +84,54 @@ export function lookupWord(slug: string): Word[] {
   const keys = new Set<string>();
   rows.forEach((row) => { if (row.head.includes(q)) keys.add(row.key); });
   return [...keys].map((k) => groups.get(k)!).sort((a, b) => a.head.length - b.head.length).map(toWord);
+}
+
+/** One dictionary entry by its key, as bundled (before any reviewer's edit). */
+export function entryByKey(key: string): Word | null {
+  const g = idx().groups.get(key);
+  return g ? toWord(g) : null;
+}
+
+/** Every entry key, in dictionary order (for reviewers going through entries that need tidying). */
+export function allEntryKeys(): string[] {
+  return [...idx().groups.keys()];
+}
+
+let heads: { f: string; head: string; lang: "pck" | "en" }[] | null = null;
+/** Edit distance where two swapped letters count as one typo ("watre" → "water"); stops early once over max. */
+function within(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let pp: number[] = [], prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], pp[j - 2] + 1);
+      if (cur[j] < low) low = cur[j];
+    }
+    if (low > max) return max + 1;
+    pp = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+/** "Did you mean": headwords a letter or two away from a query that found nothing (a typo, a missing letter). */
+export function didYouMean(raw: string, limit = 3): { head: string; slug: string; lang: "pck" | "en" }[] {
+  const q = fold(raw.slice(0, MAX_Q));
+  if (q.length < 3) return [];
+  if (!heads) {
+    const seen = new Set<string>();
+    heads = [];
+    for (const g of idx().groups.values()) { const f = fold(g.head); const k = `${g.lang}|${f}`; if (f && !seen.has(k)) { seen.add(k); heads.push({ f, head: g.head, lang: g.lang }); } }
+  }
+  const max = q.length < 5 ? 1 : 2;
+  const found: { d: number; h: (typeof heads)[number] }[] = [];
+  for (const h of heads) { const d = within(q, h.f, max); if (d <= max) found.push({ d, h }); }
+  // Closest first; then the same length as what was typed (a swap or a wrong letter), then shorter words.
+  found.sort((a, b) => a.d - b.d || Math.abs(a.h.f.length - q.length) - Math.abs(b.h.f.length - q.length) || a.h.f.length - b.h.f.length);
+  const out: { head: string; slug: string; lang: "pck" | "en" }[] = [], seen = new Set<string>();
+  for (const { h } of found) { if (seen.has(h.f)) continue; seen.add(h.f); out.push({ head: h.head, slug: slugOf(h.head), lang: h.lang }); if (out.length >= limit) break; }
+  return out;
 }
 
 /** The other way round: words whose meaning is exactly this word ("water" → Tui, Tuisik). */
@@ -145,7 +195,10 @@ export function looksEnglish(q: string): boolean {
 export async function searchAll(env: Env, q: string): Promise<{ words: Word[]; sentences: Example[] }> {
   const f = fold(q.slice(0, MAX_Q));
   if (!f) return { words: [], sentences: [] };
-  const dict = searchDictionary(f);
+  // Reviewers' corrections are laid over the bundled entries; an edited entry is also found by its new wording.
+  const edits = await loadEdits(env).catch(() => new Map<string, Edit>());
+  const found = searchDictionary(f);
+  const dict = [...applyEdits(found, edits), ...matchEdits(edits, f, new Set(found.map((w) => w.key!)))];
   const gloss = await searchGlossary(env, f).catch(() => []);
   // A community word already in the dictionary with the same meaning is shown once.
   const have = new Set(dict.flatMap((w) => w.senses.map((s) => (w.lang === "pck" ? `${fold(w.head)}|${fold(s.text)}` : `${fold(s.text)}|${fold(w.head)}`))));
@@ -176,7 +229,8 @@ export async function dictionaryApi(req: Request, env: Env, now: number, ctx?: E
     const p = recordMiss(env, q, now).catch(() => {});
     if (ctx) ctx.waitUntil(p); else await p;
   }
-  return new Response(JSON.stringify({ q, words, sentences, english: !words.length && looksEnglish(q) }), {
+  const suggest = !words.length ? didYouMean(q) : [];
+  return new Response(JSON.stringify({ q, words, sentences, english: !words.length && looksEnglish(q), suggest }), {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": u.searchParams.has("final") ? "no-store" : "public, max-age=600" },
   });
 }

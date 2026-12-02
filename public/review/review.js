@@ -445,6 +445,19 @@
         const a = document.createElement("a"); a.href = "/dictionary?q=" + encodeURIComponent(m.shown); a.target = "_blank"; a.rel = "noopener"; a.textContent = m.shown; a.style.fontWeight = "600";
         const meta = document.createElement("span"); meta.className = "meta"; meta.style.flex = "1";
         meta.textContent = (m.count === 1 ? "1 search" : m.count + " searches") + " · last " + new Date(m.last_at).toISOString().slice(0, 10);
+        // Add it here: Paite and English go straight into the community word list.
+        const ip = document.createElement("input"); ip.maxLength = 60; ip.placeholder = "Paite"; ip.dataset.editor = "plain";
+        const ie = document.createElement("input"); ie.maxLength = 120; ie.placeholder = "English";
+        if (/^[a-z\s]+$/i.test(m.shown) && m.shown.split(" ").length < 4) ie.value = m.shown; else ip.value = m.shown;
+        const addB = document.createElement("button"); addB.type = "button"; addB.textContent = "Add to word list";
+        const row = document.createElement("div"); row.className = "row3"; row.style.width = "100%"; row.append(ip, ie, addB);
+        addB.addEventListener("click", async () => {
+          if (!ip.value.trim() || !ie.value.trim()) { status("Write the word in both Paite and English."); return; }
+          addB.disabled = true;
+          let x; try { x = await post("/review/api/dictionary/misses/add", { q: m.shown, paite: ip.value, english: ie.value }); } catch { addB.disabled = false; status("No connection. Try again."); return; }
+          if (x.ok) { li.remove(); const n = $("misses").children.length; $("misses-n").textContent = n ? String(n) : ""; status("Added to the word list."); }
+          else { addB.disabled = false; status(expired(x) ? "Sign-in expired. Reload the page." : "Could not save. Try again."); }
+        });
         const b = document.createElement("button"); b.type = "button"; b.textContent = "Done"; b.setAttribute("aria-label", "Done: " + m.shown);
         b.addEventListener("click", async () => {
           b.disabled = true;
@@ -452,10 +465,85 @@
           if (x.ok || x.status === 404) { li.remove(); const n = $("misses").children.length; $("misses-n").textContent = n ? String(n) : ""; }
           else { b.disabled = false; status(expired(x) ? "Sign-in expired. Reload the page." : "Could not save. Try again."); }
         });
-        li.append(a, meta, b);
+        li.append(a, meta, b, row);
         return li;
       }));
     } catch {}
+  }
+
+  // Dictionary corrections people suggested on word pages: edit if needed, then apply or dismiss.
+  const mk = (tag, props, ...kids) => { const n = document.createElement(tag); Object.assign(n, props || {}); n.append(...kids.filter((k) => k != null)); return n; };
+  async function dictFixes() {
+    try {
+      const r = await fetch("/review/api/dictionary/fixes");
+      if (!r.ok) return;
+      const { fixes } = await r.json();
+      $("dictfixes-n").textContent = fixes.length ? String(fixes.length) : "";
+      $("dictfixes").replaceChildren(...fixes.map((f) => {
+        const li = mk("li", { className: "answer" });
+        const ta = mk("textarea", { rows: Math.min(10, f.suggestion.split("\n").length + 1), value: f.suggestion });
+        ta.style.width = "100%";
+        const decide = (apply) => async () => {
+          li.querySelectorAll("button").forEach((x) => (x.disabled = true));
+          let x; try { x = await post("/review/api/dictionary/fixes/decide", { id: f.id, apply, senses: ta.value }); } catch { li.querySelectorAll("button").forEach((y) => (y.disabled = false)); status("No connection. Try again."); return; }
+          if (x.ok || x.status === 404) { li.remove(); const n = $("dictfixes").children.length; $("dictfixes-n").textContent = n ? String(n) : ""; if (x.ok && apply) status("Applied. The word page shows it within a minute."); }
+          else { li.querySelectorAll("button").forEach((y) => (y.disabled = false)); status(x.status === 400 ? "Write at least one meaning, one per line." : expired(x) ? "Sign-in expired. Reload the page." : "Could not save. Try again."); }
+        };
+        li.append(
+          mk("p", {}, mk("a", { href: "/dictionary/" + encodeURIComponent(f.slug), target: "_blank", rel: "noopener", textContent: f.head, style: "font-weight:600" }), " ", mk("span", { className: "meta", textContent: [f.lang === "pck" ? "Paite" : "English", f.name && "from " + f.name].filter(Boolean).join(" · ") })),
+          mk("div", { className: "meta", textContent: "Now: " + f.current.split("\n").join(" · ") }),
+          f.note ? mk("div", { className: "meta", textContent: "Note: " + f.note }) : null,
+          ta,
+          mk("div", { className: "row3" }, mk("button", { type: "button", textContent: "Apply", onclick: decide(true) }), mk("button", { type: "button", textContent: "Dismiss", onclick: decide(false) })),
+        );
+        return li;
+      }));
+    } catch {}
+  }
+
+  // Tidy the dictionary: one run-together entry at a time, or any entry opened by its headword.
+  let tidyAt = -1;
+  async function dictTidy(load) {
+    const box = $("dicttidy");
+    const find = mk("input", { placeholder: "Open an entry by its headword (Paite or English)", maxLength: 80 });
+    const open = mk("button", { type: "button", textContent: "Open" });
+    const findRow = mk("div", { className: "row3" }, find, open);
+    const editor = mk("div", { style: "display:grid;gap:8px" });
+    const show = (e, messy) => {
+      if (!e) { editor.replaceChildren(mk("p", { className: "meta", textContent: messy ? "No more entries to tidy. Thank you." : "No entry with that headword." })); return; }
+      const head = mk("input", { value: e.head, maxLength: 120 });
+      const ta = mk("textarea", { rows: Math.min(12, e.senses.split("\n").length + 2), value: e.senses }); ta.style.width = "100%";
+      const save = (hidden) => async () => {
+        editor.querySelectorAll("button").forEach((x) => (x.disabled = true));
+        let x; try { x = await post("/review/api/dictionary/edit", { key: e.key, head: head.value, senses: ta.value, hidden }); } catch { status("No connection. Try again."); editor.querySelectorAll("button").forEach((y) => (y.disabled = false)); return; }
+        if (x.ok) { status(hidden ? "Hidden from the dictionary." : "Saved. The word page shows it within a minute."); if (messy) next(); else editor.replaceChildren(); }
+        else { status(x.status === 400 ? "Write at least one meaning, one per line." : expired(x) ? "Sign-in expired. Reload the page." : "Could not save. Try again."); editor.querySelectorAll("button").forEach((y) => (y.disabled = false)); }
+      };
+      editor.replaceChildren(
+        mk("p", {}, mk("a", { href: "/dictionary/" + encodeURIComponent(e.slug), target: "_blank", rel: "noopener", textContent: "See the word page" }), " ", mk("span", { className: "meta", textContent: (e.lang === "pck" ? "Paite headword" : "English headword") + (e.edited ? " · edited before" : "") })),
+        mk("label", { className: "meta", textContent: "Headword" }), head,
+        mk("label", { className: "meta", textContent: "Meanings, one per line" }), ta,
+        mk("div", { className: "row3" }, mk("button", { type: "button", textContent: "Save", onclick: save(false) }), messy ? mk("button", { type: "button", textContent: "Skip", onclick: () => next() }) : null, mk("button", { type: "button", textContent: "Hide this entry", onclick: () => { if (confirm("Hide this entry from the dictionary? It can be shown again by saving it.")) save(true)(); } })),
+      );
+    };
+    const next = async () => {
+      try {
+        const r = await fetch("/review/api/dictionary/messy?after=" + tidyAt);
+        if (!r.ok) return;
+        const d = await r.json();
+        $("dicttidy-n").textContent = d.total ? String(d.total) : "";
+        tidyAt = d.at;
+        show(d.entry, true);
+      } catch {}
+    };
+    open.addEventListener("click", async () => {
+      if (!find.value.trim()) return;
+      const r = await fetch("/review/api/dictionary/entry?head=" + encodeURIComponent(find.value.trim())).catch(() => null);
+      show(r && r.ok ? await r.json() : null, false);
+    });
+    find.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); open.click(); } });
+    box.replaceChildren(findRow, editor);
+    if (load) next();
   }
 
   // Same and Opposite: pending word links, oldest first. The reviewer may correct the contributor's word.
@@ -687,5 +775,5 @@
 
   // Link this browser's contributor phone id to the signed-in reviewer (for the badge on /contributors).
   const linkPhone = () => { try { const id = JSON.parse(localStorage.getItem("pd:phone")); if (id) post("/review/api/link-phone", { phoneId: id }).catch(() => {}); } catch {} };
-  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); misses(); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); insights(); } } });
+  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); misses(); dictFixes(); dictTidy(true); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); insights(); } } });
 })();

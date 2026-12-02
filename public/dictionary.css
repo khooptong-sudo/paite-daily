@@ -44,6 +44,17 @@
 .dict-rel li { display: grid; gap: 1px; }
 .dict-rel li small { font-size: .85rem; font-style: italic; color: var(--muted); }
 
+/* Suggest a correction, under each entry. */
+.dict-fixit { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.dict-fixit summary { cursor: pointer; font-size: .82rem; color: var(--muted); }
+.dict-fixit[open] summary { margin-bottom: 8px; }
+.dict-fixform { display: grid; gap: 10px; }
+.dict-fixform label { display: grid; gap: 4px; font-size: .8rem; font-weight: 600; }
+.dict-fixform label small { font-weight: 400; color: var(--muted); }
+.dict-fixform textarea, .dict-fixform input { width: 100%; box-sizing: border-box; font-size: 16px; }
+.dictpage .dict-fixform textarea { font: 400 16px/1.5 var(--body) !important; letter-spacing: 0; }
+.dict-fixform button { justify-self: start; }
+
 /* Sending in a word that is missing, or a better meaning. */
 .dict-add { display: grid; gap: 10px; }
 .dict-add[hidden] { display: none; }

@@ -1,6 +1,7 @@
 import { esc } from "./contributors";
-import { fold, looksEnglish, lookupWord, recordMiss, searchAll, searchGlossary, searchSentences, slugOf, wordsMeaning, type Example, type Word } from "./dictionary";
+import { didYouMean, fold, looksEnglish, lookupWord, recordMiss, searchAll, searchGlossary, searchSentences, slugOf, wordsMeaning, type Example, type Word } from "./dictionary";
 import data from "./dictionary.json";
+import { applyEdits, loadEdits, matchEdits, sensesText, type Edit } from "./dictionaryedits";
 import { extrasFor, type Clip, type Extras } from "./dictionaryextras";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
@@ -13,9 +14,9 @@ import type { Env } from "./types";
 const SITE = "https://paite.lamkalabs.com";
 const TOTAL = (data.entries as unknown[]).length;
 
-function shell(title: string, desc: string, canon: string, body: string, opts: { noindex?: boolean } = {}): string {
+function shell(title: string, desc: string, canon: string, body: string, opts: { noindex?: boolean; sitekey?: string } = {}): string {
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="en"${opts.sitekey ? ` data-sitekey="${esc(opts.sitekey)}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="theme-color" content="#f5f1e8">
 <meta name="description" content="${esc(desc)}">
@@ -33,13 +34,14 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=168">
+<link rel="stylesheet" href="/dictionary.css?v=169">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
+<div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=168" defer></script>
+<script src="/dict.js?v=169" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
@@ -88,6 +90,10 @@ export async function dictionaryHome(req: Request, env: Env, now: number, ctx?: 
     const phrase = /\s/.test(q);
     const ex = sentences.length ? `<li class="dict-group">In community sentences</li>${exItems(sentences)}` : "";
     results = `${phrase ? ex : ""}${words.length && sentences.length ? '<li class="dict-group">In the dictionary</li>' : ""}${words.map(wordItem).join("")}${phrase ? "" : ex}`;
+    if (missing) {
+      const s = didYouMean(q);
+      if (s.length) results = `<li class="dict-suggest">Did you mean ${s.map((x) => `<a href="/dictionary/${encodeURIComponent(x.slug)}">${esc(x.head)}</a>`).join(", ")}?</li>${results}`;
+    }
   }
   const form = searchForm(q, !q, true).replace('<p class="dict-status" id="dict-status" role="status" aria-live="polite"></p>', `<p class="dict-status" id="dict-status" role="status" aria-live="polite">${status}</p>`).replace('<ul class="dict-list" id="dict-list"></ul>', `<ul class="dict-list" id="dict-list">${results}</ul>`);
   const title = q ? `${q} · Paite–English Dictionary · Paite Daily` : "Paite–English Dictionary · Paite Daily";
@@ -97,7 +103,7 @@ export async function dictionaryHome(req: Request, env: Env, now: number, ctx?: 
 <section class="card dict-card">${form}</section>
 ${addForm(q, missing, looksEnglish(q), true)}
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
-</main>`, { noindex: !!q }));
+</main>`, { noindex: !!q, sitekey: env.TURNSTILE_SITE_KEY }));
 }
 
 /** GET /dictionary/<word> */
@@ -108,9 +114,10 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
   // One address per word: /dictionary/Tui and /dictionary/tu'i both go to /dictionary/tui.
   if (encodeURIComponent(slug) !== rawSlug) return Response.redirect(`${new URL(req.url).origin}/dictionary/${encodeURIComponent(slug)}`, 301);
   const q = slug.replace(/-/g, " ");
-  const words = lookupWord(slug);
+  const edits = await loadEdits(env).catch(() => new Map<string, Edit>());
+  const words = [...applyEdits(lookupWord(slug), edits), ...matchEdits(edits, q, new Set(lookupWord(slug).map((w) => w.key!))).filter((w) => w.rank === 0)];
   const community = (await searchGlossary(env, q, true).catch(() => [])).filter((g) => g.rank === 0);
-  const meaning = wordsMeaning(slug).filter((w) => !words.some((x) => x.head === w.head && x.lang === w.lang));
+  const meaning = applyEdits(wordsMeaning(slug), edits).filter((w) => !words.some((x) => x.head === w.head && x.lang === w.lang));
   const sentences = await searchSentences(env, q, 8).catch(() => []);
   const extra = await extrasFor(env, q);
   const shown = words[0]?.head ?? community[0]?.head ?? meaning[0]?.senses[0]?.text ?? q;
@@ -120,12 +127,12 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
     const p = recordMiss(env, q, now).catch(() => {}); if (ctx) ctx.waitUntil(p); else await p;
     return page(shell(`${q} · Paite–English Dictionary`, `“${q}” is not in the Paite–English dictionary yet.`, `${SITE}/dictionary`,
       `<main class="dict-main"><nav class="dict-crumb"><a href="/dictionary">&larr; Dictionary</a></nav><header class="dict-head"><h1>${esc(q)}</h1><p>Not in the dictionary yet.</p></header>
-<section class="card dict-card">${searchForm("", false)}</section>${addForm(q, true, looksEnglish(q))}</main>`, { noindex: true }), 404);
+<section class="card dict-card">${searchForm("", false)}</section>${addForm(q, true, looksEnglish(q))}</main>`, { noindex: true, sitekey: env.TURNSTILE_SITE_KEY }), 404);
   }
 
   const lang = (w: Word) => (w.lang === "pck" ? "Paite" : "English");
   const entry = (w: Word) => `<article class="card dict-entry"><p class="dict-entry-lang">${lang(w)} → ${w.lang === "pck" ? "English" : "Paite"}</p><h2 lang="${w.lang === "pck" ? "pck" : "en"}">${esc(w.head)}</h2>
-<ol class="dict-entry-senses">${w.senses.map((s) => `<li><span>${esc(s.text)}</span>${s.type ? ` <em>${esc(s.type)}</em>` : ""}</li>`).join("")}</ol></article>`;
+<ol class="dict-entry-senses">${w.senses.map((s) => `<li><span>${esc(s.text)}</span>${s.type ? ` <em>${esc(s.type)}</em>` : ""}</li>`).join("")}</ol>${w.key ? fixForm(w) : ""}</article>`;
   const sections: string[] = [];
   if (extra.clips.length) sections.push(hearIt(extra.clips, q));
   if (community.length) sections.push(`<section class="card dict-sec"><h2>In the Community Word List</h2><ul class="dict-list">${community.map((w) => `<li class="dict-item"><p class="dict-paite">${esc(w.head)}</p><p class="dict-en">${esc(w.senses[0].text)}</p>${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}</li>`).join("")}</ul></section>`);
@@ -145,7 +152,18 @@ ${sections.join("\n")}
 <section class="card dict-card"><h2 class="dict-again">Look up another word</h2>${searchForm("", false)}</section>
 <details class="card dict-fix"><summary>Know another meaning, or a better spelling?</summary>${addForm(english ? "" : shown, true, english).replace(/<form class="dict-add card"[^>]*>\s*<h2>[^<]*<\/h2>\s*<p class="dict-add-lead">[\s\S]*?<\/p>/, '<form class="dict-add" novalidate><p class="dict-add-lead">Send it in. A reviewer checks it, then it joins the word list.</p>')}</details>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
-</main>`));
+</main>`, { sitekey: env.TURNSTILE_SITE_KEY }));
+}
+
+/** "Suggest a correction" under an entry: the meanings as they are, one per line, to rewrite (POST /api/dictionary/fix). */
+function fixForm(w: Word): string {
+  return `<details class="dict-fixit"><summary>Suggest a correction</summary>
+<form class="dict-fixform" data-entry="${esc(w.key!)}" novalidate>
+<label>The meanings, one per line<textarea name="suggestion" rows="${Math.min(10, w.senses.length + 2)}" maxlength="2000">${esc(sensesText(w.senses))}</textarea></label>
+<label>What is wrong? <small>(optional)</small><input name="note" maxlength="300" autocomplete="off" placeholder="e.g. two words are run together; the spelling is old"></label>
+<button type="submit" class="primary">Send the correction</button>
+<p class="dict-add-status" role="status"></p>
+</form></details>`;
 }
 
 /** The word inside a sentence, marked (a single word only; a phrase is left as it is). */

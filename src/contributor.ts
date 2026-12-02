@@ -1,4 +1,5 @@
 import { buildScenes, matchChat, recordWant } from "./chat";
+import { submitFix } from "./dictionaryedits";
 import { handleApply, hashIp } from "./apply";
 import { reviewerName } from "./access";
 import { ask, flagAnswer } from "./kbask";
@@ -152,6 +153,7 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
   if (pathname === "/api/grammar" && req.method === "POST") return checkGrammar(env, phoneId, await body(req), deps.now(), deps.fetch ?? ((u, i) => fetch(u, i)));
 
   if (pathname === "/api/word" && req.method === "POST") return submitWord(env, phoneId, await body(req));
+  if (pathname === "/api/dictionary/fix" && req.method === "POST") return submitFix(env, phoneId, await body(req), deps.now());
 
   if (pathname === "/api/proverb/answer" && req.method === "POST") return submitProverbAnswer(env, phoneId, await body(req));
 

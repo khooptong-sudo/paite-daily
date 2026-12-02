@@ -1,9 +1,10 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { fold, looksEnglish, lookupWord, searchDictionary, slugOf, wordsMeaning } from "../src/dictionary";
+import { didYouMean, entryByKey, fold, looksEnglish, lookupWord, searchDictionary, slugOf, wordsMeaning } from "../src/dictionary";
 import data from "../src/dictionary.json";
 import { hasWord, wikiFor } from "../src/dictionaryextras";
-import { addSentences, call, fakeDeps } from "./helpers";
+import { forgetEdits, isMessy, parseSenses } from "../src/dictionaryedits";
+import { addSentences, call, fakeDeps, session } from "./helpers";
 
 // The dictionary (src/dictionary.ts, src/dictionarypage.ts, public/dict.js).
 type W = { head: string; lang: string; slug: string; senses: { text: string; type: string | null }[]; from: string };
@@ -161,6 +162,14 @@ describe("dictionary pages", () => {
     expect(hasWord("Pa'n hong", "pan")).toBe(true);
     expect(hasWord("Tuikhuk", "tui")).toBe(false);
   });
+  it("did you mean: near headwords for a search that found nothing", async () => {
+    expect(didYouMean("watre").map((s) => s.head)).toContain("Water");
+    expect(didYouMean("zq")).toEqual([]);
+    const d = await get("watre");
+    expect(d.words).toEqual([]);
+    expect((d as unknown as { suggest: { head: string }[] }).suggest.map((s) => s.head)).toContain("Water");
+    expect(await (await call("/dictionary?q=watre", {}, deps())).text()).toMatch(/Did you mean <a href="\/dictionary\/water">Water<\/a>/);
+  });
   it("lists the word pages in /sitemap.xml", async () => {
     const xml = await (await call("/sitemap.xml", {}, deps())).text();
     expect(xml).toContain("<loc>https://paite.lamkalabs.com/dictionary</loc>");
@@ -170,5 +179,60 @@ describe("dictionary pages", () => {
   it("links today's word to its page when it is a headword", async () => {
     const d = await (await call("/api/word-of-day", {}, deps())).json<{ paite: string; slug: string | null }>();
     if (d.slug) expect(lookupWord(d.slug).length).toBeGreaterThan(0);
+  });
+});
+
+describe("fixing the dictionary", () => {
+  const REV = () => fakeDeps({ now: () => NOW, verifyReviewer: async () => "rev@example.org" });
+  const rpost = (path: string, body: unknown) => call(path, { method: "POST", body: JSON.stringify(body) }, REV());
+  const rget = async <T>(path: string) => (await call(path, {}, REV())).json<T>();
+  it("reads meanings one per line, with an optional part of speech", () => {
+    expect(parseSenses("water | noun\n\n2. an egg\nto melt|verb")).toEqual([{ text: "water", type: "noun" }, { text: "an egg", type: null }, { text: "to melt", type: "verb" }]);
+    expect(parseSenses("   ")).toBeNull();
+    expect(isMessy(entryByKey("en|water")!)).toBe(true); // "Tui, Tuisik v. Tuibuak adj. …"
+    expect(isMessy(entryByKey("pck|tui")!)).toBe(false);
+  });
+  it("a visitor suggests a correction; a reviewer applies it and the page and search show it", async () => {
+    forgetEdits();
+    const page = await (await call("/dictionary/water", {}, deps())).text();
+    expect(page).toContain('data-entry="en|water"');
+    const s = await session("phone-fix");
+    expect((await call("/api/dictionary/fix", { method: "POST", body: JSON.stringify({ entry: "en|water", suggestion: "x y" }) }, deps())).status).toBe(401); // needs a session
+    expect((await call("/api/dictionary/fix", { method: "POST", session: s, body: JSON.stringify({ entry: "en|nothing-here", suggestion: "x y" }) }, deps())).status).toBe(400);
+    expect((await call("/api/dictionary/fix", { method: "POST", session: s, body: JSON.stringify({ entry: "en|water", suggestion: "Tui | noun\nTuisik | noun", note: "run together" }) }, deps())).status).toBe(200);
+    expect((await call("/review/api/dictionary/fixes", {}, fakeDeps({ verifyReviewer: async () => null }))).status).toBe(401);
+    const { fixes } = await rget<{ fixes: { id: number; head: string; current: string; suggestion: string }[] }>("/review/api/dictionary/fixes");
+    expect(fixes[0].head).toBe("Water");
+    expect(fixes[0].current).toMatch(/Tuisik v\. Tuibuak/);
+    expect((await rpost("/review/api/dictionary/fixes/decide", { id: fixes[0].id, apply: true, senses: "Tui | noun\nTuisik | noun\nTuibuak, Tuigel | adjective" })).status).toBe(200);
+    const after = await (await call("/dictionary/water?x=1", {}, deps())).text();
+    expect(after).toContain("<span>Tuibuak, Tuigel</span> <em>adjective</em>");
+    expect(after).not.toContain("Tuisik v. Tuibuak");
+    const [w] = (await get("water")).words;
+    expect(w.senses.map((s) => s.text)).toEqual(["Tui", "Tuisik", "Tuibuak, Tuigel"]);
+    expect((await get("tuigel")).words.some((x) => x.head === "Water")).toBe(true); // found by its new wording
+    expect((await rget<{ fixes: unknown[] }>("/review/api/dictionary/fixes")).fixes).toEqual([]);
+  });
+  it("reviewers tidy run-together entries, open any entry, and can hide one", async () => {
+    forgetEdits();
+    const m = await rget<{ total: number; at: number; entry: { key: string; head: string; senses: string } }>("/review/api/dictionary/messy");
+    expect(m.total).toBeGreaterThan(100);
+    expect(m.entry.senses.length).toBeGreaterThan(0);
+    const e = await rget<{ key: string; head: string; senses: string }>("/review/api/dictionary/entry?head=Tui");
+    expect(e.key).toBe("pck|tui");
+    expect((await rpost("/review/api/dictionary/edit", { key: m.entry.key, senses: "" })).status).toBe(400);
+    expect((await rpost("/review/api/dictionary/edit", { key: m.entry.key, head: m.entry.head, senses: "one meaning | noun" })).status).toBe(200);
+    const m2 = await rget<{ total: number; entry: { key: string } }>(`/review/api/dictionary/messy?after=${m.at}`);
+    expect(m2.total).toBe(m.total - 1);
+    expect(m2.entry.key).not.toBe(m.entry.key);
+    expect((await rpost("/review/api/dictionary/edit", { key: "pck|tui", hidden: true })).status).toBe(200);
+    expect(searchDictionary("tui").some((x) => x.head === "Tui")).toBe(true); // the bundled list is unchanged…
+    expect((await get("tui")).words.some((x) => x.head === "Tui" && x.lang === "pck")).toBe(false); // …but readers no longer see it
+  });
+  it("a missed search can be added straight to the word list", async () => {
+    await get("Zawlkhawm", true);
+    expect((await rpost("/review/api/dictionary/misses/add", { q: "Zawlkhawm", paite: "Zawlkhawm", english: "gathering of friends" })).status).toBe(200);
+    expect(await env.DB.prepare("SELECT english, source, reviewed_by FROM glossary WHERE paite = 'Zawlkhawm'").first()).toEqual({ english: "gathering of friends", source: "contributed", reviewed_by: "rev@example.org" });
+    expect((await env.DB.prepare("SELECT done FROM dictionary_misses WHERE q = 'zawlkhawm'").first<{ done: number }>())!.done).toBe(1);
   });
 });

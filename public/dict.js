@@ -36,9 +36,63 @@
     li.append(a);
     return li;
   }
-  function show(q, words, sentences, englishLike) {
+  /** Marks where the search appears in each result (ignoring case), so the eye finds it at once. */
+  function markAll(root, q) {
+    const needle = q.trim().toLowerCase();
+    if (needle.length < 2) return;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentNode.closest(".dict-group, .dict-lang, .dict-tag, .dict-type, mark") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    const nodes = [];
+    while (walk.nextNode()) nodes.push(walk.currentNode);
+    for (const n of nodes) {
+      const t = n.nodeValue, low = t.toLowerCase();
+      let at = low.indexOf(needle);
+      if (at < 0) continue;
+      const frag = document.createDocumentFragment();
+      let from = 0;
+      while (at >= 0) {
+        frag.append(t.slice(from, at), el("mark", "dict-hit", t.slice(at, at + needle.length)));
+        from = at + needle.length; at = low.indexOf(needle, from);
+      }
+      frag.append(t.slice(from));
+      n.replaceWith(frag);
+    }
+  }
+
+  // Recent searches, kept on this phone only: shown as chips while the box is empty.
+  const RECENT = "dict:recent";
+  const recentList = () => { try { const v = JSON.parse(localStorage.getItem(RECENT) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 8) : []; } catch { return []; } };
+  const remember = (q) => { try { localStorage.setItem(RECENT, JSON.stringify([q, ...recentList().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8))); } catch { /* storage blocked */ } };
+  const recentBox = el("div", "dict-recent");
+  recentBox.hidden = true;
+  status.before(recentBox);
+  function showRecent() {
+    const items = recentList();
+    recentBox.replaceChildren();
+    recentBox.hidden = !items.length || !!input.value.trim();
+    if (recentBox.hidden) return;
+    recentBox.append(el("span", "dict-recent-h", "Recent"));
+    for (const r of items) {
+      const b = el("button", "dict-chip", r); b.type = "button";
+      b.addEventListener("click", () => { input.value = r; search(true); });
+      recentBox.append(b);
+    }
+    const clear = el("button", "dict-chip dict-chip-x", "Clear"); clear.type = "button";
+    clear.addEventListener("click", () => { try { localStorage.removeItem(RECENT); } catch { /* storage blocked */ } showRecent(); });
+    recentBox.append(clear);
+  }
+  input.addEventListener("focus", showRecent);
+  list.addEventListener("click", (e) => { if (e.target.closest("a.dict-word") && input.value.trim()) remember(input.value.trim()); });
+
+  function show(q, words, sentences, englishLike, suggest) {
     list.replaceChildren();
+    recentBox.hidden = true;
     if (add) offerAdd(q, !words.length, englishLike);
+    if (!words.length && suggest && suggest.length) {
+      const li = el("li", "dict-suggest", "Did you mean ");
+      suggest.forEach((s, i) => { const a = el("a", null, s.head); a.href = `/dictionary/${encodeURIComponent(s.slug)}`; li.append(i ? ", " : "", a); });
+      li.append("?");
+      list.append(li);
+    }
     if (!words.length && !sentences.length) { status.textContent = `Nothing found for “${q}”.`; return; }
     status.textContent = [words.length && count(words.length, "word", "words"), sentences.length && count(sentences.length, "sentence", "sentences")].filter(Boolean).join(" · ");
     // A phrase shows the community sentences first, a single word its dictionary entries first.
@@ -52,6 +106,7 @@
     if (words.length && sentences.length) list.append(el("li", "dict-group", "In the dictionary"));
     for (const w of words) list.append(wordItem(w));
     if (!phrase) list.append(...ex);
+    markAll(list, q);
   }
   /** The add-word form: shown when a search finds no word, with the search in the likelier field. */
   function offerAdd(q, show, english) {
@@ -65,17 +120,20 @@
     const q = input.value.trim();
     const me = ++seq;
     if (page) history.replaceState(null, "", q ? `/dictionary?q=${encodeURIComponent(q)}` : "/dictionary");
-    if (!q) { list.replaceChildren(); status.textContent = ""; if (add) add.hidden = true; return; }
+    if (!q) { list.replaceChildren(); status.textContent = ""; if (add) add.hidden = true; showRecent(); return; }
     status.textContent = "Searching…";
     try {
       const r = await fetch(`/api/dictionary?q=${encodeURIComponent(q)}${final ? "&final=1" : ""}`);
       const d = await r.json();
-      if (me === seq) show(q, d.words || [], d.sentences || [], !!d.english);
+      if (me === seq) show(q, d.words || [], d.sentences || [], !!d.english, d.suggest || []);
+      if (final) remember(q);
     } catch { if (me === seq) status.textContent = "The dictionary could not be reached. Try again."; }
   }
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => search(false), 220); });
   form.addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(timer); search(true); });
   input.addEventListener("keydown", (e) => { if (e.key === "Escape") { input.value = ""; search(false); } });
+  // /dictionary?q=… arrives with its results drawn by the server: mark them, and remember the search.
+  if (input.value.trim() && list.children.length) { markAll(list, input.value.trim()); remember(input.value.trim()); }
 
 })();
 
@@ -97,6 +155,67 @@
   });
 })();
 
+// Sending to the contributor API needs a session (POST /api/session with a Turnstile check). The front page
+// has one already (app.js, window.paiteApi); dictionary pages get their own, loading Turnstile only when needed.
+const dictSend = (() => {
+  let session = null;
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem("pd:" + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem("pd:" + k, JSON.stringify(v)); } catch { /* storage blocked */ } } };
+  const phone = () => {
+    let id = store.get("phone");
+    if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2); store.set("phone", id); }
+    return id;
+  };
+  let ready = null, widget = null, waiter = null;
+  const loadTurnstile = () => ready || (ready = new Promise((res, rej) => {
+    if (window.turnstile) return res();
+    window.onTurnstileLoad = res;
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad";
+    s.async = true; s.onerror = () => { ready = null; rej(new Error("turnstile")); };
+    document.head.append(s);
+  }));
+  const token = () => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("turnstile timeout")), 20000);
+    waiter = { resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } };
+    loadTurnstile().then(() => {
+      let box = document.getElementById("turnstile");
+      if (!box) { box = document.createElement("div"); box.id = "turnstile"; document.body.append(box); }
+      if (widget === null) widget = window.turnstile.render(box, { sitekey: document.documentElement.dataset.sitekey, appearance: "interaction-only", callback: (v) => waiter && waiter.resolve(v), "error-callback": () => waiter && waiter.reject(new Error("turnstile")) });
+      else window.turnstile.reset(widget);
+    }, (e) => waiter.reject(e));
+  });
+  const getSession = async () => {
+    const r = await fetch("/api/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phoneId: phone(), turnstileToken: await token() }) });
+    if (!r.ok) throw new Error("session");
+    return (await r.json()).session;
+  };
+  return async (path, body, retried = false) => {
+    if (window.paiteApi) return window.paiteApi(path, { method: "POST", body: JSON.stringify(body) });
+    if (!session) session = await getSession();
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "X-Session": session }, body: JSON.stringify(body) });
+    if (r.status === 401 && !retried) { session = null; return dictSend(path, body, true); }
+    return r;
+  };
+})();
+const dictName = () => { try { return JSON.parse(localStorage.getItem("pd:name") || '""') || ""; } catch { return ""; } };
+
+// Suggesting a correction to an entry on a word page: a reviewer applies it, or not (POST /api/dictionary/fix).
+document.querySelectorAll("form.dict-fixform").forEach((f) => {
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const say = f.querySelector(".dict-add-status"), btn = f.querySelector("button"), d = new FormData(f);
+    const suggestion = String(d.get("suggestion") || "").trim();
+    if (suggestion === f.querySelector("textarea").defaultValue.trim() && !String(d.get("note") || "").trim()) { say.textContent = "Change the meanings, or say what is wrong, first."; return; }
+    btn.disabled = true; say.textContent = "Sending…";
+    try {
+      const r = await dictSend("/api/dictionary/fix", { entry: f.dataset.entry, suggestion, note: String(d.get("note") || "").trim(), name: dictName() });
+      say.textContent = r.ok ? "Thank you. A reviewer will look at it." : r.status === 429 ? "That is a lot for one day. Try again tomorrow." : "It could not be sent. Try again.";
+      if (r.ok) btn.hidden = true;
+    } catch { say.textContent = "No connection. Try again."; }
+    btn.disabled = false;
+  });
+});
+
 // Sending a missing word in (any .dict-add form): it waits for a reviewer like any other new word.
 document.querySelectorAll("form.dict-add").forEach((add) => {
   add.addEventListener("submit", async (e) => {
@@ -106,8 +225,7 @@ document.querySelectorAll("form.dict-add").forEach((add) => {
     if (!paite || !english) { say.textContent = "Write the word in both Paite and English."; return; }
     btn.disabled = true; say.textContent = "Sending…";
     try {
-      let name = ""; try { name = JSON.parse(localStorage.getItem("name") || '""') || ""; } catch { /* no name kept */ }
-      const r = await fetch("/api/word", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ paite, english, note: String(f.get("note") || "").trim(), name }) });
+      const r = await dictSend("/api/word", { paite, english, note: String(f.get("note") || "").trim(), name: dictName() });
       if (r.ok) { say.textContent = "Thank you. A reviewer will check it, then it joins the word list."; add.reset(); }
       else say.textContent = r.status === 429 ? "Too many at once. Try again in a little while." : "It could not be sent. Try again.";
     } catch { say.textContent = "No connection. Try again."; }
