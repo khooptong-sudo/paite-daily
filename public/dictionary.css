@@ -13,6 +13,19 @@
 .dict-head p { margin: 0; color: var(--muted); }
 .dict-credit { margin: 4px 0 0; font-size: .75rem; color: var(--muted); text-align: center; }
 
+/* A word page is one card: the headword and its meanings, then each other part under a thin rule. */
+.dict-word-card { display: grid; gap: 4px; }
+.dict-wh { display: grid; gap: 2px; margin: 0 0 6px; padding: 0; background: none; border: 0; }
+.dictpage .dict-word-card .dict-wh h1 { margin: 0; color: var(--fg) !important; font: 400 clamp(2rem, 7vw, 3rem)/1.08 var(--display); letter-spacing: 0; text-transform: none; text-shadow: none; overflow-wrap: anywhere; }
+.dictpage .dict-word-card .dict-sub, .dictpage .dict-fixform .dict-sub { margin: 10px 0 0; font: 600 .82rem/1.3 var(--body); color: var(--muted); text-transform: none; letter-spacing: 0; }
+.dict-part { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dictpage .dict-word-card .dict-part > h2 { margin: 0 0 6px; font: 700 .7rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.dict-part .dict-list { max-height: none; overflow: visible; }
+.dict-word-card > .dict-fixit { margin-top: 16px; }
+.dict-from { margin: 6px 0 0; font-size: .75rem; color: var(--muted); }
+.dict-entry-senses small.dict-note { display: block; margin-top: 2px; }
+.dict-word-card .dict-add { display: grid; gap: 10px; }
+
 /* One word's entry. */
 .dict-entry { display: grid; gap: 6px; }
 .dict-entry-lang { margin: 0; font: 700 .68rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }

@@ -34,14 +34,14 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=169">
+<link rel="stylesheet" href="/dictionary.css?v=170">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
 <div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=169" defer></script>
+<script src="/dict.js?v=170" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
@@ -125,45 +125,68 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
   const hasExtra = extra.clips.length + extra.links.length + extra.proverbs.length + extra.wiki.length > 0;
   if (!words.length && !community.length && !meaning.length && !sentences.length && !hasExtra) {
     const p = recordMiss(env, q, now).catch(() => {}); if (ctx) ctx.waitUntil(p); else await p;
+    const add = addForm(q, true, looksEnglish(q)).replace(/<form class="dict-add card"[^>]*>\s*<h2>[^<]*<\/h2>\s*<p class="dict-add-lead">[\s\S]*?<\/p>/,
+      '<form class="dict-add" novalidate><p class="dict-add-lead">If you know it, write it in Paite and English. A reviewer checks it, then it joins the word list.</p>');
     return page(shell(`${q} · Paite–English Dictionary`, `“${q}” is not in the Paite–English dictionary yet.`, `${SITE}/dictionary`,
-      `<main class="dict-main"><nav class="dict-crumb"><a href="/dictionary">&larr; Dictionary</a></nav><header class="dict-head"><h1>${esc(q)}</h1><p>Not in the dictionary yet.</p></header>
-<section class="card dict-card">${searchForm("", false)}</section>${addForm(q, true, looksEnglish(q))}</main>`, { noindex: true, sitekey: env.TURNSTILE_SITE_KEY }), 404);
+      `<main class="dict-main"><nav class="dict-crumb"><a href="/dictionary">&larr; Dictionary</a></nav>
+<article class="card dict-word-card"><header class="dict-wh"><p class="dict-entry-lang">Not in the dictionary yet</p><h1>${esc(q)}</h1></header>
+<section class="dict-part">${add}</section></article>
+<section class="card dict-card"><h2 class="dict-again">Look up another word</h2>${searchForm("", false)}</section></main>`, { noindex: true, sitekey: env.TURNSTILE_SITE_KEY }), 404);
   }
 
-  const lang = (w: Word) => (w.lang === "pck" ? "Paite" : "English");
-  const entry = (w: Word) => `<article class="card dict-entry"><p class="dict-entry-lang">${lang(w)} → ${w.lang === "pck" ? "English" : "Paite"}</p><h2 lang="${w.lang === "pck" ? "pck" : "en"}">${esc(w.head)}</h2>
-<ol class="dict-entry-senses">${w.senses.map((s) => `<li><span>${esc(s.text)}</span>${s.type ? ` <em>${esc(s.type)}</em>` : ""}</li>`).join("")}</ol>${w.key ? fixForm(w) : ""}</article>`;
-  const sections: string[] = [];
-  if (extra.clips.length) sections.push(hearIt(extra.clips, q));
-  if (community.length) sections.push(`<section class="card dict-sec"><h2>In the Community Word List</h2><ul class="dict-list">${community.map((w) => `<li class="dict-item"><p class="dict-paite">${esc(w.head)}</p><p class="dict-en">${esc(w.senses[0].text)}</p>${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}</li>`).join("")}</ul></section>`);
-  if (meaning.length) sections.push(`<section class="card dict-sec"><h2>Words That Mean “${esc(q)}”</h2><ul class="dict-list">${meaning.map(wordItem).join("")}</ul></section>`);
-  if (sentences.length) sections.push(`<section class="card dict-sec"><h2>In Community Sentences</h2><ul class="dict-list">${exItems(sentences)}</ul></section>`);
+  // One card for the word: its meanings, then everything else known about it, then "Suggest a correction".
+  const langOf = words[0]?.lang ?? (community.length ? "pck" : "en");
+  const label = langOf === "pck" ? "Paite → English" : "English → Paite";
+  const senses = (w: Word) => `<ol class="dict-entry-senses">${w.senses.map((s) => `<li><span>${esc(s.text)}</span>${s.type ? ` <em>${esc(s.type)}</em>` : ""}</li>`).join("")}</ol>`;
+  // A Paite and an English word can share a spelling: each gets its own small heading then.
+  const many = words.length > 1;
+  // A word only the community list has: its meanings are the entry itself, right under the headword.
+  const entries = words.length
+    ? words.map((w) => `${many ? `<h3 class="dict-sub">${w.lang === "pck" ? "Paite" : "English"}: ${esc(w.head)}</h3>` : ""}${senses(w)}`).join("")
+    : community.length ? `<ol class="dict-entry-senses">${community.map((w) => `<li><span>${esc(w.senses[0].text)}</span>${w.note ? `<small class="dict-note">${esc(w.note)}</small>` : ""}</li>`).join("")}</ol><p class="dict-from">From the community word list</p>` : "";
+  const parts: string[] = [];
+  if (community.length && words.length) parts.push(part(words.length ? "In the community word list" : "", `<ul class="dict-list">${community.map((w) => `<li class="dict-item"><p class="dict-paite">${esc(w.head)}</p><p class="dict-en">${esc(w.senses[0].text)}</p>${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}</li>`).join("")}</ul>`));
+  if (extra.clips.length) parts.push(hearIt(extra.clips, q));
+  if (meaning.length) parts.push(part(`Words that mean “${esc(q)}”`, `<ul class="dict-list">${meaning.map(wordItem).join("")}</ul>`));
+  if (sentences.length) parts.push(part("In community sentences", `<ul class="dict-list">${exItems(sentences)}</ul>`));
   const rel = related(extra);
-  if (rel) sections.push(rel);
+  if (rel) parts.push(rel);
+
+  // Suggest a correction: rewrite a dictionary entry's meanings, or (a community word only) send the right word.
+  const english = words.length ? words[0].lang === "en" : looksEnglish(q);
+  const keyed = words.filter((w) => w.key);
+  const fix = keyed.length
+    ? keyed.map((w) => fixForm(w, many ? `${w.lang === "pck" ? "Paite" : "English"}: ${w.head}` : "")).join("")
+    : addForm(english ? "" : shown, true, english).replace(/<form class="dict-add card"[^>]*>\s*<h2>[^<]*<\/h2>\s*<p class="dict-add-lead">[\s\S]*?<\/p>/,
+      '<form class="dict-add" novalidate><p class="dict-add-lead">Send the right word or meaning. A reviewer checks it, then it joins the word list.</p>');
 
   const first = words[0] ?? community[0] ?? meaning[0];
   const desc = first ? `${shown}: ${first.senses.map((s) => s.text).slice(0, 3).join("; ")}. Paite–English dictionary on Paite Daily.` : `${shown} in Paite and English.`;
-  const english = words.length ? words[0].lang === "en" : looksEnglish(q);
   return page(shell(`${shown} · Paite–English Dictionary · Paite Daily`, desc.slice(0, 300), `${SITE}/dictionary/${encodeURIComponent(slug)}`,
     `<main class="dict-main">
 <nav class="dict-crumb"><a href="/dictionary">&larr; Dictionary</a></nav>
-${words.map(entry).join("\n")}
-${sections.join("\n")}
+<article class="card dict-word-card">
+<header class="dict-wh"><p class="dict-entry-lang">${label}</p><h1 lang="${langOf}">${esc(shown)}</h1></header>
+${entries}
+${parts.join("\n")}
+<details class="dict-fixit"><summary>Suggest a correction</summary>${fix}</details>
+</article>
 <section class="card dict-card"><h2 class="dict-again">Look up another word</h2>${searchForm("", false)}</section>
-<details class="card dict-fix"><summary>Know another meaning, or a better spelling?</summary>${addForm(english ? "" : shown, true, english).replace(/<form class="dict-add card"[^>]*>\s*<h2>[^<]*<\/h2>\s*<p class="dict-add-lead">[\s\S]*?<\/p>/, '<form class="dict-add" novalidate><p class="dict-add-lead">Send it in. A reviewer checks it, then it joins the word list.</p>')}</details>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
 </main>`, { sitekey: env.TURNSTILE_SITE_KEY }));
 }
 
+/** One part of the word card, under a thin rule, with a small heading (none when it is the word's own meaning). */
+const part = (title: string, inner: string, cls = "") => `<section class="dict-part${cls ? ` ${cls}` : ""}">${title ? `<h2>${title}</h2>` : ""}${inner}</section>`;
+
 /** "Suggest a correction" under an entry: the meanings as they are, one per line, to rewrite (POST /api/dictionary/fix). */
-function fixForm(w: Word): string {
-  return `<details class="dict-fixit"><summary>Suggest a correction</summary>
-<form class="dict-fixform" data-entry="${esc(w.key!)}" novalidate>
-<label>The meanings, one per line<textarea name="suggestion" rows="${Math.min(10, w.senses.length + 2)}" maxlength="2000">${esc(sensesText(w.senses))}</textarea></label>
+function fixForm(w: Word, label = ""): string {
+  return `<form class="dict-fixform" data-entry="${esc(w.key!)}" novalidate>
+${label ? `<p class="dict-sub">${esc(label)}</p>` : ""}<label>The meanings, one per line<textarea name="suggestion" rows="${Math.min(10, w.senses.length + 2)}" maxlength="2000">${esc(sensesText(w.senses))}</textarea></label>
 <label>What is wrong? <small>(optional)</small><input name="note" maxlength="300" autocomplete="off" placeholder="e.g. two words are run together; the spelling is old"></label>
 <button type="submit" class="primary">Send the correction</button>
 <p class="dict-add-status" role="status"></p>
-</form></details>`;
+</form>`;
 }
 
 /** The word inside a sentence, marked (a single word only; a phrase is left as it is). */
@@ -175,7 +198,7 @@ const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d
 
 /** Hear It Said: recordings of verified sentences that use the word, each with a play button (public/dict.js). */
 function hearIt(clips: Clip[], q: string): string {
-  return `<section class="card dict-sec dict-hear"><h2>Hear It Said</h2><ul class="dict-list">${clips.map((c) =>
+  return `<section class="dict-part dict-hear"><h2>Hear it said</h2><ul class="dict-list">${clips.map((c) =>
     `<li class="dict-item dict-clip"><button type="button" class="dict-play" data-audio="${c.id}" aria-label="Play: ${esc(c.paite)}">${PLAY}</button><div><p class="dict-paite">${marked(c.paite, q)}</p><p class="dict-en">${esc(c.english)}</p>${c.readBy ? `<p class="dict-note">Read by ${esc(c.readBy)}</p>` : ""}</div></li>`).join("")}</ul>
 <p class="dict-morelink"><a href="/listen">More Paite read aloud &rarr;</a></p></section>`;
 }
@@ -190,7 +213,7 @@ function related(x: Extras): string {
   if (opp.length) parts.push(`<div class="dict-rel"><h3>Opposite</h3><p>${opp.join('<span aria-hidden="true"> · </span>')}</p></div>`);
   if (x.proverbs.length) parts.push(`<div class="dict-rel"><h3>Proverbs &amp; Idioms</h3><ul>${x.proverbs.map((p) => `<li><a href="/proverbs?s=${p.id}#p-${p.id}">${esc(p.paite)}</a><small>${esc(p.english)}</small></li>`).join("")}</ul></div>`);
   if (x.wiki.length) parts.push(`<div class="dict-rel"><h3>Paite Wiki</h3><ul>${x.wiki.map((a) => `<li><a href="/wiki/${esc(a.slug)}">${esc(a.title)}</a></li>`).join("")}</ul></div>`);
-  return parts.length ? `<section class="card dict-sec dict-related"><h2>Related</h2>${parts.join("")}</section>` : "";
+  return parts.length ? `<section class="dict-part dict-related"><h2>Related</h2>${parts.join("")}</section>` : "";
 }
 
 /** Every word page, for /sitemap.xml. */

@@ -121,7 +121,11 @@ describe("dictionary pages", () => {
     expect(html).toContain("Tui hon honpia in.");
     expect(html).not.toContain('name="robots"');
     const en = await (await call("/dictionary/water", {}, deps())).text();
-    expect(en).toContain("Words That Mean “water”");
+    expect(en).toContain("Words that mean “water”");
+    // One card per word, with its headword as the page's heading and a way to suggest a correction.
+    expect(html.match(/class="card dict-word-card"/g)?.length).toBe(1);
+    expect(html).toContain('<h1 lang="pck">Tui</h1>');
+    expect(html).toContain("<summary>Suggest a correction</summary>");
   });
   it("sends other spellings to one address, and a word not found to a 404 with the add form", async () => {
     const r = await call("/dictionary/Tui", {}, deps());
