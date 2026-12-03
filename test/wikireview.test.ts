@@ -4,6 +4,7 @@ import wikiJs from "../public/review/wiki.js?raw";
 import reviewWiki from "../public/review/wiki.html?raw";
 import adminWiki from "../public/admin/wiki.html?raw";
 import reviewIndex from "../public/review/index.html?raw";
+import reviewNav from "../public/review/nav.js?raw";
 import { ask } from "../src/kbask";
 import { syncSiteSources } from "../src/kbsite";
 import { call, fakeDeps, NOW } from "./helpers";
@@ -111,6 +112,8 @@ describe("wiki review page", () => {
     expect(adminWiki).toContain('data-api="/admin/api/wiki"');
     expect(reviewWiki).toContain("noindex");
     expect(adminWiki).toContain("noindex");
-    expect(reviewIndex).toContain('href="/review/wiki"');
+    // The section links live in the reviewers' bar, which every review page loads.
+    expect(reviewIndex).toContain('src="/review/nav.js');
+    expect(reviewNav).toContain('"/review/wiki"');
   });
 });
