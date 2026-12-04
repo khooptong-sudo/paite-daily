@@ -145,7 +145,7 @@ export function wallNames(d: Pick<Contributors, "contributors" | "reviewers">): 
 // The ranking shows this many places; everyone below folds into one compact box.
 const TOP = 10;
 const goalBar = (g: { verified: number; goal: number }) =>
-  `<div class="goal kp-goal"><div class="kp-head"><div class="kp-n"><b>${g.verified}</b><span> / ${g.goal}</span> <span class="kp-unit" data-s="goalLine">Verified Sentences</span></div><div class="kp-name"><b>BA / Siamsin Puan</b><i>The shawl we weave together</i></div></div><div class="kp-wrap"><canvas class="kp" aria-hidden="true"></canvas><span class="kp-tip" hidden></span></div><div class="goal-bar" role="progressbar" aria-label="Verified sentences toward the goal" aria-valuemin="0" aria-valuemax="${g.goal}" aria-valuenow="${g.verified}"><i style="width:${Math.min(100, Math.round((g.verified / g.goal) * 100))}%"></i></div><p class="kp-note">Every thread is one verified sentence, given by one person and checked by another.</p></div><script src="/shawl.js" defer></script>`;
+  `<div class="goal kp-goal kp-plain"><div class="kp-head"><div class="kp-n"><b>${g.verified}</b><span> / ${g.goal}</span> <span class="kp-unit" data-s="goalLine">Verified Sentences</span></div></div><div class="goal-bar" role="progressbar" aria-label="Verified sentences toward the goal" aria-valuemin="0" aria-valuemax="${g.goal}" aria-valuenow="${g.verified}"><i style="width:${Math.min(100, Math.round((g.verified / g.goal) * 100))}%"></i></div><p class="kp-note">Each sentence is given by one person and checked by another.</p></div>`;
 
 export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="/contributors.css">', siteKey = ""): string {
   const names = wallNames(d);
