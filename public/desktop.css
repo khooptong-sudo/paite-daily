@@ -90,6 +90,11 @@ body.blue:not(.cp) .dt-left > .tcard::before { content: none !important; }
 .dt-rail > #chat .hello-en { font-size: .82rem; }
 .dt-rail > #chat .chat-box[open] > :not(summary) { padding: 0 20px 20px; }
 .dt-rail .whatsnew .news li { overflow-wrap: anywhere; }
+/* Aw in Aw sits under Zozam AI in the rail: a smaller line to read, so it fits the narrow column. */
+.dt-rail > #hear { padding: 28px 0 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.dt-rail > #hear::before { content: none !important; }
+.dt-rail > #hear #h-line { font-size: clamp(1.3rem, 1.6vw, 1.6rem) !important; line-height: 1.2; }
+.dt-rail > #hear .actions { flex-wrap: wrap; }
 body.blue:not(.cp) .tcard .sentence { font-size: clamp(2.2rem, 3.4vw, 3rem); line-height: 1.12; }
 /* The chat greeting keeps its full width; Hear It sits beside nothing. */
 body.blue:not(.cp) main > #chat { margin-top: 24px; }

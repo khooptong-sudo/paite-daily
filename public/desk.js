@@ -23,7 +23,7 @@
     left.after(rail);
     for (const id of ["feedback", "yourwork"]) { const n = document.getElementById(id); if (n) left.append(n); }
     left.prepend(tcard);
-    for (const id of ["goal", "cotd", "wotd", "whatsnew", "chat"]) { const n = document.getElementById(id); if (n) rail.append(n); }
+    for (const id of ["goal", "cotd", "wotd", "whatsnew", "chat", "hear"]) { const n = document.getElementById(id); if (n) rail.append(n); }
     // Zozam AI starts open on a computer, so the rail runs the length of the sentence column.
     const chatBox = document.getElementById("chat-box");
     if (chatBox && !location.hash) chatBox.open = true;

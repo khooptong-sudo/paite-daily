@@ -28,6 +28,14 @@ describe("/api/mine", () => {
     expect(a.items[0].id).toBeGreaterThan(a.items[1].id);
     expect(JSON.stringify(a)).not.toContain("B one");
   });
+
+  it("a Paite-to-English answer still reads English small, Paite large", async () => {
+    const [id] = await addSentences("unused");
+    const { env } = await import("cloudflare:test");
+    await env.DB.prepare("UPDATE sentences SET direction = 'pai2en', paite_prompt = 'Tuipiau a tai nuam kasa' WHERE id = ?1").bind(id).run();
+    await send(PHONE_A, id, "I like running on the beach.");
+    expect((await mine(PHONE_A)).items[0]).toMatchObject({ english: "I like running on the beach.", yours: "Tuipiau a tai nuam kasa" });
+  });
 });
 
 describe("/write/api/phone", () => {

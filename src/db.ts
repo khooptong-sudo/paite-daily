@@ -169,8 +169,10 @@ st AS (
     WHEN status = 'also_correct' THEN 'accepted' ELSE 'corrected' END AS state FROM m)`;
 
 export async function mineFor(db: D1Database, phoneId: string): Promise<{ items: MineItem[]; totals: { sent: number; waiting: number; accepted: number; corrected: number } }> {
+  // Every row reads English small, Paite large: in a Paite-to-English task the writer's answer is the
+  // English, so the two sides swap.
   const [list, tot] = await db.batch([
-    db.prepare(`${MINE} SELECT id, CASE WHEN direction = 'pai2en' THEN paite_prompt ELSE english END AS english, paite AS yours, created_at AS sentAt, state, fin, note FROM st ORDER BY id DESC LIMIT 30`).bind(phoneId),
+    db.prepare(`${MINE} SELECT id, CASE WHEN direction = 'pai2en' THEN paite ELSE english END AS english, CASE WHEN direction = 'pai2en' THEN paite_prompt ELSE paite END AS yours, created_at AS sentAt, state, fin, note FROM st ORDER BY id DESC LIMIT 30`).bind(phoneId),
     db.prepare(`${MINE} SELECT count(*) AS sent, COALESCE(SUM(state = 'waiting'), 0) AS waiting, COALESCE(SUM(state = 'accepted'), 0) AS accepted, COALESCE(SUM(state = 'corrected'), 0) AS corrected FROM st`).bind(phoneId),
   ]);
   const items = (list.results as { id: number; english: string; yours: string; sentAt: string; state: MineItem["state"]; fin: string | null; note: string | null }[]).map((x) => ({
