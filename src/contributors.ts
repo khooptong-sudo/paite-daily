@@ -145,7 +145,8 @@ export function wallNames(d: Pick<Contributors, "contributors" | "reviewers">): 
 // The ranking shows this many places; everyone below folds into one compact box.
 const TOP = 10;
 const goalBar = (g: { verified: number; goal: number }) =>
-  `<div class="goal kp-goal kp-plain"><div class="kp-head"><div class="kp-n"><b>${g.verified}</b><span> / ${g.goal}</span> <span class="kp-unit" data-s="goalLine">Verified Sentences</span></div></div><div class="goal-bar" role="progressbar" aria-label="Verified sentences toward the goal" aria-valuemin="0" aria-valuemax="${g.goal}" aria-valuenow="${g.verified}"><i style="width:${Math.min(100, Math.round((g.verified / g.goal) * 100))}%"></i></div><p class="kp-note">Each sentence is given by one person and checked by another.</p></div>`;
+  // A small line in the page header, under the tagline: the count, a short bar, the unit.
+  `<p class="hero-goal" title="Each sentence is given by one person and checked by another."><b>${g.verified}</b><span class="hg-of">/ ${g.goal}</span><span class="hg-bar" role="progressbar" aria-label="Verified sentences toward the goal" aria-valuemin="0" aria-valuemax="${g.goal}" aria-valuenow="${g.verified}"><i style="width:${Math.min(100, Math.round((g.verified / g.goal) * 100))}%"></i></span><span class="hg-unit">verified sentences</span></p>`;
 
 export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="/contributors.css">', siteKey = ""): string {
   const names = wallNames(d);
@@ -219,8 +220,7 @@ export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="
 ${css}</head>
 <body class="cp blue panlate" data-sitekey="${esc(siteKey)}">
 ${dtop("")}
-<header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1 data-s="contributorsTitle">Contributors</h1><p data-s="heroLine">The people writing Paite into the future.</p></header>
-${goalBar(d.goal)}
+<header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1 data-s="contributorsTitle">Contributors</h1><p data-s="heroLine">The people writing Paite into the future.</p>${goalBar(d.goal)}</header>
 <main data-start="${start}">
 <div class="seg" role="group" aria-label="Period"><button type="button" data-v="thisWeek" aria-pressed="false" data-s="thisWeek">This Week</button><button type="button" data-v="allTime" aria-pressed="false" data-s="allTime">All Time</button></div>
 ${view("thisWeek")}
