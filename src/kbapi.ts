@@ -144,6 +144,29 @@ export async function handleWikiApi(
     const r = await setStatus(env, b.id, act[1] as "submit" | "publish" | "return" | "withdraw", who, now);
     return "ok" in r ? json({ ok: true }) : json(r, ART_STATUS[r.error] ?? 400);
   }
+  if (sub === "/ai-written" && method === "GET") {
+    const { results } = await env.WIKI.prepare(`SELECT c.q_key, c.answer, c.at, r.status AS rstatus, r.by AS rby, r.at AS rat,
+      (SELECT q FROM kb_asks WHERE q_key = c.q_key ORDER BY id DESC LIMIT 1) AS q
+      FROM kb_ask_cache c LEFT JOIN kb_ai_reviews r ON r.kind = 'ask' AND r.ref = c.q_key
+      ORDER BY (r.status IS NOT NULL), c.at DESC LIMIT 200`).all<{ q_key: string; answer: string; at: number; rstatus: string | null; rby: string | null; rat: string | null; q: string | null }>();
+    const name = await publicReviewerNames(env);
+    const items = results.filter((r) => (JSON.parse(r.answer).parts ?? []).length).map((r) => {
+      const a = JSON.parse(r.answer) as { parts: { text: string }[]; sources?: { chunk: number; title: string }[] };
+      return {
+        kind: "ask", ref: r.q_key, question: r.q ?? r.q_key, answer: a.parts.map((p) => p.text).join("\n\n"),
+        sources: (a.sources ?? []).map((s) => ({ title: s.title, id: s.chunk })), at: r.at,
+        review: r.rstatus ? { status: r.rstatus, by: name(r.rby!) ?? "a reviewer", at: r.rat } : null,
+      };
+    });
+    return json({ items, waiting: items.filter((i) => !i.review).length });
+  }
+  if (sub === "/ai-written/review" && method === "POST") {
+    const note = b.note === undefined || b.note === null || b.note === "" ? null : cleanText(b.note, 300);
+    if (b.kind !== "ask" || typeof b.ref !== "string" || !b.ref || (b.status !== "approved" && b.status !== "rejected") || (b.note && note === null)) return json({ error: "bad_request" }, 400);
+    const up = env.WIKI.prepare("INSERT INTO kb_ai_reviews (kind, ref, status, by, note) VALUES ('ask', ?1, ?2, ?3, ?4) ON CONFLICT(kind, ref) DO UPDATE SET status = excluded.status, by = excluded.by, note = excluded.note, at = datetime('now')").bind(b.ref, b.status, who.email, note);
+    await (b.status === "rejected" ? env.WIKI.batch([up, env.WIKI.prepare("DELETE FROM kb_ask_cache WHERE q_key = ?1").bind(b.ref)]) : up.run());
+    return json({ ok: true });
+  }
   if (sub === "/asks/flagged" && method === "GET") return json({ asks: await listFlagged(env) });
   if (sub === "/asks/open" && method === "GET") return json({ questions: await listOpen(env) });
   if (sub === "/asks/dismiss" && method === "POST") {

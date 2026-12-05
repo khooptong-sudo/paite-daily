@@ -241,7 +241,7 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=184">
+<link rel="stylesheet" href="/reader.css?v=185">
 ${extraHead}
 </head>
 <body class="cp blue books">
@@ -272,26 +272,28 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <p class="bk-offer"><a href="/books/submit">Wrote a book in Paite? Submit it to Laibu &rarr;</a></p>`));
   }
   if (pathname === "/books/submit") {
-    return html(shell("Submit a Book · Laibu · Paite Daily", "Share your Paite book on Laibu, to be read online by the Paite community.", `${SITE}/books/submit`,
-      `<header class="hero"><div class="hero-nav"><a class="back" href="/books"><span aria-hidden="true">&larr;</span> Laibu</a></div><h1>Submit a Book</h1><p>Share your Paite book on Laibu, for everyone to read online</p></header>
-<main class="bk-submit wbody">
-<p>Laibu keeps Paite books so that anyone can read them online, free. If you wrote a book in Paite, or you hold the rights to one, we would be glad to add it.</p>
-<h2>What to Send</h2>
+    const en = (t: string) => `<span class="en">${t}</span>`;
+    return html(shell("Submit a Book · Laibu · Paite Daily", "Share your Paite book on Laibu, for everyone to read online.", `${SITE}/books/submit`,
+      `<header class="hero"><div class="hero-nav"><a class="back" href="/books"><span aria-hidden="true">&larr;</span> Laibu</a></div><h1>Submit a Book</h1><p>Paite pau a laibu kibawl, Paite te thu leh vai kigelh khakna pouh, Paite laigelhmite gelhte, hiai mun ah hong koih lut tei ve mi simtheih di'n.${en("Share your Paite book on Laibu, for everyone to read online.")}</p></header>
+<main class="bk-submit">
+<p>Paite Wiki in Paite pau a laibu kigelh peuhmah deih gige a, English a kigelh Paite te tangthu, Paite te thu ahihnak leh leng ki deih lua ahi. Huchi dan laibu gelhtu nahih leh, leh huchi bang laibute na neih leh - phalna telin, hiai mun a koihkhawm dingin hon pelut tei ve aw. Online a kepbitna ahih bakah asimnuam pouh in ut hunhun a asimtheih di un koihkhe leng chih kilunggulh gige ahi.${en("Laibu keeps Paite books so that anyone can read them online, free. If you wrote a book in Paite, or you hold the rights to one, we would be glad to add it.")}</p>
+<h2>Khaktuakte${en("What to Send")}</h2>
 <ol>
-<li>The book as a PDF file. A scan is fine if the pages are clear.</li>
-<li>The title, the author's name and the year it was published.</li>
-<li>A picture of the cover, if the PDF does not start with one.</li>
-<li>Your answers to the three questions below.</li>
+<li>Laibu PDF format (softcopy). Scan thoh leng poilou.${en("The book as a PDF file. A scan is fine if the pages are clear.")}</li>
+<li>A laibu min, agelhtu min, leh a kisut kum.${en("The title, the author's name and the year it was published.")}</li>
+<li>A kawm chiangtak a lang deihhuai se.${en("A picture of the cover, if the PDF does not start with one.")}</li>
+<li>Anuai a na dawnnate.${en("Your answers to the three questions below.")}</li>
 </ol>
-<h2>Three Questions for the Author</h2>
+<h2>Agelhtu kianga dotna thumte${en("Three Questions for the Author")}</h2>
 <ol>
-<li>May anyone read the whole book online?</li>
-<li>May people also download the PDF?</li>
-<li>May its text go into the open Paite dataset under CC BY 4.0? That means anyone may reuse it with credit, including to train AI that understands Paite.</li>
+<li>Miteng simtheih dia koihkhiak na phal hia?${en("May anyone read the whole book online?")}</li>
+<li>A utpeuh mah in a PDF download theih dia koih di'n na phal hia?${en("May people also download the PDF?")}</li>
+<li>A laibu in a thutuunte AI train na dia zatdi'n na phal hia? Hiai hileh, a utpeuh mah in athawn in zang theih di ua, agelhtu min leh a laksawnnate min hon tuangsak ding hi.${en("May its text go into the open Paite dataset under CC BY 4.0? That means anyone may reuse it with credit, including to train AI that understands Paite.")}</li>
 </ol>
-<p>Each one is your choice. A yes to the first is enough for the book to appear on Laibu.</p>
-<h2>How to Send It</h2>
-<p>Send it by WhatsApp to <a href="https://wa.me/918375098415">+91 83750 98415</a> or by email to <a href="mailto:theconcierge@lamkalabs.com">theconcierge@lamkalabs.com</a>. A reviewer checks every book before it goes on the shelf, and we will tell you when it is up.</p>
+<p>Nang ut leh utlouh himai ahi, nang thu. Dotna khatna vuak leng hithei.${en("Each one is your choice. A yes to the first is enough for the book to appear on Laibu.")}</p>
+<h2>Khaklut ding dan${en("How to Send It")}</h2>
+<p>WhatsApp ah: <a href="https://wa.me/918375098415">+91 83750 98415</a>, ahihkeileh email ah: <a href="mailto:khooptong@gmail.com">khooptong@gmail.com</a> toh <a href="mailto:theconcierge@lamkalabs.com">theconcierge@lamkalabs.com</a>.${en("Send it by WhatsApp to +91 83750 98415, or by email to khooptong@gmail.com or theconcierge@lamkalabs.com.")}</p>
+<p>Endiktute'n a velchet zoh chiang ua Laibu koihna mun a kikoih lut ding ahi a, koihlut zoh chiangin hon ki theisak ding.${en("A reviewer checks every book before it goes on the shelf, and we will tell you when it is up.")}</p>
 </main>`));
   }
   const m = /^\/books\/([a-z0-9-]{1,220})(\/file|\/cover|\/download|\/page\/(\d{1,4}))?$/.exec(pathname);
@@ -326,7 +328,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
 <p class="rd-note">${note}</p>
 </main>
-<script type="module" src="/reader.js?v=184"></script>`, first));
+<script type="module" src="/reader.js?v=185"></script>`, first));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 

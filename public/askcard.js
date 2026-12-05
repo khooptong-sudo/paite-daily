@@ -86,6 +86,7 @@
     });
     if (window.pdPlayInit) setTimeout(window.pdPlayInit);
     card.append(el("h4", "", t("askSources")), ol, ...seeList(a, t), el("small", "ask-licence", t("askLicence")));
+    if (a.reviewed) card.append(el("p", "ask-reviewed", "Reviewed and Approved by Paite Wiki"));
     if (a.askId != null) card.append(flagBlock(a.askId, t, opts.flagUrl));
     return card;
   };

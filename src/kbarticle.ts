@@ -1,4 +1,3 @@
-import { publicReviewerNames } from "./access";
 import { aiConfig, askJSON } from "./ai";
 import { verifiedPairs } from "./chat";
 import { esc } from "./contributors";
@@ -294,16 +293,14 @@ export async function renderArticlePage(env: Env, slug: string): Promise<string 
     const t = safeUrl(s.url) ? `<a href="${esc(s.url)}"${s.url.startsWith("/") ? "" : ' rel="noopener"'}>${esc(s.title)}</a>` : esc(s.title);
     return `<li id="s-${i + 1}">${t}${s.locator ? ` · ${esc(s.locator)}` : ""}</li>`;
   }).join("\n");
-  const name = (await publicReviewerNames(env))(art.publishedBy) ?? "a reviewer";
-  const date = new Date(art.publishedAt ?? art.updatedAt).toISOString().slice(0, 10);
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/wiki"><span aria-hidden="true">&larr;</span> Paite Wiki</a></div><p class="kicker">Paite Wiki</p><h1>${renderMarks(art.title, { block: false })}</h1></header>
 <main class="gl wiki">
 ${blocks}
-<h2>Sources</h2>
+${sources.length ? `<h2>Sources</h2>
 <ol>
 ${list}
 </ol>
-<p class="note">Written from the Paite Wiki's reviewed sources, drafted with AI help and checked by ${esc(name)} on ${date}. This article is available under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>. <a href="/wiki/how">How the Paite Wiki works</a></p>
+` : ""}<p class="note">${sources.length ? "" : "Reviewed and Approved by Paite Wiki. "}This article is available under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>. <a href="/wiki/how">How the Paite Wiki works</a></p>
 </main>`;
   return shell(`${art.title} · Paite Wiki`, `${art.title}: an article from the Paite Wiki.`, `https://paite.lamkalabs.com/wiki/${art.slug}`, body);
 }

@@ -183,7 +183,8 @@ async function askCore(env: Env, fetcher: typeof fetch, raw: unknown, who: { via
     }
     if (valid) {
       const askId = await log(env, q, qKey, who.via, "cached", now, { answer: { parts: stored.parts, sources: stored.sources } });
-      return { ...stored, askId, cached: true };
+      const reviewed = stored.status === "answer" && !stored.sources.length && !!(await env.WIKI.prepare("SELECT 1 FROM kb_ai_reviews WHERE kind = 'ask' AND ref = ?1 AND status = 'approved'").bind(qKey).first());
+      return { ...stored, askId, cached: true, ...(reviewed ? { reviewed } : {}) };
     }
     await env.WIKI.prepare("DELETE FROM kb_ask_cache WHERE q_key = ?1").bind(qKey).run();
   }
@@ -240,8 +241,12 @@ async function askCore(env: Env, fetcher: typeof fetch, raw: unknown, who: { via
     const { results } = await env.WIKI.prepare(`SELECT id, sha256 FROM kb_chunks WHERE id IN (${checked.sources.map((_, i) => `?${i + 1}`).join(",")})`).bind(...checked.sources).all<{ id: number; sha256: string }>();
     cited = results.map((c) => [c.id, c.sha256]);
   }
-  await env.WIKI.prepare("INSERT INTO kb_ask_cache (q_key, answer, cited, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(q_key) DO UPDATE SET answer = excluded.answer, cited = excluded.cited, at = excluded.at")
-    .bind(qKey, JSON.stringify(answer), JSON.stringify(cited), now).run();
+  // A new answer waits for a fresh check: any earlier approval or rejection was of a different text.
+  await env.WIKI.batch([
+    env.WIKI.prepare("INSERT INTO kb_ask_cache (q_key, answer, cited, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(q_key) DO UPDATE SET answer = excluded.answer, cited = excluded.cited, at = excluded.at")
+      .bind(qKey, JSON.stringify(answer), JSON.stringify(cited), now),
+    env.WIKI.prepare("DELETE FROM kb_ai_reviews WHERE kind = 'ask' AND ref = ?1").bind(qKey),
+  ]);
   return { ...answer, askId };
 }
 

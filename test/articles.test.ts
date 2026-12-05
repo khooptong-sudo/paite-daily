@@ -187,7 +187,8 @@ describe("articles", () => {
     expect(html).toContain(`<blockquote lang="pck">${SAY}<sup><a href="#s-1">1</a></sup></blockquote>`);
     expect(html).toContain('<li id="s-1">');
     expect(html).toContain("https://creativecommons.org/licenses/by/4.0/");
-    expect(html).toContain("checked by Rev One");
+    expect(html).not.toMatch(/AI|drafted|Written from/);
+    expect(html).not.toContain("Reviewed and Approved");
     expect(html).not.toContain("@example.org");
     expect(chunk).toBeGreaterThan(0);
     const index = await (await page("/wiki", on)).text();

@@ -44,6 +44,38 @@
     parent.append(el("p", { class: ok ? "msg ok" : "msg", text }));
   };
 
+  // ---- 0. Written by AI: answers waiting for a reviewer's check
+  const secAi = $("sec-ai");
+  const aiPick = el("select", { "aria-label": "Show" }, el("option", { value: "waiting", text: "Waiting" }), el("option", { value: "checked", text: "Checked" }));
+  const aiCount = el("p", { class: "meta", role: "status" });
+  const aiList = el("div");
+  secAi.append(el("div", { class: "row" }, aiPick), aiCount, aiList);
+  aiPick.addEventListener("change", loadAi);
+  if (window.Segmented) window.Segmented.enhance(aiPick);
+  async function loadAi() {
+    clear(aiList);
+    const r = await call("/ai-written");
+    if (!r.ok) { note(aiList, problem(r)); return; }
+    aiCount.textContent = r.data.waiting + (r.data.waiting === 1 ? " answer waiting for your check" : " answers waiting for your check");
+    const items = r.data.items.filter((i) => (aiPick.value === "waiting") === !i.review);
+    if (!items.length) { aiList.append(el("p", { class: "empty", text: "Nothing here." })); return; }
+    for (const i of items) {
+      const row = el("div", { class: "item" }, el("p", null, el("strong", { text: i.question })), el("p", { text: i.answer }));
+      row.append(el("p", { class: "meta", text: i.sources.length ? "Sources: " + i.sources.map((s) => s.title).join("; ") : "No sources" }));
+      if (i.review) row.append(el("p", { class: "meta", text: (i.review.status === "approved" ? "Approved by " : "Rejected by ") + i.review.by + " on " + String(i.review.at).slice(0, 10) }));
+      else {
+        const decide = async (status) => {
+          const d = await call("/ai-written/review", { kind: i.kind, ref: i.ref, status });
+          if (d.ok) loadAi(); else note(row, problem(d));
+        };
+        row.append(el("div", { class: "row" },
+          el("button", { class: "go", type: "button", text: "Approve", on: { click: () => decide("approved") } }),
+          el("button", { type: "button", text: "Reject", on: { click: () => decide("rejected") } })));
+      }
+      aiList.append(row);
+    }
+  }
+
   // ---- 1. Sources
   // A source's kind as a reviewer reads it. "Published article" keeps a reference article apart from the wiki's own Articles card.
   const KIND_TEXT = { book: "Book", article: "Published article", web: "Web page", other: "Other" };
@@ -680,6 +712,7 @@
     });
   });
 
+  loadAi();
   loadTests();
   loadRuns();
   loadArticles();

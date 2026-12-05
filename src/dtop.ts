@@ -11,7 +11,9 @@ const LINKS: [DtopPage, string, string][] = [
   ["writings", "/writings", "Laikung Pa'n"],
   ["books", "/books", "Laibu"],
 ];
-/** Under "More" on wide screens: [page, href, label, one line]. */
+/** Under "More" on wide screens: [page, href, label, one line]. Submit a Book and Write for Paite Wiki
+    sit in the bar from 1200px; below that they show here instead (.dtop-narrow, desktop.css). */
+const NARROW = ["/books/submit", "/write/"];
 const MORE: [DtopPage | "x", string, string, string][] = [
   ["proverbs", "/proverbs", "Pau Upa", "Proverbs and idioms"],
   ["wiki", "/wiki", "Paite Wiki", "Paite life and history"],
@@ -19,6 +21,8 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
   ["x", "/same-opposite", "Same & Opposite", "Words that match or contrast"],
   ["x", "/contributors", "Panlate", "The people behind Paite Daily"],
+  ["x", "/books/submit", "Submit a Book", "Share your book on Laibu"],
+  ["x", "/write/", "Write for Paite Wiki", "Articles, poems and notes"],
   ["x", "/paite-daily.apk", "Get the Android app", "Download the app (APK file)"],
 ];
 const NEW: DtopPage[] = ["books"];
@@ -42,7 +46,7 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
 
 export function dtop(on: DtopPage): string {
   const inMore = MORE.some(([k]) => on && k === on);
-  const more = MORE.map(([k, href, label, sub]) => `<a href="${href}"${href.endsWith(".apk") ? ' class="dtop-app" download' : ""}${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
+  const more = MORE.map(([k, href, label, sub]) => `<a href="${href}"${href.endsWith(".apk") ? ' class="dtop-app" download' : NARROW.includes(href) ? ' class="dtop-narrow"' : ""}${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
   const nav = LINKS.map(([k, href, label]) => `<a href="${href}"${k === on ? ' aria-current="page"' : ""}>${label}${NEW.includes(k) ? '<span class="dtop-new">New</span>' : ""}</a>`).join("")
     + `<details class="dtop-more"><summary${inMore ? ' aria-current="true"' : ""}>More</summary><div class="dtop-pop">${more}</div></details>`;
   const sheet = SHEET.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");

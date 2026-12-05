@@ -26,6 +26,8 @@
 .dtop .dtop-tools { align-items: center; gap: 22px; margin-left: auto; margin-right: 22px; }
 .blue .dtop .dtop-link { display: inline-flex; padding: 10px 1px; border-bottom: 1.5px solid transparent; color: var(--muted); font: 500 .97rem/1 var(--body); text-decoration: none; white-space: nowrap; }
 .blue .dtop .dtop-link:hover { color: var(--fg); }
+@media (min-width: 1200px) { .dtop-pop a.dtop-narrow { display: none; } }
+@media (max-width: 1199px) { .blue .dtop .dtop-link { display: none; } }
 /* The newest section carries a small tag; the rest of the sections sit under "More". */
 .dtop-new { margin-left: 6px; padding: 3px 7px; border-radius: 999px; background: var(--fg); color: var(--bg); font: 600 .58rem/1 var(--body); letter-spacing: .08em; text-transform: uppercase; vertical-align: 2px; }
 .dtop-more { position: relative; }
