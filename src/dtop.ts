@@ -1,5 +1,5 @@
 /** The site's top bar. On wide screens (1024px and up, /desktop.css) it shows the sections, the
-    word-list search and Write. On phones (style.css) it is a slim bar with the
+    links Submit a Book and Write for Paite Wiki. On phones (style.css) it is a slim bar with the
     wordmark and a Menu button that opens `.dtop-sheet`, the list of every section (theme.js opens and
     closes it). public/index.html carries the same markup for "today" (test/dtop.test.ts keeps the two
     identical); 404.html and 500.html carry it with nothing current. */
@@ -19,7 +19,6 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
   ["x", "/same-opposite", "Same & Opposite", "Words that match or contrast"],
   ["x", "/contributors", "Panlate", "The people behind Paite Daily"],
-  ["x", "/write/", "Write", "Write for Laikung Pa'n"],
   ["x", "/paite-daily.apk", "Get the Android app", "Download the app (APK file)"],
 ];
 const NEW: DtopPage[] = ["books"];
@@ -37,7 +36,8 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
   ["x", "/same-opposite", "Same & Opposite", "Words that mean the same, or the opposite"],
   ["x", "/glossary", "Paite Kammal Kaihkhawm", "Paite Word List"],
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
-  ["x", "/write/", "Write", "Write for Laikung Pa'n"],
+  ["x", "/books/submit", "Submit a Book", "Share your book on Laibu"],
+  ["x", "/write/", "Write for Paite Wiki", "Articles, poems and notes"],
 ];
 
 export function dtop(on: DtopPage): string {
@@ -46,5 +46,5 @@ export function dtop(on: DtopPage): string {
   const nav = LINKS.map(([k, href, label]) => `<a href="${href}"${k === on ? ' aria-current="page"' : ""}>${label}${NEW.includes(k) ? '<span class="dtop-new">New</span>' : ""}</a>`).join("")
     + `<details class="dtop-more"><summary${inMore ? ' aria-current="true"' : ""}>More</summary><div class="dtop-pop">${more}</div></details>`;
   const sheet = SHEET.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
-  return `<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main">${nav}</nav><div class="dtop-tools"></div><a class="dtop-cta" href="/signin">Sign in</a><button type="button" class="dtop-menu" aria-expanded="false" aria-controls="dtop-sheet"><span aria-hidden="true"></span>Menu</button></div><nav class="dtop-sheet" id="dtop-sheet" aria-label="All sections" hidden>${sheet}</nav></header>`;
+  return `<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main">${nav}</nav><div class="dtop-tools"><a class="dtop-link" href="/books/submit">Submit a Book</a><a class="dtop-link" href="/write/">Write for Paite Wiki</a></div><a class="dtop-cta" href="/signin">Sign in</a><button type="button" class="dtop-menu" aria-expanded="false" aria-controls="dtop-sheet"><span aria-hidden="true"></span>Menu</button></div><nav class="dtop-sheet" id="dtop-sheet" aria-label="All sections" hidden>${sheet}</nav></header>`;
 }

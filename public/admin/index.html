@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/admin/admin.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=183" defer></script>
-<link rel="stylesheet" href="/editor.css?v=183">
-<link rel="stylesheet" href="/marks.css?v=183">
-<script src="/marks.js?v=183"></script><script src="/editor.js?v=183"></script>
+<script src="/segmented.js?v=184" defer></script>
+<link rel="stylesheet" href="/editor.css?v=184">
+<link rel="stylesheet" href="/marks.css?v=184">
+<script src="/marks.js?v=184"></script><script src="/editor.js?v=184"></script>
 </head>
 <body class="blue cp">
 <header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Paite Daily</a><a class="back" href="/admin/wiki">Paite Wiki</a><button type="button" class="link-btn" id="sign-out">Sign out</button></div><h1>Admin<small id="who">Signing inâ€¦</small></h1></header>
@@ -49,6 +49,11 @@
     <p>The nightly job does this every day at 03:00 UTC. Files that have not changed are skipped.</p>
     <div class="actions"><button type="button" id="export-run" class="primary">Run export now</button></div>
     <p id="export-out" role="status"></p>
+  </section>
+  <section class="card" aria-labelledby="errors-h" id="errors-card" hidden>
+    <h2 id="errors-h">Site Errors<small>What Broke in the Last 7 Days</small></h2>
+    <p class="adm-note">Each line is an error a page or the server hit, with where it happened, how often, and when last. An empty list means nothing broke.</p>
+    <ul class="adm-list" id="errors"></ul>
   </section>
   <section class="card" aria-labelledby="chat-h">
     <h2 id="chat-h">How the Chat Uses the AI<small>Answers Come Only from the Verified Corpus</small></h2>

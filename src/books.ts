@@ -241,7 +241,7 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=183">
+<link rel="stylesheet" href="/reader.css?v=184">
 ${extraHead}
 </head>
 <body class="cp blue books">
@@ -268,7 +268,31 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
     const cards = shelf.map((r) => `<a class="bk" href="/books/${esc(r.slug!)}"><span class="bk-cover">${r.cover_key ? `<img src="/books/${esc(r.slug!)}/cover?v=${esc(r.cover_key.replace(/^.*-cover-?|\.webp$/g, "") || "1")}" alt="" loading="lazy" width="240" height="320">` : `<span class="bk-blank">${esc(r.title)}</span>`}</span><b>${esc(r.title)}</b><small>${esc(r.author)}${r.year ? ` · ${esc(r.year)}` : ""}</small></a>`).join("");
     return html(shell("Laibu · Books · Paite Daily", "Paite books to read online, shared by their authors.", `${SITE}/books`,
       `<header class="hero"><div class="hero-nav"><a class="back" href="/writings"><span aria-hidden="true">&larr;</span> Laikung Pa'n</a></div><h1>Laibu</h1><p>Paite books to read online, shared by their authors</p></header>
-<main class="bk-shelf">${cards || '<p class="wempty">No books yet.</p>'}</main>`));
+<main class="bk-shelf">${cards || '<p class="wempty">No books yet.</p>'}</main>
+<p class="bk-offer"><a href="/books/submit">Wrote a book in Paite? Submit it to Laibu &rarr;</a></p>`));
+  }
+  if (pathname === "/books/submit") {
+    return html(shell("Submit a Book · Laibu · Paite Daily", "Share your Paite book on Laibu, to be read online by the Paite community.", `${SITE}/books/submit`,
+      `<header class="hero"><div class="hero-nav"><a class="back" href="/books"><span aria-hidden="true">&larr;</span> Laibu</a></div><h1>Submit a Book</h1><p>Share your Paite book on Laibu, for everyone to read online</p></header>
+<main class="bk-submit wbody">
+<p>Laibu keeps Paite books so that anyone can read them online, free. If you wrote a book in Paite, or you hold the rights to one, we would be glad to add it.</p>
+<h2>What to Send</h2>
+<ol>
+<li>The book as a PDF file. A scan is fine if the pages are clear.</li>
+<li>The title, the author's name and the year it was published.</li>
+<li>A picture of the cover, if the PDF does not start with one.</li>
+<li>Your answers to the three questions below.</li>
+</ol>
+<h2>Three Questions for the Author</h2>
+<ol>
+<li>May anyone read the whole book online?</li>
+<li>May people also download the PDF?</li>
+<li>May its text go into the open Paite dataset under CC BY 4.0? That means anyone may reuse it with credit, including to train AI that understands Paite.</li>
+</ol>
+<p>Each one is your choice. A yes to the first is enough for the book to appear on Laibu.</p>
+<h2>How to Send It</h2>
+<p>Send it by WhatsApp to <a href="https://wa.me/918375098415">+91 83750 98415</a> or by email to <a href="mailto:theconcierge@lamkalabs.com">theconcierge@lamkalabs.com</a>. A reviewer checks every book before it goes on the shelf, and we will tell you when it is up.</p>
+</main>`));
   }
   const m = /^\/books\/([a-z0-9-]{1,220})(\/file|\/cover|\/download|\/page\/(\d{1,4}))?$/.exec(pathname);
   if (!m) return null;
@@ -302,7 +326,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
 <p class="rd-note">${note}</p>
 </main>
-<script type="module" src="/reader.js?v=183"></script>`, first));
+<script type="module" src="/reader.js?v=184"></script>`, first));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 

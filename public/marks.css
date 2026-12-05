@@ -26,6 +26,9 @@
 :is(.wbody, .ed-prev-body) th { font-weight: 600; border-bottom-color: var(--hair); }
 :is(.wbody, .ed-prev-body) :is(th, td).c { text-align: center; }
 :is(.wbody, .ed-prev-body) :is(th, td).r { text-align: right; }
+:is(.wbody, .ed-prev-body) :is(ol, ul).roster { columns: 3 11em; column-gap: 2em; margin: .6em 0 1.4em; padding-left: 2.2em; font-size: .95em; }
+:is(.wbody, .ed-prev-body) :is(ol, ul).roster li { margin: 0; padding: .18em 0; break-inside: avoid; }
+:is(.wbody, .ed-prev-body) :is(ol, ul).roster li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
 :is(.wbody, .ed-prev-body) figure { margin: 1.6em 0; }
 :is(.wbody, .ed-prev-body) figure img { display: block; width: 100%; height: auto; border-radius: 6px; }
 :is(.wbody, .ed-prev-body) figcaption { margin-top: .6em; font-size: .82em; line-height: 1.45; color: var(--muted); }

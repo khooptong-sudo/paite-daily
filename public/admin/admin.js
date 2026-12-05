@@ -67,6 +67,23 @@
       li.append(span, btn); ul.append(li);
     }
   }
+  async function loadErrors() {
+    try {
+      const r = await fetch("/admin/api/errors");
+      if (!r.ok) return;
+      const { errors } = await r.json();
+      $("errors-card").hidden = false;
+      const ul = $("errors");
+      if (!errors.length) { const li = document.createElement("li"); li.textContent = "No errors in the last 7 days."; ul.replaceChildren(li); return; }
+      ul.replaceChildren(...errors.map((x) => {
+        const li = document.createElement("li");
+        const t = document.createElement("span"); t.textContent = x.message;
+        const m = document.createElement("small"); m.textContent = ` ${x.route} · ${x.count} time(s) · last ${x.last}`;
+        li.append(t, m);
+        return li;
+      }));
+    } catch {}
+  }
   (async () => {
     const me = await fetch("/admin/api/me");
     if (me.status === 401) { location.href = "/admin/login"; return; }
@@ -74,7 +91,7 @@
     $("who").textContent = `${m.email}${m.superuser ? " · owner" : " · admin"}`;
     $("dash").hidden = false;
     showAI(await (await fetch("/admin/api/ai")).json());
-    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; }
+    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); }
   })();
   $("export-run").addEventListener("click", async (e) => {
     const btn = e.currentTarget, out = $("export-out");

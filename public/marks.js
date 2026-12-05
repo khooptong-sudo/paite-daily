@@ -60,6 +60,10 @@
   var BOX = /^:::(center|right|poem|dropcap)[ \t]*\n([\s\S]*?)\n:::[ \t]*$/;
   function trimNl(s) { return s.replace(/^\n+|\n+$/g, ""); }
 
+  // A roster: four or more one-line items of a few words each (names, places). It flows in columns.
+  function isRoster(items, loose) {
+    return !loose && items.length >= 4 && items.every(function (x) { return x.h.indexOf("<br>") < 0 && x.h.replace(/<[^>]*>/g, "").length <= 40; });
+  }
   function listHtml(kind, items, loose) {
     var exp = items[0].n;
     var lis = items.map(function (x, i) {
@@ -68,7 +72,8 @@
       return "<li" + v + ">" + x.h + "</li>";
     }).join("");
     var start = kind === "ol" && items[0].n !== 1 ? ' start="' + items[0].n + '"' : "";
-    return "<" + kind + start + (loose ? ' class="loose"' : "") + ">" + lis + "</" + kind + ">";
+    var cls = loose ? ' class="loose"' : isRoster(items, loose) ? ' class="roster"' : "";
+    return "<" + kind + start + cls + ">" + lis + "</" + kind + ">";
   }
 
   var SEP = /^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?$/;

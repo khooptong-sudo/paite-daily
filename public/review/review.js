@@ -750,28 +750,7 @@
     } catch {}
   }
 
-  // Owner only: what broke. (Visits are on the admin dashboard.)
-  async function insights() {
-    const line = (li, text, meta) => {
-      const t = document.createElement("p"); t.textContent = text;
-      const m = document.createElement("div"); m.className = "meta"; m.textContent = meta;
-      li.append(t, m);
-    };
-    try {
-      const e = await fetch("/review/api/errors");
-      if (!e.ok) return;
-      const { errors } = await e.json();
-      $("errors-card").hidden = false;
-      if (!errors.length) { const li = document.createElement("li"); li.className = "meta"; li.textContent = "No errors in the last 7 days."; $("errors").replaceChildren(li); return; }
-      $("errors").replaceChildren(...errors.map((x) => {
-        const li = document.createElement("li"); li.className = "answer";
-        line(li, x.message, `${x.route} · ${x.count} time(s) · last ${x.last}`);
-        return li;
-      }));
-    } catch {}
-  }
-
   // Link this browser's contributor phone id to the signed-in reviewer (for the badge on /contributors).
   const linkPhone = () => { try { const id = JSON.parse(localStorage.getItem("pd:phone")); if (id) post("/review/api/link-phone", { phoneId: id }).catch(() => {}); } catch {} };
-  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); misses(); dictFixes(); dictTidy(true); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); insights(); } } });
+  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); misses(); dictFixes(); dictTidy(true); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); } } });
 })();

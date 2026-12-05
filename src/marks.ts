@@ -66,6 +66,9 @@ const BOX = /^:::(center|right|poem|dropcap)[ \t]*\n([\s\S]*?)\n:::[ \t]*$/;
 const trimNl = (s: string) => s.replace(/^\n+|\n+$/g, "");
 
 type Item = { n: number; h: string };
+/** A roster: four or more one-line items of a few words each (names, places). It flows in columns. */
+const isRoster = (items: Item[], loose: boolean) =>
+  !loose && items.length >= 4 && items.every((x) => !x.h.includes("<br>") && x.h.replace(/<[^>]*>/g, "").length <= 40);
 function listHtml(kind: string, items: Item[], loose: boolean): string {
   let exp = items[0].n;
   const lis = items.map((x, i) => {
@@ -74,7 +77,8 @@ function listHtml(kind: string, items: Item[], loose: boolean): string {
     return `<li${v}>${x.h}</li>`;
   }).join("");
   const start = kind === "ol" && items[0].n !== 1 ? ` start="${items[0].n}"` : "";
-  return `<${kind}${start}${loose ? ' class="loose"' : ""}>${lis}</${kind}>`;
+  const cls = loose ? ' class="loose"' : isRoster(items, loose) ? ' class="roster"' : "";
+  return `<${kind}${start}${cls}>${lis}</${kind}>`;
 }
 
 const SEP = /^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?$/;

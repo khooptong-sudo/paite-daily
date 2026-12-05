@@ -88,3 +88,12 @@ html.rd-lock body > :not(#reader), html.rd-lock body::before, html.rd-lock body:
 /* The page column on inner pages sets its own widths; the reader takes the space it is given. */
 .books .rd > * { width: auto; max-width: 100%; min-width: 0; box-sizing: border-box; }
 @media (max-width: 700px) { .books .rd { padding-inline: 0; } .rd-head { gap: 8px; } .rd-where { min-width: 0; } }
+/* /books/submit, and the invitation under the shelf. */
+.blue main.bk-submit { max-width: 680px !important; margin: 0 auto !important; padding: 8px 16px 48px; font-size: 1.05rem; line-height: 1.65; border-top: 0 !important; background: none !important; }
+.bk-submit h2 { margin: 1.6em 0 .4em; font: 400 1.45rem/1.2 var(--display); }
+.bk-submit ol { padding-left: 1.4em; }
+.bk-submit li { margin: .35em 0; }
+.bk-submit a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.bk-offer { max-width: 1100px; margin: 0 auto; padding: 0 16px 48px; text-align: center; }
+.bk-offer a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.bk-offer a:hover { color: var(--fg); }

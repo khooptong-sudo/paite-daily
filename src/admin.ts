@@ -4,6 +4,7 @@ import { aiConfig, askJSON, AIHttpError, encryptSecret, forgetAIConfig, PRESETS 
 import { hashIp, mail } from "./apply";
 import { hex, ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
 import { handleWikiApi } from "./kbapi";
+import { recentErrors } from "./observability";
 import { json, type Deps, type Env } from "./types";
 
 /**
@@ -186,6 +187,10 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
     if (r) return r;
   }
 
+  if (pathname === "/admin/api/errors" && req.method === "GET") {
+    if (!owner) return json({ error: "owner_only" }, 403);
+    return json({ errors: await recentErrors(env) });
+  }
   if (pathname === "/admin/api/ai" && req.method === "GET") return json(await aiView(env));
   if (pathname === "/admin/api/ai" && req.method === "POST") {
     const provider = str("provider", 40), preset = PRESETS[provider];

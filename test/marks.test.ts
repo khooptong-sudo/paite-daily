@@ -45,11 +45,14 @@ const TABLE: [string, string, string][] = [
   // Numbered, continued and merged lists
   ["Heng hlate hian an chanchin chiang zawkin min hrilh thei ang:\n\n1. A na kau hekhuk e, gun titung ah,\nThangtlang leh Hmar pa lu.\n\n2. Ka nau guntui kuamin tai e,\nKa pa`n Phaileng a sat e.\n\n7. A khuah khuan ka zut ta a,\nGun in lung ah ka zut ta a,\nKa phei gun lungin a do.", "<p>Heng hlate hian an chanchin chiang zawkin min hrilh thei ang:</p><ol class=\"loose\"><li>A na kau hekhuk e, gun titung ah,<br>Thangtlang leh Hmar pa lu.</li><li>Ka nau guntui kuamin tai e,<br>Ka pa`n Phaileng a sat e.</li><li value=\"7\">A khuah khuan ka zut ta a,<br>Gun in lung ah ka zut ta a,<br>Ka phei gun lungin a do.</li></ol>", "Heng hlate hian an chanchin chiang zawkin min hrilh thei ang:\n\n1. A na kau hekhuk e, gun titung ah,\nThangtlang leh Hmar pa lu.\n\n2. Ka nau guntui kuamin tai e,\nKa pa`n Phaileng a sat e.\n\n7. A khuah khuan ka zut ta a,\nGun in lung ah ka zut ta a,\nKa phei gun lungin a do."],
   ["3. a\n4. b", "<ol start=\"3\"><li>a</li><li>b</li></ol>", "3. a\n4. b"],
-  ["1. a\n2. b\n5. c\n6. d", "<ol><li>a</li><li>b</li><li value=\"5\">c</li><li>d</li></ol>", "1. a\n2. b\n5. c\n6. d"],
+  ["1. a\n2. b\n5. c\n6. d", "<ol class=\"roster\"><li>a</li><li>b</li><li value=\"5\">c</li><li>d</li></ol>", "1. a\n2. b\n5. c\n6. d"],
   ["1. a\nmore\n2. b", "<ol><li>a<br>more</li><li>b</li></ol>", "1. a\nmore\n2. b"],
   ["- a\nmore\n- b", "<ul><li>a<br>more</li><li>b</li></ul>", "- a\nmore\n- b"],
   ["- a\n\n- b", "<ul class=\"loose\"><li>a</li><li>b</li></ul>", "- a\n\n- b"],
   ["1. a\n\n2. b\n\n3. c", "<ol class=\"loose\"><li>a</li><li>b</li><li>c</li></ol>", "1. a\n\n2. b\n\n3. c"],
+  ["1. Dal Tung Nung\n2. Pam Cin Khup, Secy\n3. Khup Suan Cin\n4. Kho Sian Khai", "<ol class=\"roster\"><li>Dal Tung Nung</li><li>Pam Cin Khup, Secy</li><li>Khup Suan Cin</li><li>Kho Sian Khai</li></ol>", "1. Dal Tung Nung\n2. Pam Cin Khup, Secy\n3. Khup Suan Cin\n4. Kho Sian Khai"],
+  ["- a\n- b\n- c", "<ul><li>a</li><li>b</li><li>c</li></ul>", "- a\n- b\n- c"],
+  ["- a\n- b\n- c\n- this item is much longer than forty characters", "<ul><li>a</li><li>b</li><li>c</li><li>this item is much longer than forty characters</li></ul>", "- a\n- b\n- c\n- this item is much longer than forty characters"],
   ["- a\n\n1. b", "<ul><li>a</li></ul><ol><li>b</li></ol>", "- a\n\n1. b"],
   ["Intro\n1. a\n2. b", "<p>Intro</p><ol><li>a</li><li>b</li></ol>", "Intro\n1. a\n2. b"],
   // Magazine tools (plans/editor-v2.md)

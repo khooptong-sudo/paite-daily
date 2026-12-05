@@ -1080,7 +1080,7 @@ body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-in
 .dtop { display: block; position: sticky; top: 0; z-index: 50; margin: calc(-1 * max(20px, env(safe-area-inset-top))) -16px 14px; padding-top: env(safe-area-inset-top);
   background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
 .dtop-in { height: 54px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.dtop-nav, .dtop-find, .dtop-cta { display: none; }
+.dtop-nav, .dtop-find, .dtop-cta, .dtop-link { display: none; }
 .dtop-in .dtop-mark { margin-right: auto; }
 .dtop-tools { display: flex; }
 /* The page header's own wordmark: the top bar has it now. */
