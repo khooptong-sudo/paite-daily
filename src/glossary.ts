@@ -7,6 +7,7 @@ import { paiteWords } from "./spelling";
 import { cap } from "./text";
 import type { Env } from "./types";
 import { dtop } from "./dtop";
+import { hideContacts } from "./privacy";
 
 const SYSTEM = `You extract a Paite (Zomi, ISO 639-3 pck) word list from a note a verified contributor wrote about their English-to-Paite translation.
 Reply with JSON only: {"entries":[{"paite":"<Paite word or short phrase>","english":"<meaning>","note":"<optional usage note, or empty>"}]}
@@ -64,7 +65,7 @@ export async function getGlossary(env: Env, limit = -1): Promise<Entry[]> {
   ).bind(limit).all<{ id: number; paite: string; english: string; note: string | null; source: string; by: string | null; reviewed_by: string | null; ex_paite: string | null; ex_english: string | null }>();
   // Public: the page, glossary.json and the corpus repo show the reviewer's name, never the email.
   const name = await publicReviewerNames(env);
-  return results.map((r) => ({ id: r.id, paite: cap(r.paite), english: cap(r.english), note: r.note, source: r.source, by: r.by, reviewed_by: name(r.reviewed_by), example: r.ex_paite && r.ex_english ? { paite: r.ex_paite, english: r.ex_english } : null }));
+  return results.map((r) => ({ id: r.id, paite: cap(r.paite), english: cap(r.english), note: r.note && hideContacts(r.note), source: r.source, by: r.by, reviewed_by: name(r.reviewed_by), example: r.ex_paite && r.ex_english ? { paite: hideContacts(r.ex_paite), english: hideContacts(r.ex_english) } : null }));
 }
 
 export type ReviewEntry = Entry & { hidden: number; edited_by: string | null; edited_at: string | null };

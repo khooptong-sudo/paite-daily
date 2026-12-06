@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
 import { sha256Hex } from "../src/kb";
 import { draftArticle, saveArticle, setStatus } from "../src/kbarticle";
-import { maskPhones, parsePwId, pwId } from "../src/pwid";
+import { parsePwId, pwId } from "../src/pwid";
+import { hideContacts } from "../src/privacy";
 import { syncSiteSources } from "../src/kbsite";
 import { fakeDeps, NOW } from "./helpers";
 
@@ -45,10 +46,10 @@ describe("wiki citations and ids", () => {
     for (const bad of ["PW-X-000001", "pw-a-000001", "PW-A-12", "PW-A-000000", "PW-A-000001x"]) expect(parsePwId(bad)).toBeNull();
   });
 
-  it("maskPhones", () => {
-    expect(maskPhones("call +91 98765 43210 now")).toBe("call [number hidden] now");
-    expect(maskPhones("9876543210")).toBe("[number hidden]");
-    for (const keep of ["1952", "page 12", "12-14"]) expect(maskPhones(keep)).toBe(keep);
+  it("hideContacts", () => {
+    expect(hideContacts("call +91 98765 43210 now")).toBe("call [number hidden] now");
+    expect(hideContacts("9876543210")).toBe("[number hidden]");
+    for (const keep of ["1952", "page 12", "12-14"]) expect(hideContacts(keep)).toBe(keep);
   });
 
   it("publishing stamps the revision", async () => {

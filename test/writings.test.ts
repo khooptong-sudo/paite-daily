@@ -41,6 +41,17 @@ async function publish(cookie: string, o: Record<string, unknown> = {}) {
   return id;
 }
 
+describe("contact details", () => {
+  it("are hidden on the public page, kept in the stored body", async () => {
+    bind();
+    const id = await publish(await verified(), { body: "ring 9876543210 or mail a.b@gmail.com" });
+    const html = await (await get(`/writings/my-song-${id}`)).text();
+    expect(html).toContain("ring [number hidden] or mail [email hidden]");
+    expect(html).not.toContain("9876543210");
+    expect((await env.DB.prepare("SELECT body FROM writings WHERE id = ?1").bind(id).first<{ body: string }>())!.body).toContain("9876543210");
+  });
+});
+
 describe("encryption", () => {
   it("round-trips per info string, and the AI key keeps its format", async () => {
     const s = await encryptWith(env, "writing_comments.phone", "+911234567890");

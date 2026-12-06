@@ -6,7 +6,8 @@ import { getGlossary } from "./glossary";
 import { bump, buildLexicon, expandTerms, fold, normSpan, paiteSlip, words, type Cited, type Lexicon } from "./kbask";
 import { hybridSearch } from "./kbvec";
 import { plainMarks, renderMarks } from "./marks";
-import { pwId, maskPhones } from "./pwid";
+import { pwId } from "./pwid";
+import { hideContacts } from "./privacy";
 import { cleanText, isId } from "./text";
 import type { Env } from "./types";
 import { dtop } from "./dtop";
@@ -288,7 +289,7 @@ ${FOOTER}
 
 // Paragraphs come from renderMarks; the citation marks go inside the last paragraph (or after a list or code block).
 function renderTextBlock(text: string, sups: string): string {
-  const h = renderMarks(text, { block: true });
+  const h = renderMarks(hideContacts(text), { block: true });
   return h.endsWith("</p>") ? h.slice(0, -4) + sups + "</p>" : h + (sups ? `<p>${sups}</p>` : "");
 }
 
@@ -332,7 +333,7 @@ async function renderRev(env: Env, art: { id: number; slug: string; title: strin
   const blocks = rev.blocks.map((b) =>
     b.type === "heading" ? `<h2>${renderMarks(b.text, { block: false })}</h2>`
     : b.type === "text" ? renderTextBlock(b.text, b.cites.map(sup).join(""))
-    : `<blockquote lang="pck">${renderMarks(b.text, { block: false })}${sup(b.chunk)}</blockquote>`).join("\n");
+    : `<blockquote lang="pck">${renderMarks(hideContacts(b.text), { block: false })}${sup(b.chunk)}</blockquote>`).join("\n");
   const list = sources.map((s, i) => {
     const t = safeUrl(s.url) ? `<a href="${esc(s.url)}"${s.url.startsWith("/") ? "" : ' rel="noopener"'}>${esc(s.title)}</a>` : esc(s.title);
     return `<li id="s-${i + 1}">${t}${s.locator ? ` · ${esc(s.locator)}` : ""} · <a href="/wiki/source/${pwId("S", s.source)}#p-${s.chunk}">passage ${pwId("P", s.chunk)}</a></li>`;
@@ -406,7 +407,7 @@ export async function renderSourcePage(env: Env, id: number, p: string | null): 
   const showText = s.rights === "open" || s.rights === "permission";
   const li = rows.map((c) => {
     const cit = (by.get(c.id) ?? []).map((a) => `<a href="/wiki/${esc(a.slug)}">${renderMarks(a.title, { block: false })}</a>`).join(", ");
-    return `<li id="p-${c.id}">${c.locator ? `${esc(c.locator)} · ` : ""}${pwId("P", c.id)}${cit ? ` · cited in ${cit}` : ""}${showText ? `<blockquote>${renderMarks(maskPhones(c.text), { block: false })}</blockquote>` : ""}</li>`;
+    return `<li id="p-${c.id}">${c.locator ? `${esc(c.locator)} · ` : ""}${pwId("P", c.id)}${cit ? ` · cited in ${cit}` : ""}${showText ? `<blockquote>${renderMarks(hideContacts(c.text), { block: false })}</blockquote>` : ""}</li>`;
   }).join("\n");
   const sid = pwId("S", s.id);
   const row = (k: string, v: string | null) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
@@ -500,6 +501,7 @@ export function renderWikiHow(): string {
 If a check fails, you get no answer rather than a wrong one.</li>
 <li><strong>You see the answer with its sources,</strong> numbered, so you can read them yourself.</li>
 </ol>
+<p>Phone numbers and email addresses in sources and writings are hidden on public pages and in the open datasets. The originals stay with the reviewers.</p>
 <h2>Human Checks</h2>
 <ul>
 <li><strong>You can tell us when an answer is wrong.</strong> Every answer asks "Was this right?". A reviewer reads every "no".</li>

@@ -9,5 +9,3 @@ export function parsePwId(s: string): { kind: PwKind; n: number } | null {
   return m && Number.isSafeInteger(n) && n >= 1 ? { kind: m[1] as PwKind, n } : null;
 }
 
-/** Hide anything that looks like a phone number (10 or more digits) before showing source text. */
-export const maskPhones = (s: string): string => s.replace(/\+?\d[\d ().-]{8,}\d/g, (m) => (m.match(/\d/g)!.length >= 10 ? "[number hidden]" : m));

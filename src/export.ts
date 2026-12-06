@@ -9,6 +9,7 @@ import { glossaryJson, getGlossary, runGlossary } from "./glossary";
 import { runReverse } from "./reverse";
 import { normaliseEnglish } from "./text";
 import type { Env } from "./types";
+import { hideContacts } from "./privacy";
 
 export function toBase64Utf8(s: string): string {
   const bytes = new TextEncoder().encode(s);
@@ -61,8 +62,8 @@ async function putRange(env: Env, fetcher: typeof fetch, exportId: number, first
     id: `community:${row.sentence_id}`,
     direction: row.direction,
     ...(row.direction === "pai2en"
-      ? { english: row.final_paite, paite: row.paite_prompt, original_english: row.english }
-      : { english: row.english, paite: row.final_paite }),
+      ? { english: hideContacts(row.final_paite), paite: row.paite_prompt && hideContacts(row.paite_prompt), original_english: hideContacts(row.english) }
+      : { english: hideContacts(row.english), paite: hideContacts(row.final_paite) }),
     register: row.register,
     contributor: row.contributor_name ?? "",
     // The dataset field reads "Reviewer" for an email nobody can name (the page phrase is "a reviewer").
@@ -71,10 +72,10 @@ async function putRange(env: Env, fetcher: typeof fetch, exportId: number, first
     // What the contributor agreed to when they sent it (migration 0031). CC BY when unknown, since it waives the least.
     licence: row.licence ?? "CC-BY-4.0",
     // Only variants under the line's own licence; every variant with its licence is in `variants`.
-    also_correct: (also.get(row.sentence_id) ?? []).filter((x) => x.licence === (row.licence ?? "CC-BY-4.0")).map((x) => x.paite),
+    also_correct: (also.get(row.sentence_id) ?? []).filter((x) => x.licence === (row.licence ?? "CC-BY-4.0")).map((x) => hideContacts(x.paite)),
     // each variant under its own contributor's licence; top-level `licence` is the accepted text's
-    variants: also.get(row.sentence_id) ?? [],
-    explanation: row.explanation,
+    variants: (also.get(row.sentence_id) ?? []).map((x) => ({ ...x, paite: hideContacts(x.paite) })),
+    explanation: row.explanation && hideContacts(row.explanation),
   }));
 
   const url = `https://api.github.com/repos/${env.CORPUS_REPO}/contents/${path}`;

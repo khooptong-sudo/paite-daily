@@ -3,6 +3,7 @@ import { applyEdits, loadEdits, matchEdits, type Edit } from "./dictionaryedits"
 import { clipFor } from "./dictionaryextras";
 import { finalPaite } from "./final";
 import type { Env } from "./types";
+import { hideContacts } from "./privacy";
 
 // The Paite–English dictionary: the search on the Word of the Day panel and on /dictionary
 // (GET /api/dictionary?q=), and the word pages /dictionary/<word> (src/dictionarypage.ts).
@@ -150,7 +151,7 @@ export async function searchGlossary(env: Env, q: string, exact = false): Promis
   const out: (Word & { rank: number })[] = [];
   for (const r of results) {
     const s = Math.min(...[best(parts(r.paite), q), best(parts(r.english), q)].map((x) => (x < 0 || (exact && x > 0) ? 99 : x * 2)));
-    if (s < 99) out.push({ head: r.paite, lang: "pck", slug: slugOf(r.paite), senses: [{ text: r.english, type: null }], from: "glossary", note: r.note, rank: s });
+    if (s < 99) out.push({ head: r.paite, lang: "pck", slug: slugOf(r.paite), senses: [{ text: r.english, type: null }], from: "glossary", note: r.note && hideContacts(r.note), rank: s });
   }
   return out.sort((a, b) => a.rank - b.rank).slice(0, 10);
 }
@@ -178,7 +179,7 @@ export async function searchSentences(env: Env, q: string, limit = 6): Promise<E
     if (r >= 0) out.push({ r, len: x.paite.length, x });
   }
   out.sort((a, b) => a.r - b.r || a.len - b.len);
-  return out.slice(0, limit).map((o) => o.x);
+  return out.slice(0, limit).map((o) => ({ paite: hideContacts(o.x.paite), english: hideContacts(o.x.english) }));
 }
 
 let englishWords: Set<string> | null = null;

@@ -4,6 +4,7 @@ import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { addChunks, addSource, chunkText, getSource, withdrawSource, type Kind } from "./kb";
 import { plainMarks, renderMarks } from "./marks";
+import { hideContacts } from "./privacy";
 import { findWriter, removeAvatar } from "./writer";
 import { decryptWith } from "./seal";
 import { cleanText, isId } from "./text";
@@ -535,7 +536,7 @@ async function panlate(env: Env): Promise<string> {
 }
 const LANG_LABEL: Record<string, string> = { pck: "Paite", en: "English", mixed: "Paite and English" };
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const excerpt = (body: string, n = 200) => { const t = plainMarks(body).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).trimEnd() + "…" : t; };
+const excerpt = (body: string, n = 200) => { const t = hideContacts(plainMarks(body)).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).trimEnd() + "…" : t; };
 
 function shell(title: string, desc: string, canon: string, body: string, opts: { piece?: boolean; voice?: boolean } = {}): string {
   return `<!doctype html>
@@ -562,7 +563,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=186">
+<link rel="stylesheet" href="/marks.css?v=187">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">
@@ -689,7 +690,7 @@ ${pieces ? `<section class="wsec" aria-labelledby="h-pieces"><h2 id="h-pieces">L
   // "Edited" only after a reviewer edit or restore; a writer saving a pending draft also bumps updated_at.
   const editedAt = (await env.DB.prepare("SELECT MAX(created_at) AS at FROM writing_log WHERE writing_id = ?1 AND action IN ('edit','restore')").bind(c.id).first<{ at: number | null }>())?.at ?? null;
   const lines = (t: string) => t.split("\n").map((l) => renderMarks(l, { block: false })).join("<br>");
-  const comments = cs.map((x) => `<li data-id="${x.id}"><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${lines(x.body)}</p></li>`).join("\n");
+  const comments = cs.map((x) => `<li data-id="${x.id}"><b>${esc(x.name)}</b> <span class="wmeta">${dayOf(x.created_at)}</span><p>${lines(hideContacts(x.body))}</p></li>`).join("\n");
   const plainTitle = plainMarks(c.title);
   // The same piece in another language: the original this one translates, and translations of this one.
   const { results: tr } = await env.DB.prepare(
@@ -702,7 +703,7 @@ ${pieces ? `<section class="wsec" aria-labelledby="h-pieces"><h2 id="h-pieces">L
 <main class="gl wl" data-slug="${esc(c.slug)}">
 ${rails({ name: c.wname, slug: c.wslug, honorific, avatar: av ? "/" + av : null, pieces, reads: c.reads, cc: licence === "CC-BY-4.0" })}
 <div class="wpiece"><p class="wmeta">${esc(kindText(c.kind))} · ${esc(LANG_LABEL[lang] ?? lang)} · by <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a> · ${dayOf(c.published_at)}${editedAt ? ` · Edited ${dayOf(editedAt)}` : ""} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
-${mirror}<div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(c.body, { block: true })}</div>
+${mirror}<div class="wbody" lang="${lang === "pck" ? "pck" : lang === "en" ? "en" : "und"}">${renderMarks(hideContacts(c.body), { block: true })}</div>
 <p class="wlicence">${licenceLine}</p></div>
 <section class="wcomments"><h2>Comments</h2>
 <ul>${comments || ""}</ul>${cs.length ? "" : '<p class="wempty">No comments yet.</p>'}

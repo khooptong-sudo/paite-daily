@@ -4,6 +4,7 @@ import { FOOTER } from "./footer";
 import { cap, cleanText, isId } from "./text";
 import { json, type Env } from "./types";
 import { dtop } from "./dtop";
+import { hideContacts } from "./privacy";
 
 export type Kind = "proverb" | "idiom";
 export type Direction = "pai2en" | "en2pai";
@@ -57,7 +58,7 @@ export const proverbsJson = (xs: Proverb[]) =>
     {
       entries: [...xs]
         .sort((a, b) => lead(a).localeCompare(lead(b)))
-        .map(({ id, answers, ...e }) => e),
+        .map(({ id, answers, ...e }) => ({ ...e, explainer: e.explainer && hideContacts(e.explainer), explainer_en: e.explainer_en && hideContacts(e.explainer_en) })),
     },
     null,
     2,
@@ -232,8 +233,8 @@ function item(p: Proverb): string {
   const credit = [p.by ? `Added by ${esc(p.by)}` : "", p.reviewed_by ? `Reviewed by ${esc(p.reviewed_by)}` : ""].filter(Boolean).join(" · ");
   const creditLine = credit ? `<p class="n by">${credit}</p>` : "";
   return `<li id="p-${p.id}" data-st="${collecting ? "open" : "live"}" data-dir="${p.entered_from}" data-q="${esc(q)}"><details open><summary><b class="w">${esc(first ?? "")}</b> ${other}${tag(p.kind)}</summary>${
-    p.explainer ? `<p class="n">${esc(p.explainer)}</p>` : ""
-  }${p.explainer_en ? `<p class="n en">${esc(p.explainer_en)}</p>` : ""}${count}${creditLine}${collecting ? form(p) : ""}</details></li>`;
+    p.explainer ? `<p class="n">${esc(hideContacts(p.explainer))}</p>` : ""
+  }${p.explainer_en ? `<p class="n en">${esc(hideContacts(p.explainer_en))}</p>` : ""}${count}${creditLine}${collecting ? form(p) : ""}</details></li>`;
 }
 
 export function renderProverbs(xs: Proverb[], siteKey = "", sid = 0): string {

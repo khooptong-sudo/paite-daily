@@ -1,4 +1,5 @@
 import type { Env } from "./types";
+import { hideContacts } from "./privacy";
 
 /**
  * The owner's other collections in the open dataset, next to the sentence pairs (src/export.ts):
@@ -108,7 +109,7 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
     ordinal: c.ordinal,
     locator: c.locator,
     language: s.language,
-    text: c.text,
+    text: hideContacts(c.text),
     licence: LICENCE,
     credit: creditLine(s.title, s.author, s.year),
   })));
@@ -138,7 +139,7 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
     ordinal: c.ordinal,
     locator: c.locator,
     language: b.language,
-    text: c.text,
+    text: hideContacts(c.text),
     licence: LICENCE,
     credit: creditLine(b.title, b.author, b.year),
   })));
@@ -160,7 +161,7 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
 }
 
 const proverbs_ = (data: CollectionsData) => (data.proverbs ?? []).map((p) => ({
-  id: `proverb:${p.id}`, kind: p.kind, paite: p.paite, english: p.english, explainer: p.explainer, explainer_en: p.explainer_en,
+  id: `proverb:${p.id}`, kind: p.kind, paite: hideContacts(p.paite), english: hideContacts(p.english), explainer: p.explainer && hideContacts(p.explainer), explainer_en: p.explainer_en && hideContacts(p.explainer_en),
   licence: LICENCE, credit: "Paite Open Language Data via Paite Daily (paite.lamkalabs.com), CC BY 4.0",
 }));
 const links_ = (data: CollectionsData) => (data.links ?? []).map((l) => ({
