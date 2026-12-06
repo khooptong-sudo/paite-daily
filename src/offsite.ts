@@ -1,0 +1,90 @@
+import { AwsClient } from "aws4fetch";
+import type { Env } from "./types";
+const MAX_OBJECTS = 150;
+const MAX_BYTES = 400 * 1024 * 1024;
+const KEEP_MS = 30 * 86400000;
+type OffsiteResult = { dumps: number; files: number; bytes: number; remaining: number; deleted: number };
+/**
+ * Nightly copy of the D1 dumps and every R2 file to Backblaze B2, so losing Cloudflare does not lose the data.
+ * Returns null (nothing happens) until all five B2 settings are set. Deleting in R2 never deletes in B2.
+ */
+export async function runOffsite(env: Env, now: number, fetcher: typeof fetch = fetch): Promise<OffsiteResult | null> {
+  const { B2_KEY_ID, B2_APP_KEY, B2_ENDPOINT, B2_BUCKET, B2_REGION } = env;
+  if (!B2_KEY_ID || !B2_APP_KEY || !B2_ENDPOINT || !B2_BUCKET || !B2_REGION) return null;
+  const aws = new AwsClient({ accessKeyId: B2_KEY_ID, secretAccessKey: B2_APP_KEY, service: "s3", region: B2_REGION });
+  const base = `${B2_ENDPOINT.replace(/\/$/, "")}/${B2_BUCKET}`;
+  // R2 keys can hold spaces or non-ASCII letters: encode each part of the path, never the slashes or the query.
+  const enc = (path: string) => path.startsWith("?") ? path : path.split("/").map(encodeURIComponent).join("/");
+  const unxml = (t: string) => t.replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[e]!);
+  const call = async (method: string, path: string, init: RequestInit = {}): Promise<Response> => {
+    const res = await fetcher(await aws.sign(`${base}/${enc(path)}`, { method, ...init }));
+    if (!res.ok) throw new Error(`B2 ${method} failed ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    return res;
+  };
+  const put = async (path: string, o: R2ObjectBody) => {
+    const headers = { "content-type": o.httpMetadata?.contentType || "application/octet-stream", "x-amz-content-sha256": "UNSIGNED-PAYLOAD" };
+    await call("PUT", path, { headers, body: o.body.pipeThrough(new FixedLengthStream(o.size)) });
+  };
+  const r: OffsiteResult = { dumps: 0, files: 0, bytes: 0, remaining: 0, deleted: 0 };
+  const day = new Date(now).toISOString().slice(0, 10);
+
+  for (const [bucket, dir] of [[env.AUDIO, "db"], [env.WIKI_FILES, "wiki"]] as const) {
+    const names: string[] = [];
+    for (let cursor: string | undefined; ;) {
+      const page = await bucket.list({ prefix: "backups/", cursor });
+      names.push(...page.objects.map((x) => x.key));
+      if (!page.truncated) break;
+      cursor = page.cursor;
+    }
+    const src = names.includes(`backups/${day}.json.gz`) ? `backups/${day}.json.gz` : names.sort().pop();
+    if (!src) continue;
+    const o = await bucket.get(src);
+    if (!o) continue;
+    const dest = `${dir}/${src.slice("backups/".length)}`;
+    const head = await fetcher(await aws.sign(`${base}/${enc(dest)}`, { method: "HEAD" }));
+    if (head.ok && Number(head.headers.get("content-length")) === o.size) { await o.body.cancel(); continue; }
+    await put(dest, o);
+    r.dumps++;
+    r.bytes += o.size;
+  }
+
+  const bytesAtFiles = r.bytes;
+  for (const [bucket, name] of [[env.AUDIO, "audio"], [env.WIKI_FILES, "wiki"]] as const) {
+    const done = new Map((await env.DB.prepare("SELECT key, etag FROM offsite_copies WHERE bucket = ?1").bind(name).all<{ key: string; etag: string }>()).results.map((x) => [x.key, x.etag]));
+    for (let cursor: string | undefined; ;) {
+      const page = await bucket.list({ cursor });
+      for (const x of page.objects) {
+        if (x.key.startsWith("backups/") || done.get(x.key) === x.etag) continue;
+        if (r.files >= MAX_OBJECTS || (r.bytes - bytesAtFiles + x.size > MAX_BYTES && r.files > 0)) { r.remaining++; continue; }
+        const o = await bucket.get(x.key);
+        if (!o) continue;
+        await put(`files/${name}/${x.key}`, o);
+        await env.DB.prepare("INSERT INTO offsite_copies (bucket, key, etag, size, copied_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (bucket, key) DO UPDATE SET etag = ?3, size = ?4, copied_at = ?5")
+          .bind(name, x.key, o.etag, o.size, now).run();
+        r.files++;
+        r.bytes += o.size;
+      }
+      if (!page.truncated) break;
+      cursor = page.cursor;
+    }
+  }
+
+  // Keep every dump from the last 30 days and the one dated the 1st of each month forever.
+  for (const dir of ["db", "wiki"]) {
+    for (let token: string | undefined; ;) {
+      const q = `list-type=2&prefix=${dir}/${token ? `&continuation-token=${encodeURIComponent(token)}` : ""}`;
+      const xml = await (await call("GET", `?${q}`)).text();
+      for (const [, raw] of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) {
+        const key = unxml(raw);
+        const m = /(\d{4}-\d{2}-\d{2})\.json\.gz$/.exec(key);
+        if (!m || m[1].endsWith("-01") || Date.parse(m[1]) >= Date.parse(day) - KEEP_MS) continue;
+        await call("DELETE", key);
+        r.deleted++;
+      }
+      const next = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml)?.[1];
+      token = next && unxml(next);
+      if (!token) break;
+    }
+  }
+  return r;
+}

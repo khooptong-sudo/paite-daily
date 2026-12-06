@@ -13,13 +13,16 @@
   "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "paite-daily-audio" }, { "binding": "WIKI_FILES", "bucket_name": "paite-wiki-raw" }],
   "send_email": [{ "name": "ALERT_EMAIL", "allowed_sender_addresses": ["alerts@alerts.lamkalabs.com"] }],
   "routes": [{ "pattern": "paite.lamkalabs.com", "custom_domain": true }],
-  "triggers": { "crons": ["0 3 * * *", "*/15 * * * *", "0 2 * * *"] },
+  "triggers": { "crons": ["0 3 * * *", "*/15 * * * *", "0 2 * * *", "30 3 * * *"] },
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAFWPYZ0Pau14Cq6s",
     "OWNER_NAME": "Min Khooptong",
     "CORPUS_REPO":"khooptong-sudo/paite-open-language-data",
     "CORPUS_BRANCH": "master",
     "COMMUNITY_GOAL": "1000",
-    "WIKI_PUBLIC": "1"
+    "WIKI_PUBLIC": "1",
+    "B2_ENDPOINT": "https://s3.ca-east-006.backblazeb2.com",
+    "B2_BUCKET": "paite-daily-backup",
+    "B2_REGION": "ca-east-006"
   }
 }

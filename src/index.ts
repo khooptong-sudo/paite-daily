@@ -2,6 +2,7 @@ import { renderAbout } from "./about";
 import { aiProviderName } from "./ai";
 import { verifyReviewer } from "./login";
 import { logged, runNightly } from "./export";
+import { runOffsite } from "./offsite";
 import { runPrereview } from "./prereview";
 import { lockedRefill } from "./refill";
 import { queueWanted } from "./wants";
@@ -148,6 +149,7 @@ export default {
     ctx.waitUntil(
       c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now())))
       : c.cron === "0 2 * * *" ? logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))
+      : c.cron === "30 3 * * *" ? logged(env, "offsite", () => runOffsite(env, Date.now()))
       : runNightly(env, fetch));
   },
 } satisfies ExportedHandler<Env>;

@@ -1,0 +1,103 @@
+import { env } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
+import { logged } from "../src/export";
+import { runOffsite } from "../src/offsite";
+
+const NOW = Date.UTC(2026, 11, 7, 3, 30);
+const CFG = { B2_KEY_ID: "KEYID123", B2_APP_KEY: "SECRETAPPKEY456", B2_ENDPOINT: "https://s3.example.test", B2_BUCKET: "bk", B2_REGION: "us-east-005" };
+const cfg = () => ({ ...env, ...CFG }) as typeof env;
+
+// A tiny fake B2: stores PUT sizes, answers HEAD, lists a prefix and deletes, recording every request.
+function fakeB2(initial: Record<string, number> = {}, failWith?: number) {
+  const store = new Map(Object.entries(initial));
+  const seen: Request[] = [];
+  const fetcher = (async (input: Request) => {
+    const req = input as Request;
+    seen.push(req.clone());
+    if (failWith) return new Response("<Error>denied</Error>", { status: failWith });
+    const u = new URL(req.url);
+    const key = decodeURIComponent(u.pathname.replace(/^\/bk\/?/, ""));
+    if (req.method === "PUT") { store.set(key, (await req.arrayBuffer()).byteLength); return new Response(null, { status: 200 }); }
+    if (req.method === "DELETE") { store.delete(key); return new Response(null, { status: 204 }); }
+    if (req.method === "HEAD") return store.has(key) ? new Response(null, { status: 200, headers: { "content-length": String(store.get(key)) } }) : new Response(null, { status: 404 });
+    const prefix = u.searchParams.get("prefix") ?? "";
+    const keys = [...store.keys()].filter((k) => k.startsWith(prefix));
+    return new Response(`<ListBucketResult>${keys.map((k) => `<Contents><Key>${k.replace(/&/g, "&amp;")}</Key></Contents>`).join("")}</ListBucketResult>`);
+  }) as unknown as typeof fetch;
+  return { store, seen, fetcher };
+}
+const clearBucket = async (b: R2Bucket) => { for (const o of (await b.list()).objects) await b.delete(o.key); };
+
+beforeEach(async () => {
+  await clearBucket(env.AUDIO);
+  await clearBucket(env.WIKI_FILES);
+  await env.DB.prepare("DELETE FROM offsite_copies").run();
+  await env.AUDIO.put("backups/2026-12-07.json.gz", "dbdump");
+  await env.WIKI_FILES.put("backups/2026-12-06.json.gz", "wikidump-older");
+});
+
+describe("off-site backup", () => {
+  it("does nothing without config", async () => {
+    const b2 = fakeB2();
+    expect(await runOffsite(env, NOW, b2.fetcher)).toBeNull();
+    expect(await runOffsite({ ...cfg(), B2_BUCKET: "" } as typeof env, NOW, b2.fetcher)).toBeNull();
+    expect(b2.seen).toHaveLength(0);
+  });
+  it("copies dumps and files once, again only when the etag changes", async () => {
+    await env.AUDIO.put("clip.mp3", "audio-bytes");
+    await env.WIKI_FILES.put("books/a.pdf", "pdf");
+    const b2 = fakeB2();
+    const r = await runOffsite(cfg(), NOW, b2.fetcher);
+    expect(r).toMatchObject({ dumps: 2, files: 2, remaining: 0, deleted: 0 });
+    expect([...b2.store.keys()].sort()).toEqual(["db/2026-12-07.json.gz", "files/audio/clip.mp3", "files/wiki/books/a.pdf", "wiki/2026-12-06.json.gz"]);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM offsite_copies").first<{ n: number }>())!.n).toBe(2);
+    const again = await runOffsite(cfg(), NOW, b2.fetcher);
+    expect(again).toMatchObject({ dumps: 0, files: 0 });
+    await env.AUDIO.put("clip.mp3", "changed-bytes!");
+    expect(await runOffsite(cfg(), NOW, b2.fetcher)).toMatchObject({ dumps: 0, files: 1 });
+    expect(b2.store.get("files/audio/clip.mp3")).toBe(14);
+  });
+  it("copies at most 150 objects a night and reports the rest", async () => {
+    for (let i = 0; i < 160; i++) await env.AUDIO.put(`f/${String(i).padStart(3, "0")}`, "x");
+    const b2 = fakeB2();
+    expect(await runOffsite(cfg(), NOW, b2.fetcher)).toMatchObject({ files: 150, remaining: 10 });
+    expect(await runOffsite(cfg(), NOW, b2.fetcher)).toMatchObject({ files: 10, remaining: 0 });
+  });
+  it("keeps 30 days of dumps and every dump dated the 1st", async () => {
+    const old = ["2026-10-01", "2026-10-15", "2026-11-06", "2026-11-07", "2026-11-20"];
+    const b2 = fakeB2(Object.fromEntries(old.flatMap((d) => [[`db/${d}.json.gz`, 1], [`wiki/${d}.json.gz`, 1]])));
+    const r = await runOffsite(cfg(), NOW, b2.fetcher);
+    expect(r!.deleted).toBe(4); // 10-15 and 11-06 in each folder
+    expect(b2.store.has("db/2026-10-15.json.gz")).toBe(false);
+    expect(b2.store.has("wiki/2026-11-06.json.gz")).toBe(false);
+    for (const d of ["2026-10-01", "2026-11-07", "2026-11-20"]) expect(b2.store.has(`db/${d}.json.gz`)).toBe(true);
+  });
+  it("encodes keys with spaces and & in URLs, and reads escaped keys back from listings", async () => {
+    await env.WIKI_FILES.put("originals/Mualpi Khua & Ah.pdf", "pdf");
+    const b2 = fakeB2({ "db/2026-10-02 & x.json.gz": 1 });
+    const r = await runOffsite(cfg(), NOW, b2.fetcher);
+    expect(b2.store.has("files/wiki/originals/Mualpi Khua & Ah.pdf")).toBe(true);
+    expect(b2.seen.some((q) => q.url.includes("Mualpi%20Khua%20%26%20Ah.pdf"))).toBe(true);
+    expect(b2.store.has("db/2026-10-02 & x.json.gz")).toBe(true); // not a dated dump name, so never deleted
+    expect(r!.files).toBe(1);
+  });
+  it("signs requests with path-style URLs", async () => {
+    const b2 = fakeB2();
+    await runOffsite(cfg(), NOW, b2.fetcher);
+    expect(b2.seen.length).toBeGreaterThan(0);
+    for (const q of b2.seen) {
+      expect(q.headers.get("authorization")).toMatch(/^AWS4-HMAC-SHA256/);
+      expect(q.url.startsWith("https://s3.example.test/bk/")).toBe(true);
+    }
+  });
+  it("throws on a 403 without leaking the secret, and logged records the failure", async () => {
+    const b2 = fakeB2({}, 403);
+    const err = await runOffsite(cfg(), NOW, b2.fetcher).catch((e) => String(e));
+    expect(err).toContain("403");
+    expect(err).not.toContain("SECRETAPPKEY456");
+    expect(err).not.toContain("KEYID123");
+    await logged(cfg(), "offsite", () => runOffsite(cfg(), NOW, b2.fetcher));
+    const row = await env.DB.prepare("SELECT ok FROM job_runs WHERE job = 'offsite' ORDER BY id DESC").first<{ ok: number }>();
+    expect(row!.ok).toBe(0);
+  });
+});

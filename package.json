@@ -27,5 +27,8 @@
     "vite": "8.4.0",
     "vitest": "^4.1.11",
     "wrangler": "^4.150.0"
+  },
+  "dependencies": {
+    "aws4fetch": "1.0.20"
   }
 }

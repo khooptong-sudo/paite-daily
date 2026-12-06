@@ -5,6 +5,12 @@ export interface Env {
   TURNSTILE_SECRET: string;
   SESSION_SECRET: string;
   GITHUB_TOKEN: string;
+  /** Backblaze B2 off-site copies; the job does nothing until all five are set. */
+  B2_KEY_ID?: string;
+  B2_APP_KEY?: string;
+  B2_ENDPOINT?: string;
+  B2_BUCKET?: string;
+  B2_REGION?: string;
   TURNSTILE_SITE_KEY: string;
   REVIEWERS: string;
   OWNER_EMAIL: string;
