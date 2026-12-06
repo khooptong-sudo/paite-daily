@@ -6,6 +6,7 @@ import { getGlossary } from "./glossary";
 import { bump, buildLexicon, expandTerms, fold, normSpan, paiteSlip, words, type Cited, type Lexicon } from "./kbask";
 import { hybridSearch } from "./kbvec";
 import { plainMarks, renderMarks } from "./marks";
+import { pwId, maskPhones } from "./pwid";
 import { cleanText, isId } from "./text";
 import type { Env } from "./types";
 import { dtop } from "./dtop";
@@ -111,19 +112,24 @@ export async function listArticles(env: Env): Promise<ArticleRow[]> {
   });
 }
 
-export async function getArticle(env: Env, id: number): Promise<(ArticleRow & { blocks: Block[]; sources: Cited[]; revs: { id: number; author: string; note: string | null; at: number }[] }) | null> {
+type CitedSrc = Cited & { source: number };
+async function sourcesFor(env: Env, cited: [number, string][]): Promise<CitedSrc[]> {
+  const byId = new Map<number, CitedSrc>();
+  if (cited.length) {
+    const { results } = await env.WIKI.prepare(`SELECT c.id AS chunk, s.id AS source, s.title, s.url, c.locator, s.kind FROM kb_chunks c JOIN kb_sources s ON s.id = c.source_id WHERE c.id IN (${marks(cited)})`)
+      .bind(...cited.map((c) => c[0])).all<CitedSrc>();
+    for (const r of results) byId.set(r.chunk, r);
+  }
+  return cited.map(([c]) => byId.get(c)).filter((x): x is CitedSrc => !!x);
+}
+
+export async function getArticle(env: Env, id: number): Promise<(ArticleRow & { blocks: Block[]; sources: CitedSrc[]; revs: { id: number; author: string; note: string | null; at: number }[] }) | null> {
   const a = await env.WIKI.prepare("SELECT * FROM kb_articles WHERE id = ?1").bind(id).first<Raw>();
   if (!a) return null;
   const rev = await currentRev(env, a);
   const cited: [number, string][] = rev ? JSON.parse(rev.cited) : [];
-  const byId = new Map<number, Cited>();
-  if (cited.length) {
-    const { results } = await env.WIKI.prepare(`SELECT c.id AS chunk, s.title, s.url, c.locator, s.kind FROM kb_chunks c JOIN kb_sources s ON s.id = c.source_id WHERE c.id IN (${marks(cited)})`)
-      .bind(...cited.map((c) => c[0])).all<Cited>();
-    for (const r of results) byId.set(r.chunk, r);
-  }
   const revs = await env.WIKI.prepare("SELECT id, author, note, created_at AS at FROM kb_article_revs WHERE article_id = ?1 ORDER BY id DESC").bind(id).all<{ id: number; author: string; note: string | null; at: number }>();
-  return { ...(await row(env, a, rev)), blocks: rev ? JSON.parse(rev.body) : [], sources: cited.map(([c]) => byId.get(c)).filter((x): x is Cited => !!x), revs: revs.results };
+  return { ...(await row(env, a, rev)), blocks: rev ? JSON.parse(rev.body) : [], sources: await sourcesFor(env, cited), revs: revs.results };
 }
 
 type Fail = { error: string; reason?: string };
@@ -206,6 +212,7 @@ export async function setStatus(env: Env, id: unknown, action: "submit" | "publi
     sql = `UPDATE kb_articles SET status = '${to}', updated_at = ?2 WHERE id = ?1`;
   }
   await env.WIKI.prepare(sql).bind(...args).run();
+  if (action === "publish") await env.WIKI.prepare("UPDATE kb_article_revs SET published_at = ?2 WHERE id = ?1 AND published_at IS NULL").bind(a.rev_id, now).run();
   return { ok: true };
 }
 
@@ -232,6 +239,13 @@ const STYLE = `<style>
 .wiki .waskbox h2{margin-bottom:.2rem}
 .wiki #wans:empty{display:none}
 .wiki .wtry{margin-top:.6rem}
+.wiki .cite{margin-top:1rem;font-size:.9rem}
+.wiki .cite summary{cursor:pointer}
+.wiki .cite pre{white-space:pre-wrap;word-break:break-word;margin:.4rem 0;padding:.5rem .7rem;border:1px solid var(--line);font:inherit;font-size:.85rem}
+.wiki .cite h3{font-size:.8rem;margin:.8rem 0 0}
+.wiki .oldver{padding:.5rem 1rem;border:1px solid var(--line);margin:0 0 1rem}
+.wiki dt{font-weight:600;margin-top:.5rem}
+.wiki dd{margin:0}
 </style>`;
 
 function shell(title: string, desc: string, canon: string, body: string): string {
@@ -278,31 +292,134 @@ function renderTextBlock(text: string, sups: string): string {
   return h.endsWith("</p>") ? h.slice(0, -4) + sups + "</p>" : h + (sups ? `<p>${sups}</p>` : "");
 }
 
-export async function renderArticlePage(env: Env, slug: string): Promise<string | null> {
-  const a = await env.WIKI.prepare("SELECT id FROM kb_articles WHERE slug = ?1 AND status = 'published'").bind(slug).first<{ id: number }>();
-  const art = a ? await getArticle(env, a.id) : null;
-  if (!art || art.stale) return null;
-  const sources = art.sources;
+const SITE = "https://paite.lamkalabs.com";
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const longDate = (t: number) => { const d = new Date(t); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; };
+const bibEsc = (s: string) => s.replace(/[{}\\&%$#_]/g, (c) => "\\" + c);
+
+function citeBox(art: { id: number; title: string }, revId: number, publishedAt: number, now: number): string {
+  const id = pwId("A", art.id);
+  const v = `${SITE}/wiki/v/${revId}`;
+  const title = plainMarks(art.title);
+  const pub = new Date(publishedAt);
+  const apa = `Paite Wiki contributors. (${pub.getUTCFullYear()}, ${MONTHS[pub.getUTCMonth()]} ${pub.getUTCDate()}). ${title}. Paite Wiki. Retrieved ${longDate(now)}, from ${v}`;
+  const chi = `Paite Wiki contributors. "${title}." Paite Wiki. Published ${longDate(publishedAt)}. Accessed ${longDate(now)}. ${v}.`;
+  const bib = `@misc{paitewiki-a${id.slice(5)}-v${revId}, author = {{Paite Wiki contributors}}, title = {${bibEsc(title)}}, howpublished = {Paite Wiki}, year = {${pub.getUTCFullYear()}}, month = {${MONTHS[pub.getUTCMonth()].slice(0, 3).toLowerCase()}}, note = {${id}, version ${revId}. Accessed ${new Date(now).toISOString().slice(0, 10)}}, url = {${v}}}`;
+  const pre = (label: string, t: string) => `<h3>${label}</h3><pre>${esc(t)}</pre><button type="button" class="copy">Copy</button>`;
+  return `<details class="cite"><summary>Cite this page</summary>
+<dl><dt>Permanent ID</dt><dd>${id}</dd><dt>Permanent link</dt><dd><a href="/wiki/id/${id}">${SITE}/wiki/id/${id}</a></dd><dt>This version</dt><dd><a href="/wiki/v/${revId}">${v}</a></dd><dt>Published</dt><dd>${longDate(publishedAt)}</dd></dl>
+${pre("APA", apa)}
+${pre("Chicago", chi)}
+${pre("BibTeX", bib)}
+</details>
+<script>document.querySelectorAll(".cite .copy").forEach(function(x){if(!navigator.clipboard){x.remove();return}x.addEventListener("click",function(){navigator.clipboard.writeText(x.previousElementSibling.textContent);x.textContent="Copied"})})</script>`;
+}
+
+async function versionsBox(env: Env, articleId: number, currentId: number | null): Promise<string> {
+  const { results } = await env.WIKI.prepare("SELECT id, published_at AS at FROM kb_article_revs WHERE article_id = ?1 AND published_at IS NOT NULL ORDER BY id DESC").bind(articleId).all<{ id: number; at: number }>();
+  if (!results.length) return "";
+  return `<details class="cite"><summary>Versions</summary>
+<ul>
+${results.map((r) => `<li><a href="/wiki/v/${r.id}">${longDate(r.at)}</a>${r.id === currentId ? " (current)" : ""}</li>`).join("\n")}
+</ul>
+</details>`;
+}
+
+async function renderRev(env: Env, art: { id: number; slug: string; title: string }, rev: { id: number; blocks: Block[]; sources: CitedSrc[]; publishedAt: number }, currentId: number | null, now: number): Promise<string> {
+  const sources = rev.sources;
   const num = new Map(sources.map((s, i) => [s.chunk, i + 1]));
   const sup = (id: number) => num.has(id) ? `<sup><a href="#s-${num.get(id)}">${num.get(id)}</a></sup>` : "";
-  const blocks = art.blocks.map((b) =>
+  const blocks = rev.blocks.map((b) =>
     b.type === "heading" ? `<h2>${renderMarks(b.text, { block: false })}</h2>`
     : b.type === "text" ? renderTextBlock(b.text, b.cites.map(sup).join(""))
     : `<blockquote lang="pck">${renderMarks(b.text, { block: false })}${sup(b.chunk)}</blockquote>`).join("\n");
   const list = sources.map((s, i) => {
     const t = safeUrl(s.url) ? `<a href="${esc(s.url)}"${s.url.startsWith("/") ? "" : ' rel="noopener"'}>${esc(s.title)}</a>` : esc(s.title);
-    return `<li id="s-${i + 1}">${t}${s.locator ? ` · ${esc(s.locator)}` : ""}</li>`;
+    return `<li id="s-${i + 1}">${t}${s.locator ? ` · ${esc(s.locator)}` : ""} · <a href="/wiki/source/${pwId("S", s.source)}#p-${s.chunk}">passage ${pwId("P", s.chunk)}</a></li>`;
   }).join("\n");
+  const old = rev.id !== currentId;
+  const banner = old ? `<p class="oldver">This is an older version of this page, published ${longDate(rev.publishedAt)}. <a href="/wiki/${esc(art.slug)}">See the current version</a>.</p>\n` : "";
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/wiki"><span aria-hidden="true">&larr;</span> Paite Wiki</a></div><p class="kicker">Paite Wiki</p><h1>${renderMarks(art.title, { block: false })}</h1></header>
 <main class="gl wiki">
-${blocks}
+${banner}${blocks}
 ${sources.length ? `<h2>Sources</h2>
 <ol>
 ${list}
 </ol>
 ` : ""}<p class="note">${sources.length ? "" : "Reviewed and Approved by Paite Wiki. "}This article is available under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>. <a href="/wiki/how">How the Paite Wiki works</a></p>
+${citeBox(art, rev.id, rev.publishedAt, now)}
+${await versionsBox(env, art.id, currentId)}
 </main>`;
-  return shell(`${art.title} · Paite Wiki`, `${art.title}: an article from the Paite Wiki.`, `https://paite.lamkalabs.com/wiki/${art.slug}`, body);
+  const page = shell(`${art.title} · Paite Wiki`, `${art.title}: an article from the Paite Wiki.`, `${SITE}/wiki/${art.slug}`, body);
+  return old ? page.replace("</head>", '<meta name="robots" content="noindex">\n</head>') : page;
+}
+
+export async function renderArticlePage(env: Env, slug: string, now = Date.now()): Promise<string | null> {
+  const a = await env.WIKI.prepare("SELECT a.id, a.rev_id, r.published_at AS at FROM kb_articles a JOIN kb_article_revs r ON r.id = a.rev_id WHERE a.slug = ?1 AND a.status = 'published'").bind(slug).first<{ id: number; rev_id: number; at: number | null }>();
+  const art = a ? await getArticle(env, a.id) : null;
+  if (!a || !art || art.stale) return null;
+  return renderRev(env, art, { id: a.rev_id, blocks: art.blocks, sources: art.sources, publishedAt: a.at ?? art.publishedAt ?? now }, a.rev_id, now);
+}
+
+/** A published version of an article: the page, a redirect target when it is the current version, or null (404). */
+export async function renderVersionPage(env: Env, revId: number, now = Date.now()): Promise<string | { to: string } | null> {
+  const r = await env.WIKI.prepare("SELECT r.id, r.body, r.cited, r.published_at AS at, a.id AS aid, a.slug, a.title, a.rev_id FROM kb_article_revs r JOIN kb_articles a ON a.id = r.article_id WHERE r.id = ?1 AND r.published_at IS NOT NULL AND a.status = 'published'")
+    .bind(revId).first<{ id: number; body: string; cited: string; at: number; aid: number; slug: string; title: string; rev_id: number | null }>();
+  if (!r) return null;
+  if (r.id === r.rev_id) return { to: `/wiki/${r.slug}` };
+  const cited: [number, string][] = JSON.parse(r.cited);
+  if (!(await citedValid(env, cited))) return null;
+  return renderRev(env, { id: r.aid, slug: r.slug, title: r.title }, { id: r.id, blocks: JSON.parse(r.body), sources: await sourcesFor(env, cited), publishedAt: r.at }, r.rev_id, now);
+}
+
+/** Where a PW-… id lives, or null when it does not exist or is not public. */
+export async function resolvePwId(env: Env, kind: "A" | "S" | "P", n: number): Promise<string | null> {
+  if (kind === "A") {
+    const a = await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE id = ?1 AND status = 'published'").bind(n).first<{ slug: string }>();
+    return a ? `/wiki/${a.slug}` : null;
+  }
+  if (kind === "S") return `/wiki/source/${pwId("S", n)}`;
+  const c = await env.WIKI.prepare("SELECT c.source_id AS s FROM kb_chunks c JOIN kb_sources s ON s.id = c.source_id WHERE c.id = ?1 AND s.status = 'approved'").bind(n).first<{ s: number }>();
+  return c ? `/wiki/source/${pwId("S", c.s)}?p=${n}#p-${n}` : null;
+}
+
+const RIGHTS: Record<string, string> = { open: "Open to share", permission: "Used with permission", "quote-only": "Short quotes only", "index-only": "Listed only" };
+
+export async function renderSourcePage(env: Env, id: number, p: string | null): Promise<string | null> {
+  const s = await env.WIKI.prepare("SELECT id, kind, title, author, publisher, year, url, language, rights FROM kb_sources WHERE id = ?1 AND status = 'approved'").bind(id)
+    .first<{ id: number; kind: string; title: string; author: string | null; publisher: string | null; year: string | null; url: string | null; language: string; rights: string }>();
+  if (!s) return null;
+  const { results: arts } = await env.WIKI.prepare("SELECT a.slug, a.title, r.cited FROM kb_articles a JOIN kb_article_revs r ON r.id = a.rev_id WHERE a.status = 'published'").all<{ slug: string; title: string; cited: string }>();
+  const by = new Map<number, { slug: string; title: string }[]>();
+  for (const a of arts) for (const [c] of JSON.parse(a.cited) as [number, string][]) by.set(c, [...(by.get(c) ?? []), a]);
+  const want = new Set(by.keys());
+  if (p && /^\d{1,15}$/.test(p)) want.add(Number(p));
+  const ids = [...want];
+  const rows: { id: number; ordinal: number; locator: string | null; text: string }[] = [];
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const { results } = await env.WIKI.prepare(`SELECT id, ordinal, locator, text FROM kb_chunks WHERE source_id = ?1 AND id IN (${part.map((_, k) => `?${k + 2}`).join(",")})`).bind(id, ...part).all<{ id: number; ordinal: number; locator: string | null; text: string }>();
+    rows.push(...results);
+  }
+  rows.sort((x, y) => x.ordinal - y.ordinal || x.id - y.id);
+  const total = (await env.WIKI.prepare("SELECT COUNT(*) AS n FROM kb_chunks WHERE source_id = ?1").bind(id).first<{ n: number }>())!.n;
+  const showText = s.rights === "open" || s.rights === "permission";
+  const li = rows.map((c) => {
+    const cit = (by.get(c.id) ?? []).map((a) => `<a href="/wiki/${esc(a.slug)}">${renderMarks(a.title, { block: false })}</a>`).join(", ");
+    return `<li id="p-${c.id}">${c.locator ? `${esc(c.locator)} · ` : ""}${pwId("P", c.id)}${cit ? ` · cited in ${cit}` : ""}${showText ? `<blockquote>${renderMarks(maskPhones(c.text), { block: false })}</blockquote>` : ""}</li>`;
+  }).join("\n");
+  const sid = pwId("S", s.id);
+  const row = (k: string, v: string | null) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/wiki"><span aria-hidden="true">&larr;</span> Paite Wiki</a></div><p class="kicker">Paite Wiki source</p><h1>${esc(s.title)}</h1></header>
+<main class="gl wiki">
+<dl>${row("Permanent ID", sid)}${row("Kind", esc(s.kind))}${row("Author", s.author && esc(s.author))}${row("Publisher", s.publisher && esc(s.publisher))}${row("Year", s.year && esc(s.year))}${row("Language", esc(({ pck: "Paite", en: "English", mixed: "Paite and English" } as Record<string, string>)[s.language] ?? s.language))}${row("Rights", RIGHTS[s.rights] ?? "")}${safeUrl(s.url) ? row("Link", `<a href="${esc(s.url)}"${s.url.startsWith("/") ? "" : ' rel="noopener"'}>${esc(s.url)}</a>`) : ""}</dl>
+${rows.length ? `<h2>Passages cited in the Paite Wiki</h2>
+<ul>
+${li}
+</ul>
+` : ""}<p class="note">This source has ${total} ${total === 1 ? "passage" : "passages"} in the Paite Wiki.</p>
+</main>`;
+  return shell(`${s.title} · Paite Wiki`, `${s.title}: a source used by the Paite Wiki.`, `${SITE}/wiki/source/${sid}`, body);
 }
 
 const WIKI_SAMPLES = [

@@ -23,7 +23,8 @@ import { getClips, renderListen } from "./listen";
 import { handleReview } from "./review";
 import { handleAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
-import { renderArticlePage, renderWikiHow, renderWikiIndex } from "./kbarticle";
+import { renderArticlePage, renderSourcePage, renderVersionPage, renderWikiHow, renderWikiIndex, resolvePwId } from "./kbarticle";
+import { parsePwId, pwId } from "./pwid";
 import { verifyTurnstile } from "./turnstile";
 import { handleWriter } from "./writer";
 import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
@@ -68,6 +69,25 @@ export function createApp(deps: Deps) {
       if (pathname.startsWith("/audio/w/") && req.method === "GET") return await publicWordAudio(env, pathname);
       if (pathname.startsWith("/audio/") && req.method === "GET") return await publicAudio(env, pathname);
       if (pathname.startsWith("/wiki/api/ingest/")) return await handleIngest(req, env, deps.now());
+      if (env.WIKI_PUBLIC === "1" && req.method === "GET" && /^\/wiki\/(v|id|source)\/[^/]+$/.test(pathname)) {
+        const kind = pathname.split("/")[2];
+        const arg = pathname.split("/")[3];
+        const html = { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" };
+        const go = (to: string | null) => to ? new Response(null, { status: 301, headers: { location: to } }) : null;
+        if (kind === "v" && /^\d{1,15}$/.test(arg)) {
+          const page = await renderVersionPage(env, Number(arg), deps.now());
+          if (typeof page === "string") return new Response(page, { headers: html });
+          if (page) return go(page.to)!;
+        } else if (kind === "id") {
+          const id = parsePwId(arg);
+          const r = id && go(await resolvePwId(env, id.kind, id.n));
+          if (r) return r;
+        } else if (kind === "source") {
+          const id = parsePwId(arg);
+          const page = id?.kind === "S" && pwId("S", id.n) === arg ? await renderSourcePage(env, id.n, new URL(req.url).searchParams.get("p")) : null;
+          if (page !== null) return new Response(page, { headers: html });
+        }
+      }
       if (env.WIKI_PUBLIC === "1" && req.method === "GET" && (pathname === "/wiki" || /^\/wiki\/[a-z0-9-]{1,80}$/.test(pathname))) {
         const page = pathname === "/wiki" ? await renderWikiIndex(env) : pathname === "/wiki/how" ? renderWikiHow() : await renderArticlePage(env, pathname.slice(6));
         if (page !== null) return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
