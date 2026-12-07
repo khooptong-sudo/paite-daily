@@ -1,9 +1,9 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Admin Â· Paite Daily</title>
+<title>Admin Ã‚Â· Paite Daily</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f5f1e8">
 <link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -14,20 +14,20 @@
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/admin/admin.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=199" defer></script>
-<link rel="stylesheet" href="/editor.css?v=199">
-<link rel="stylesheet" href="/marks.css?v=199">
-<script src="/marks.js?v=199"></script><script src="/editor.js?v=199"></script>
+<script src="/segmented.js?v=200" defer></script>
+<link rel="stylesheet" href="/editor.css?v=200">
+<link rel="stylesheet" href="/marks.css?v=200">
+<script src="/marks.js?v=200"></script><script src="/editor.js?v=200"></script>
 </head>
 <body class="blue cp">
-<header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Paite Daily</a><a class="back" href="/admin/wiki">Paite Wiki</a><button type="button" class="link-btn" id="sign-out">Sign out</button></div><h1>Admin<small id="who">Signing inâ€¦</small></h1></header>
+<header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Paite Daily</a><a class="back" href="/admin/wiki">Paite Wiki</a><button type="button" class="link-btn" id="sign-out">Sign out</button></div><h1>Admin<small id="who">Signing inÃ¢â‚¬Â¦</small></h1></header>
 <main class="adm" hidden id="dash">
   <section class="card" aria-labelledby="ai-h">
     <h2 id="ai-h">The AI That Serves the Site<small>Used for the Chat, New Sentences, Reviewer Notes, Check English and the Word List</small></h2>
     <p class="adm-state" id="ai-state"></p>
     <form id="ai-form" class="adm-form" novalidate>
       <label>Provider<select id="provider"></select></label>
-      <label>Endpoint<input id="base-url" data-editor="off" type="url" inputmode="url" maxlength="300" placeholder="https://â€¦" autocomplete="off"></label>
+      <label>Endpoint<input id="base-url" data-editor="off" type="url" inputmode="url" maxlength="300" placeholder="https://Ã¢â‚¬Â¦" autocomplete="off"></label>
       <label>Model<input id="model" data-editor="off" maxlength="120" autocomplete="off" spellcheck="false"></label>
       <label>API key<input id="key" data-editor="off" type="password" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Paste a new key"></label>
       <p class="adm-note">The key is stored encrypted and never shown again; you see only its last four characters. Leave it empty to keep the current key while you change the model.</p>
@@ -97,6 +97,6 @@
     <p class="adm-note">The AI only reads what a visitor typed and picks one verified sentence that means the same, by its number, or none. It never writes a reply: whatever it says is ignored unless it is a number from the list, and the visitor sees only the reviewed Paite from the database. Questions that are not about saying something in Paite get "not in the corpus yet", never an answer.</p>
   </section>
 </main>
-<script src="/admin/admin.js"></script>
+<script src="/admin/admin.js"></script><script src="/admin/collapse.js?v=200"></script>
 </body>
 </html>
