@@ -1,9 +1,10 @@
+import { isOwner } from "./access";
 import { CC_BY, recordConsent, TERMS, withdrawConsent } from "./consent";
 import { esc } from "./contributors";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
 import { cleanText } from "./text";
-import { json, type Env } from "./types";
+import { json, type Contributor, type Env } from "./types";
 import { slugify, type Writer } from "./writings";
 
 // La Lehkhiak (plans/041-la-lehkhiak.md): song lyrics in Paite, translated line by line by writers,
@@ -38,13 +39,13 @@ async function uniqueSlug(env: Env, title: string): Promise<string> {
   const base = slugify(title, "song");
   for (let i = 1; i < 50; i++) {
     const s = i === 1 ? base : `${base}-${i}`;
-    if (!(await env.DB.prepare("SELECT 1 FROM songs WHERE slug = ?1").bind(s).first())) return s;
+    if (s !== "translate" && !(await env.DB.prepare("SELECT 1 FROM songs WHERE slug = ?1").bind(s).first())) return s;
   }
   return `${base}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
 const COUNTS = "COUNT(l.id) AS lines, COALESCE(SUM(l.status = 'open'), 0) AS open, COALESCE(SUM(l.status = 'translated'), 0) AS translated, COALESCE(SUM(l.status = 'approved'), 0) AS approved";
-const ROUTE = /^\/(\d{1,9})(?:\/(lines|line|publish|withdraw|meta))?$/;
+const ROUTE = /^\/(\d{1,9})(?:\/(lines|line|suggestion|publish|withdraw|meta))?$/;
 
 /** Translators, under /write/api/songs. */
 export async function handleSongsWriter(env: Env, w: Writer, method: string, sub: string, b: Record<string, unknown>, now: number): Promise<Response | null> {
@@ -59,7 +60,7 @@ export async function handleSongsWriter(env: Env, w: Writer, method: string, sub
   if (!song) return json({ error: "not_found" }, 404);
   const agreed = async () => !!(await env.DB.prepare("SELECT 1 FROM consents WHERE kind = 'song_translation' AND item_id = ?1 AND withdrawn_at IS NULL").bind(String(w.id)).first());
   if (!m[2] && method === "GET") {
-    const { results } = await env.DB.prepare("SELECT l.n, l.part, l.paite, l.english, l.status, l.review_note, wr.name AS translator FROM song_lines l LEFT JOIN writers wr ON wr.id = l.translator_id WHERE l.song_id = ?1 ORDER BY l.n").bind(id).all();
+    const { results } = await env.DB.prepare("SELECT l.n, l.part, l.paite, COALESCE((SELECT q.english FROM song_suggestions q WHERE q.line_id = l.id AND q.writer_id = ?2 AND q.status = 'pending'), l.english) AS english, l.status, l.review_note, wr.name AS translator FROM song_lines l LEFT JOIN writers wr ON wr.id = l.translator_id WHERE l.song_id = ?1 ORDER BY l.n").bind(id, w.id).all();
     return json({ song, lines: results, agreed: await agreed(), terms: TERMS.songTranslation });
   }
   if (m[2] === "lines" && method === "POST") {
@@ -76,20 +77,63 @@ export async function handleSongsWriter(env: Env, w: Writer, method: string, sub
     }
     const first = !(await agreed());
     if (first && b.agree !== true) return bad("Please tick the box to agree first.", "agreement_required", 403);
-    const stmts = todo.map(([n, t]) => env.DB.prepare("UPDATE song_lines SET english = ?3, translator_id = ?4, translated_at = ?5, status = 'translated', review_note = NULL WHERE song_id = ?1 AND n = ?2 AND status IN ('open', 'translated')").bind(id, n, t, w.id, now));
+    const { stmts, saved } = await suggestionStatements(env, id, todo, { writerId: w.id, name: w.name }, now);
     if (first && stmts.length) stmts.unshift(recordConsent(env, { kind: "song_translation", itemId: w.id, who: "writer:" + w.id, whoName: w.name, licence: CC_BY, terms: TERMS.songTranslation, method: "checkbox", at: now }));
-    const out = stmts.length ? await env.DB.batch(stmts) : [];
-    const saved = out.slice(first ? 1 : 0).reduce((a, r) => a + (r.meta.changes ?? 0), 0);
+    if (stmts.length) await env.DB.batch(stmts);
     return json({ ok: true, saved, skipped: todo.length - saved });
   }
   return null;
+}
+
+/** Replace each person's pending suggestion on the lines they may still suggest for (not approved). */
+async function suggestionStatements(env: Env, songId: number, todo: [number, string][], by: { phoneId?: string; writerId?: number; name?: string | null }, now: number): Promise<{ stmts: D1PreparedStatement[]; saved: number }> {
+  const { results } = await env.DB.prepare("SELECT id, n FROM song_lines WHERE song_id = ?1 AND status <> 'approved'").bind(songId).all<{ id: number; n: number }>();
+  const ids = new Map(results.map((r) => [r.n, r.id]));
+  const stmts: D1PreparedStatement[] = [];
+  let saved = 0;
+  for (const [n, t] of todo) {
+    const lineId = ids.get(n);
+    if (!lineId) continue;
+    saved++;
+    stmts.push(
+      by.writerId !== undefined
+        ? env.DB.prepare("DELETE FROM song_suggestions WHERE line_id = ?1 AND writer_id = ?2 AND status = 'pending'").bind(lineId, by.writerId)
+        : env.DB.prepare("DELETE FROM song_suggestions WHERE line_id = ?1 AND phone_id = ?2 AND status = 'pending'").bind(lineId, by.phoneId),
+      env.DB.prepare("INSERT INTO song_suggestions (song_id, line_id, english, phone_id, writer_id, contributor_name, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(songId, lineId, t, by.phoneId ?? null, by.writerId ?? null, by.name ?? null, now),
+    );
+  }
+  return { stmts, saved };
+}
+
+/** POST /api/song/suggest, after the contributor session check: English for song lines, held for a reviewer. */
+export async function submitSongSuggestions(env: Env, phoneId: string, b: Record<string, unknown>, now: number, who?: Contributor): Promise<Response> {
+  const name = who ? who.name : opt(b.name, 60);
+  if (typeof b.song !== "string" || !Array.isArray(b.lines) || !b.lines.length || b.lines.length > 60 || name === undefined) return bad();
+  const todo: [number, string][] = [];
+  for (const r of b.lines) {
+    const n = (r as { n?: unknown })?.n, e = (r as { english?: unknown })?.english;
+    if (!Number.isInteger(n) || typeof e !== "string") return bad();
+    if (!e.trim()) continue;
+    const t = cleanText(e, MAX_ENGLISH);
+    if (!t) return bad(`Each English line can have up to ${MAX_ENGLISH} characters.`, "too_long");
+    todo.push([n as number, t]);
+  }
+  const song = await env.DB.prepare("SELECT id FROM songs WHERE slug = ?1 AND status = 'translating'").bind(b.song).first<{ id: number }>();
+  if (!song) return bad("This song is not open for translation.", "closed", 409);
+  const { stmts, saved } = await suggestionStatements(env, song.id, todo, { phoneId, ...(who ? { writerId: who.writerId } : {}), name }, now);
+  // An account agrees once for all songs (the same item as /write/songs); a phone agrees per song.
+  const item = who ? String(who.writerId) : `${song.id}:${phoneId}`;
+  if (stmts.length && !(await env.DB.prepare("SELECT 1 FROM consents WHERE kind = 'song_translation' AND item_id = ?1 AND withdrawn_at IS NULL").bind(item).first()))
+    stmts.push(recordConsent(env, { kind: "song_translation", itemId: item, who: who ? "writer:" + who.writerId : "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.songTranslation, method: "notice", at: now }));
+  if (stmts.length) await env.DB.batch(stmts);
+  return json({ ok: true, saved });
 }
 
 /** Reviewers, under /review/api/songs. */
 export async function handleSongsReview(env: Env, email: string, method: string, sub: string, b: Record<string, unknown>, now: number): Promise<Response | null> {
   if (sub === "/preview" && method === "POST") return json({ parts: parseLyrics(typeof b.lyrics === "string" ? b.lyrics : "") });
   if (sub === "" && method === "GET") {
-    const { results } = await env.DB.prepare(`SELECT s.id, s.slug, s.title, s.title_en, s.singer, s.status, s.open_data, ${COUNTS} FROM songs s LEFT JOIN song_lines l ON l.song_id = s.id GROUP BY s.id ORDER BY s.id DESC`).all();
+    const { results } = await env.DB.prepare(`SELECT s.id, s.slug, s.title, s.title_en, s.singer, s.status, s.open_data, (SELECT COUNT(*) FROM song_suggestions q WHERE q.song_id = s.id AND q.status = 'pending') AS pending, ${COUNTS} FROM songs s LEFT JOIN song_lines l ON l.song_id = s.id GROUP BY s.id ORDER BY s.id DESC`).all();
     return json({ songs: results });
   }
   if (sub === "" && method === "POST") {
@@ -121,8 +165,9 @@ export async function handleSongsReview(env: Env, email: string, method: string,
   const song = await env.DB.prepare("SELECT * FROM songs WHERE id = ?1").bind(id).first<{ status: string; rights_holder: string; rights_evidence: string; open_data: number }>();
   if (!song) return json({ error: "not_found" }, 404);
   if (!act && method === "GET") {
-    const { results } = await env.DB.prepare("SELECT l.n, l.part, l.paite, l.english, l.status, l.review_note, l.reviewed_by, wr.name AS translator FROM song_lines l LEFT JOIN writers wr ON wr.id = l.translator_id WHERE l.song_id = ?1 ORDER BY l.n").bind(id).all();
-    return json({ song, lines: results });
+    const { results } = await env.DB.prepare("SELECT l.n, l.part, l.paite, l.english, l.status, l.review_note, l.reviewed_by, COALESCE(wr.name, NULLIF(l.translator_name, '')) AS translator FROM song_lines l LEFT JOIN writers wr ON wr.id = l.translator_id WHERE l.song_id = ?1 ORDER BY l.n").bind(id).all<{ n: number }>();
+    const { results: sug } = await env.DB.prepare("SELECT q.id, l.n, q.english, q.contributor_name AS name, q.created_at AS at FROM song_suggestions q JOIN song_lines l ON l.id = q.line_id WHERE q.song_id = ?1 AND q.status = 'pending' ORDER BY q.id").bind(id).all<{ n: number }>();
+    return json({ song, lines: results.map((l) => ({ ...l, suggestions: sug.filter((q) => q.n === l.n) })) });
   }
   if (method !== "POST") return null;
   if (act === "line") {
@@ -132,16 +177,35 @@ export async function handleSongsReview(env: Env, email: string, method: string,
     const english = b.english === undefined ? undefined : cleanText(b.english, MAX_ENGLISH), paite = b.paite === undefined ? undefined : cleanText(b.paite, MAX_PAITE);
     const note = b.note === undefined || b.note === null || b.note === "" ? null : cleanText(b.note, 300);
     if (english === null || paite === null || (b.note !== undefined && b.note !== null && b.note !== "" && !note)) return bad();
-    const line = await env.DB.prepare("SELECT english FROM song_lines WHERE song_id = ?1 AND n = ?2").bind(id, n).first<{ english: string | null }>();
+    const line = await env.DB.prepare("SELECT id, english FROM song_lines WHERE song_id = ?1 AND n = ?2").bind(id, n).first<{ id: number; english: string | null }>();
     if (!line) return json({ error: "not_found" }, 404);
+    if (b.use !== undefined && b.decision === "approve") {
+      const q = Number.isInteger(b.use) ? await env.DB.prepare("SELECT id, english, writer_id, contributor_name FROM song_suggestions WHERE id = ?1 AND line_id = ?2 AND status = 'pending'").bind(b.use, line.id).first<{ id: number; english: string; writer_id: number | null; contributor_name: string | null }>() : null;
+      if (!q) return json({ error: "not_found" }, 404);
+      if (await ownSuggestion(env, email, q.id)) return json({ error: "own_submission", message: "This is your own suggestion. Another reviewer will check it." }, 409);
+      const text = english ?? q.english;
+      await env.DB.batch([
+        env.DB.prepare("UPDATE song_lines SET paite = COALESCE(?3, paite), english = ?4, status = 'approved', translator_id = ?5, translator_name = ?6, translated_at = ?7, reviewed_by = ?8, reviewed_at = ?7, review_note = NULL WHERE id = ?1 AND song_id = ?2").bind(line.id, id, paite ?? null, text, q.writer_id, q.writer_id ? null : q.contributor_name ?? "", now, email),
+        env.DB.prepare("UPDATE song_suggestions SET status = CASE WHEN id = ?2 THEN 'used' ELSE 'not_used' END, reviewed_by = ?3, reviewed_at = ?4 WHERE line_id = ?1 AND status = 'pending'").bind(line.id, q.id, email, now),
+      ]);
+      return json({ ok: true });
+    }
     const sets = ["paite = COALESCE(?3, paite)", "english = COALESCE(?4, english)"];
     if (b.decision === "approve") {
       if (!(english ?? line.english)) return bad("This line has no English yet.", "no_english");
-      await env.DB.prepare(`UPDATE song_lines SET ${sets}, status = 'approved', reviewed_by = ?5, reviewed_at = ?6, review_note = NULL WHERE song_id = ?1 AND n = ?2`).bind(id, n, paite ?? null, english ?? null, email, now).run();
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE song_lines SET ${sets}, status = 'approved', reviewed_by = ?5, reviewed_at = ?6, review_note = NULL WHERE song_id = ?1 AND n = ?2`).bind(id, n, paite ?? null, english ?? null, email, now),
+        env.DB.prepare("UPDATE song_suggestions SET status = 'not_used', reviewed_by = ?2, reviewed_at = ?3 WHERE line_id = ?1 AND status = 'pending'").bind(line.id, email, now),
+      ]);
     } else {
       await env.DB.prepare(`UPDATE song_lines SET ${sets}, status = 'open', reviewed_by = ?5, reviewed_at = ?6, review_note = ?7 WHERE song_id = ?1 AND n = ?2`).bind(id, n, paite ?? null, english ?? null, email, now, note).run();
     }
     return json({ ok: true });
+  }
+  if (act === "suggestion") {
+    if (!Number.isInteger(b.id) || b.decision !== "not_used") return bad();
+    const r = await env.DB.prepare("UPDATE song_suggestions SET status = 'not_used', reviewed_by = ?3, reviewed_at = ?4 WHERE id = ?1 AND song_id = ?2 AND status = 'pending'").bind(b.id, id, email, now).run();
+    return r.meta.changes ? json({ ok: true }) : json({ error: "not_found" }, 404);
   }
   if (act === "publish") {
     if (song.status !== "translating") return bad("This song is not waiting to be published.", "not_translating", 409);
@@ -182,6 +246,16 @@ export async function handleSongsReview(env: Env, email: string, method: string,
   return null;
 }
 
+/** True when a reviewer sent this suggestion themself (their linked phone or writer account). The owner is exempt, as with Pau Upa. */
+async function ownSuggestion(env: Env, email: string, suggestionId: number): Promise<boolean> {
+  if (isOwner(env, email)) return false;
+  return !!(await env.DB.prepare(
+    `SELECT 1 FROM song_suggestions q WHERE q.id = ?1 AND (
+       q.phone_id IN (SELECT phone_id FROM reviewer_phones WHERE lower(reviewer_email) = ?2)
+       OR q.writer_id IN (SELECT id FROM writers WHERE lower(email) = ?2))`,
+  ).bind(suggestionId, email).first());
+}
+
 /** The consent row for a song's rights: the song just inserted by the statement before it (itemId null), or song `itemId`. */
 function rightsConsent(env: Env, itemId: number | null, holder: string, evidence: string, open: number, email: string, now: number): D1PreparedStatement {
   return recordConsent(env, {
@@ -196,12 +270,12 @@ function rightsConsent(env: Env, itemId: number | null, holder: string, evidence
 
 type SongRow = { id: number; slug: string; title: string; title_en: string | null; lyricist: string | null; composer: string | null; singer: string | null; year: number | null; source: string | null; link: string | null; rights_holder: string; open_data: number };
 
-function shell(title: string, desc: string, path: string, body: string): string {
+function shell(title: string, desc: string, path: string, body: string, opts: { noindex?: boolean; sitekey?: string } = {}): string {
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="en"${opts.sitekey ? ` data-sitekey="${esc(opts.sitekey)}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)} · Paite Daily</title>
 <meta name="theme-color" content="#f5f1e8">
-<meta name="description" content="${esc(desc)}">
+<meta name="description" content="${esc(desc)}">${opts.noindex ? '\n<meta name="robots" content="noindex">' : ""}
 <link rel="canonical" href="https://paite.lamkalabs.com${path}">
 <meta property="og:site_name" content="Paite Daily">
 <meta property="og:type" content="website">
@@ -234,13 +308,14 @@ function shell(title: string, desc: string, path: string, body: string): string 
 .tw{cursor:pointer;border-radius:4px}.tw:hover,.tw:focus-visible{background:#ffe27a;outline:none}
 .wp{position:fixed;left:12px;right:12px;bottom:12px;max-width:26rem;margin:0 auto;padding:12px 14px;background:#fff;color:#111;border:1px solid #0003;border-radius:14px;box-shadow:0 6px 24px #0003;z-index:20}
 .wp[hidden]{display:none}.wp p{margin:0 0 4px}
+.sl-line textarea{width:100%;font:inherit;padding:8px 10px;margin:4px 0;box-sizing:border-box}.tr-st{margin-left:8px;color:#555}
 </style>
 </head>
 <body class="cp blue">
 ${dtop("la")}
 ${body}
 <script src="/strings.js"></script>
-<script src="/la.js?v=207"></script>
+${opts.sitekey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>\n<script src="/la-translate.js?v=208"></script>\n' : ""}<script src="/la.js?v=208"></script>
 <script src="/back.js"></script>
 <script src="/pwa.js"></script>
 <script src="/track.js"></script>
@@ -255,13 +330,13 @@ function renderList(songs: SongRow[]): string {
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1>La Lehkhiak</h1><p>Paite songs with English, line by line. Tap a Paite word to see what it means.</p></header>
 <main class="gl">
 ${songs.length ? `<input class="sl-q" id="la-q" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off"><ul class="song-list" id="la-list">${songs.map(item).join("")}</ul>` : '<p class="empty">No songs yet. Please check back soon.</p>'}
-<a class="cta" href="/write/songs"><span>Help translate<small>Sign in as a writer and add English to a song</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
+<a class="cta" href="/la/translate"><span>Help translate<small>Suggest English for a song line. Sign in to send.</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
 ${FOOTER}
 </main>`;
   return shell("La Lehkhiak", "Paite songs with their lyrics and English translations, line by line.", "/la", body);
 }
 
-function renderSong(s: SongRow, lines: { part: string; paite: string; english: string | null; status: string; translator: string | null }[], translators: string[]): string {
+function renderSong(s: SongRow, lines: { part: string; paite: string; english: string | null; status: string }[], translators: string[], others: boolean): string {
   const credit = (label: string, v: string | number | null) => (v ? `<li>${label}: ${esc(String(v))}</li>` : "");
   const parts: { part: string; lines: typeof lines }[] = [];
   for (const l of lines) { const last = parts[parts.length - 1]; if (last && last.part === l.part) last.lines.push(l); else parts.push({ part: l.part, lines: [l] }); }
@@ -271,9 +346,9 @@ function renderSong(s: SongRow, lines: { part: string; paite: string; english: s
 <main class="gl" id="la-song">
 <ul class="credits" style="list-style:none;padding:0;margin:0 0 8px">${credit("Lyrics", s.lyricist)}${credit("Music", s.composer)}${credit("Sung by", s.singer)}${credit("Year", s.year)}${credit("From", s.source)}${s.link ? `<li><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">Listen to the song</a></li>` : ""}</ul>
 ${lyrics}
-<p class="sl-note">${translators.length ? `Translated by ${esc(translators.join(", "))}; checked` : "Checked"} by Paite Daily reviewers.</p>
+<p class="sl-note">${translators.length || others ? `Translated by ${esc(translators.join(", "))}${translators.length && others ? " and others" : others ? "readers of Paite Daily" : ""}; checked` : "Checked"} by Paite Daily reviewers.</p>
 <p class="licence">${s.open_data ? "The lyrics and translations are shared under CC BY 4.0." : `Lyrics shown with permission of ${esc(s.rights_holder)}. Not for reuse.`}</p>
-<a class="cta" href="/write/songs"><span>Help translate<small>Sign in as a writer and add English to a song</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
+<a class="cta" href="/la/translate"><span>Help translate<small>Suggest English for a song line. Sign in to send.</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
 ${FOOTER}
 </main>
 <div class="wp" id="wp" role="dialog" aria-live="polite" hidden></div>`;
@@ -282,20 +357,63 @@ ${FOOTER}
 
 const COLS = "id, slug, title, title_en, lyricist, composer, singer, year, source, link, rights_holder, open_data";
 
-/** GET /la and /la/<slug>: null when there is no such published song (the caller falls through to the 404 page). */
-export async function handleSongsPublic(env: Env, pathname: string): Promise<Response | null> {
+/** The translate pages: songs still being translated, and one song's lines with English boxes. */
+function renderTranslateList(songs: (SongRow & { todo: number })[]): string {
+  const item = (s: SongRow & { todo: number }) => `<li><a href="/la/translate/${esc(s.slug)}"><b lang="pck">${esc(s.title)}</b>${s.title_en ? `<span>${esc(s.title_en)}</span>` : ""}<small>${s.todo} line${s.todo === 1 ? "" : "s"} still need English</small></a></li>`;
+  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/la"><span aria-hidden="true">&larr;</span> All songs</a></div><h1>Help translate</h1><p>Pick a song and write what a Paite line means in English. Sign in to send, and your name goes on the contributors list.</p></header>
+<main class="gl">
+${songs.length ? `<ul class="song-list">${songs.map(item).join("")}</ul>` : '<p class="empty">No songs are waiting for translation right now. Please check back soon.</p>'}
+${FOOTER}
+</main>`;
+  return shell("Help translate", "Suggest English for Paite song lines.", "/la/translate", body, { noindex: true });
+}
+
+function renderTranslateSong(s: SongRow, lines: { n: number; part: string; paite: string; english: string | null; status: string }[], sitekey: string): string {
+  const parts: { part: string; lines: typeof lines }[] = [];
+  for (const l of lines) { const last = parts[parts.length - 1]; if (last && last.part === l.part) last.lines.push(l); else parts.push({ part: l.part, lines: [l] }); }
+  const word = (w: string) => `<span class="tw" role="button" tabindex="0">${esc(w)}</span>`;
+  const row = (l: (typeof lines)[number]) => `<div class="sl-line" data-n="${l.n}"><span class="sl-p" lang="pck">${l.paite.split(" ").map(word).join(" ")}</span>${l.status === "approved" && l.english
+    ? `<span class="sl-e">${esc(l.english)}</span>`
+    : `<textarea rows="2" maxlength="300" aria-label="English for this line"></textarea><button type="button" class="tr-send">Send</button><span class="tr-st" role="status"></span>`}</div>`;
+  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/la/translate"><span aria-hidden="true">&larr;</span> All songs</a></div><h1 lang="pck">${esc(s.title)}</h1>${s.title_en ? `<p>${esc(s.title_en)}</p>` : ""}</header>
+<main class="gl" id="la-tr" data-slug="${esc(s.slug)}">
+<p>Write what each Paite line means in English. Your English goes to the reviewers, and nothing shows on the site until one of them checks it. Tap a Paite word to see what it means.</p>
+${parts.map((p) => `<h2 class="sl-part">${esc(p.part)}</h2>${p.lines.map(row).join("")}`).join("")}
+<p><button type="button" class="tr-all" id="tr-all">Send all filled</button> <span class="tr-st" id="tr-status" role="status"></span></p>
+<p class="licence">${esc(TERMS.songTranslation)}</p>
+<div id="turnstile"></div>
+${FOOTER}
+</main>
+<div class="wp" id="wp" role="dialog" aria-live="polite" hidden></div>`;
+  return shell(`Translate ${s.title}`, `Suggest English for the lines of ${s.title}.`, `/la/translate/${s.slug}`, body, { noindex: true, sitekey });
+}
+
+/** GET /la, /la/<slug> and /la/translate...: null when there is no such page (the caller falls through to the 404 page). */
+export async function handleSongsPublic(env: Env, pathname: string, siteKey = ""): Promise<Response | null> {
   const html = (h: string) => new Response(h, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   if (pathname === "/la" || pathname === "/la/") {
     const { results } = await env.DB.prepare(`SELECT ${COLS} FROM songs WHERE status = 'published' ORDER BY title COLLATE NOCASE`).all<SongRow>();
     return html(renderList(results));
   }
+  if (pathname === "/la/translate" || pathname === "/la/translate/") {
+    const { results } = await env.DB.prepare(`SELECT ${COLS.replace(/(\w+)/g, "s.$1")}, COALESCE(SUM(l.status <> 'approved'), 0) AS todo FROM songs s LEFT JOIN song_lines l ON l.song_id = s.id WHERE s.status = 'translating' GROUP BY s.id ORDER BY s.title COLLATE NOCASE`).all<SongRow & { todo: number }>();
+    return html(renderTranslateList(results));
+  }
+  const t = /^\/la\/translate\/([a-z0-9-]{1,80})$/.exec(pathname);
+  if (t) {
+    const s = await env.DB.prepare(`SELECT ${COLS} FROM songs WHERE slug = ?1 AND status = 'translating'`).bind(t[1]).first<SongRow>();
+    if (!s) return null;
+    const { results } = await env.DB.prepare("SELECT n, part, paite, english, status FROM song_lines WHERE song_id = ?1 ORDER BY n").bind(s.id).all<{ n: number; part: string; paite: string; english: string | null; status: string }>();
+    return html(renderTranslateSong(s, results, siteKey));
+  }
   const m = /^\/la\/([a-z0-9-]{1,80})$/.exec(pathname);
   if (!m) return null;
   const s = await env.DB.prepare(`SELECT ${COLS} FROM songs WHERE slug = ?1 AND status = 'published'`).bind(m[1]).first<SongRow>();
   if (!s) return null;
-  const { results } = await env.DB.prepare("SELECT l.part, l.paite, l.english, l.status, wr.name AS translator FROM song_lines l LEFT JOIN writers wr ON wr.id = l.translator_id WHERE l.song_id = ?1 ORDER BY l.n").bind(s.id).all<{ part: string; paite: string; english: string | null; status: string; translator: string | null }>();
-  const names = [...new Set(results.filter((l) => l.status === "approved" && l.translator).map((l) => l.translator!))];
-  return html(renderSong(s, results, names));
+  const { results } = await env.DB.prepare("SELECT l.part, l.paite, l.english, l.status, COALESCE(wr.name, l.translator_name) AS translator FROM song_lines l LEFT JOIN writers wr ON wr.id = l.translator_id WHERE l.song_id = ?1 ORDER BY l.n").bind(s.id).all<{ part: string; paite: string; english: string | null; status: string; translator: string | null }>();
+  const done = results.filter((l) => l.status === "approved" && l.translator !== null);
+  const names = [...new Set(done.filter((l) => l.translator).map((l) => l.translator!))];
+  return html(renderSong(s, results, names, done.some((l) => !l.translator)));
 }
 
 /** Slugs of the published songs, for the sitemap. */

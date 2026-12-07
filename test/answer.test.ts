@@ -54,12 +54,12 @@ describe("answers", () => {
     expect((await answer(PHONE_A, d, "   ")).status).toBe(400);
   });
 
-  it("rejects a bad register and keeps an optional name", async () => {
+  it("rejects a bad register; the name is the account's, whatever the body says", async () => {
     const [a, b] = await addSentences("One.", "Two.");
     expect((await answer(PHONE_A, a, "Ka dam e.", { register: "sung" })).status).toBe(400);
     expect((await answer(PHONE_A, b, "Ka dam e.", { register: "spoken", name: "  Mang  " })).status).toBe(200);
     const row = await env.DB.prepare("SELECT register, contributor_name FROM answers WHERE sentence_id = ?1").bind(b).first();
-    expect(row).toEqual({ register: "spoken", contributor_name: "Mang" });
+    expect(row).toEqual({ register: "spoken", contributor_name: "Test Writer" });
   });
 
   it("stores a trimmed explanation, nulls an empty one, rejects over 500", async () => {

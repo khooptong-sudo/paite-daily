@@ -3,7 +3,8 @@ import { consentsCsv, listConsents } from "./consent";
 import { exportCollections } from "./collections";
 import { aiConfig, askJSON, AIHttpError, encryptSecret, forgetAIConfig, PRESETS } from "./ai";
 import { hashIp, mail } from "./apply";
-import { hex, ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
+import { ADMIN_COOKIE, accountSession, hex, ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
+import { accountFromOldLogin, logoutCookies } from "./accounts";
 import { handleWikiApi } from "./kbapi";
 import { recentErrors } from "./observability";
 import { DEFAULT_COLLECTION, archiveAudio, archiveState, isCollectionId, installIaWorkflow, iaItem, markDeposited, oralPackage, takedownDone, zipStore } from "./archives";
@@ -29,7 +30,7 @@ const privateHost = (url: string) => {
   return !h.includes(".") || h === "localhost" || h.endsWith(".localhost") || h.startsWith("[") || a === 127 || a === 10 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
 };
 
-export const ADMIN_COOKIE = "__Host-paite_admin";
+export { ADMIN_COOKIE };
 const SESSION_MS = 7 * 24 * 3_600_000, LINK_MS = 3_600_000, INVITE_MS = 7 * 24 * 3_600_000;
 const WINDOW_MS = 15 * 60_000, MAX_LOGIN_PER_EMAIL = 8, MAX_LOGIN_PER_IP = 20, MAX_LINK_PER_EMAIL = 3, MAX_LINK_PER_IP = 10;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -69,14 +70,19 @@ function readCookie(req: Request): string | null {
   }
   return null;
 }
-const cookie = (token: string, maxAge: number) => `${ADMIN_COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
 
-/** The signed-in admin's email, if the session is live and the person is still an admin. */
+/**
+ * The signed-in admin's email: the old admin cookie while it lasts, or an account whose confirmed email is an
+ * admin's and whose session began within the last 7 days (the old admin session length).
+ */
 export async function verifyAdmin(req: Request, env: Env, now: number): Promise<string | null> {
   const token = readCookie(req);
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const row = await env.DB.prepare("SELECT email FROM admin_sessions WHERE token_hash = ?1 AND expires_at > ?2").bind(await sha256(token), now).first<{ email: string }>();
-  return row && (await isAdmin(env, row.email)) ? row.email : null;
+  if (token && /^[0-9a-f]{64}$/.test(token)) {
+    const row = await env.DB.prepare("SELECT email FROM admin_sessions WHERE token_hash = ?1 AND expires_at > ?2").bind(await sha256(token), now).first<{ email: string }>();
+    if (row && (await isAdmin(env, row.email))) return row.email;
+  }
+  const a = await accountSession(req, env, now);
+  return a?.email && a.verified && a.createdAt > now - SESSION_MS && (await isAdmin(env, a.email)) ? a.email : null;
 }
 
 async function createLink(env: Env, email: string, now: number, ttl: number): Promise<string> {
@@ -99,7 +105,6 @@ async function note(env: Env, keys: string[], now: number): Promise<void> {
     ...keys.map((k) => env.DB.prepare("INSERT INTO admin_attempts (key, at) VALUES (?1, ?2)").bind(k, now)),
   ]);
 }
-const signedIn = (token: string) => { const r = json({ ok: true }); r.headers.set("Set-Cookie", cookie(token, SESSION_MS / 1000)); return r; };
 
 /** What the dashboard shows about the AI: never the key itself. */
 async function aiView(env: Env) {
@@ -131,12 +136,12 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
     if ((await tooMany(env, `login:${email}`, MAX_LOGIN_PER_EMAIL, now)) || (await tooMany(env, `login-ip:${ip}`, MAX_LOGIN_PER_IP, now))) return json({ error: "slow_down" }, 429);
     // One answer for a wrong password, no password yet, and not an admin.
     if (!(await checkPassword(env, email, password)) || !(await isAdmin(env, email))) { await note(env, [`login:${email}`, `login-ip:${ip}`], now); return json({ error: "bad_login" }, 401); }
-    return signedIn(await createSession(env, email, now));
+    return await accountFromOldLogin(env, email, email.split("@")[0], password, false, now) ?? json({ error: "bad_login" }, 401);
   }
   if (pathname === "/admin/api/logout" && req.method === "POST") {
-    const token = readCookie(req);
-    if (token) await env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash = ?1").bind(await sha256(token)).run();
-    const r = json({ ok: true }); r.headers.set("Set-Cookie", cookie("", 0)); return r;
+    const r = json({ ok: true });
+    for (const c of await logoutCookies(req, env)) r.headers.append("Set-Cookie", c);
+    return r;
   }
   if (pathname === "/admin/api/password/link" && req.method === "POST") {
     const email = str("email", 254).toLowerCase();
@@ -163,7 +168,7 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
       env.DB.prepare("DELETE FROM admin_links WHERE email = ?1").bind(link.email),
       env.DB.prepare("DELETE FROM admin_attempts WHERE key = ?1").bind(`login:${link.email}`),
     ]);
-    return signedIn(await createSession(env, link.email, now));
+    return await accountFromOldLogin(env, link.email, link.email.split("@")[0], password, true, now) ?? json({ error: "bad_link" }, 400);
   }
 
   // ---- everything else needs an admin session ----

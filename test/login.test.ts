@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { call, fakeDeps, NOW } from "./helpers";
-import { COOKIE, createPasswordLink, LINK_MS, SESSION_MS, setPassword, verifyReviewer } from "../src/login";
+import { COOKIE, createPasswordLink, LINK_MS, SESSION_MS, setPassword, verifyReviewer, WRITER_COOKIE } from "../src/login";
 
 const saved = { a: env.ALERT_EMAIL };
 afterEach(() => { env.ALERT_EMAIL = saved.a; vi.restoreAllMocks(); });
@@ -28,7 +28,7 @@ describe("sign in", () => {
     const r = await login(" Rev@Example.org ");
     expect(r.status).toBe(200);
     const set = r.headers.get("Set-Cookie")!;
-    expect(set).toMatch(new RegExp(`^${COOKIE}=[0-9a-f]{64}; Path=/; Max-Age=${SESSION_MS / 1000}; HttpOnly; Secure; SameSite=Strict$`));
+    expect(set).toMatch(new RegExp(`^${WRITER_COOKIE}=[0-9a-f]{64}; Path=/; Max-Age=${SESSION_MS / 1000}; HttpOnly; Secure; SameSite=Strict$`));
     const me = await get("/review/api/me", cookieOf(r));
     expect(me.status).toBe(200);
     expect((await me.json<{ name: string }>()).name).toBe("Rev One");
@@ -40,8 +40,12 @@ describe("sign in", () => {
     const p = await env.DB.prepare("SELECT hash, salt FROM reviewer_passwords").first<{ hash: string; salt: string }>();
     expect(p!.hash).not.toContain(PW);
     expect(p!.salt).toMatch(/^[0-9a-f]{32}$/);
-    const s = await env.DB.prepare("SELECT token_hash FROM reviewer_sessions").first<{ token_hash: string }>();
+    const s = await env.DB.prepare("SELECT token_hash FROM writer_sessions").first<{ token_hash: string }>();
     expect(s!.token_hash).not.toBe(token);
+    expect(s!.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    // the old login now gives the one account, with the password carried over; no old session is issued
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM reviewer_sessions").first<{ n: number }>())!.n).toBe(0);
+    expect((await env.DB.prepare("SELECT w.email, w.email_verified_at FROM writer_passwords p JOIN writers w ON w.id = p.writer_id").first<{ email: string; email_verified_at: number }>())).toMatchObject({ email: REV, email_verified_at: NOW });
   });
 
   it("answers 401 the same way for a wrong password, an unknown email and an email with no password", async () => {
@@ -54,13 +58,13 @@ describe("sign in", () => {
     }
   });
 
-  it("refuses a right password for someone who is no longer a reviewer, and ends their session", async () => {
+  it("refuses a right password for someone who is no longer a reviewer, and the account stops opening the review API", async () => {
     await env.DB.prepare("INSERT INTO reviewers (email, name, added_by) VALUES ('dee@x.org', 'Dee', 'o')").run();
     await setPassword(env, "dee@x.org", PW, NOW);
     const c = cookieOf(await login("dee@x.org"));
     expect((await get("/review/api/me", c)).status).toBe(200);
     await env.DB.prepare("UPDATE reviewers SET removed_at = datetime('now') WHERE email = 'dee@x.org'").run();
-    expect((await get("/review/api/me", c)).status).toBe(403);
+    expect((await get("/review/api/me", c)).status).toBe(401);
     expect((await login("dee@x.org")).status).toBe(401);
   });
 

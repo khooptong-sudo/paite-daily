@@ -58,7 +58,8 @@
     try {
       const r = await window.paiteApi("/api/record?reviewId=" + line.reviewId, { method: "POST", body: blob,
         headers: { "content-type": blob.type, "X-Consent": CONSENT, "X-Duration": String(ms) } });
-      if (r.status === 429) say("Slow down a little, then send again.");
+      if (r.status === 401) { if (window.pdGate) window.pdGate(box); } // sending needs an account
+      else if (r.status === 429) say("Slow down a little, then send again.");
       else if (!r.ok) say("Could not send this clip. Record it again.");
       else { sent = true; blob = null; say("Thank you. A reviewer will listen to it."); document.dispatchEvent(new CustomEvent("paite:refresh")); if (window.paiteAskName) window.paiteAskName($("h-send")); setTimeout(() => next().catch(() => {}), 1200); }
     } catch { say("Could not send. Check your connection."); }
@@ -67,6 +68,7 @@
 
   document.addEventListener("paite:me", (e) => {
     const ok = (e.detail.verified || 0) > 0;
+    if (ok && window.pdAccount === null) { if (window.pdGate) window.pdGate(box); box.hidden = false; return; } // recording needs an account
     if (ok && box.hidden) { box.hidden = false; next().catch(() => { box.hidden = true; }); }
   });
 })();

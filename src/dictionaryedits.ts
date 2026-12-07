@@ -1,6 +1,6 @@
 import { allEntryKeys, entryByKey, fold, slugOf, type Sense, type Word } from "./dictionary";
 import { CC_BY, recordConsent, TERMS } from "./consent";
-import { json, type Env } from "./types";
+import { json, type Contributor, type Env } from "./types";
 
 // Fixing the dictionary. The app's word list (src/dictionary.json) stays as it came; reviewers lay their
 // corrections over it (D1 dictionary_edits, migration 0054): an entry's meanings rewritten, or the entry
@@ -79,17 +79,17 @@ export async function currentEntry(env: Env, key: string): Promise<(Word & { edi
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** POST /api/dictionary/fix: a visitor suggests a correction to one entry. At most 20 a day per phone. */
-export async function submitFix(env: Env, phoneId: string, b: Record<string, unknown>, now: number): Promise<Response> {
+export async function submitFix(env: Env, phoneId: string, b: Record<string, unknown>, now: number, who?: Contributor): Promise<Response> {
   const entry = str(b.entry, 200), suggestion = typeof b.suggestion === "string" ? b.suggestion.normalize("NFC").trim().slice(0, 2000) : "";
   if (!entryByKey(entry) || suggestion.length < 2) return json({ error: "bad_request" }, 400);
   const day = await env.DB.prepare("SELECT count(*) AS n FROM dictionary_fixes WHERE phone_id = ?1 AND created_at > ?2").bind(phoneId, now - 86_400_000).first<{ n: number }>();
   if ((day?.n ?? 0) >= 20) return json({ error: "too_many" }, 429);
   const head = entryByKey(entry)!.head;
-  const name = str(b.name, 60) || null;
+  const name = who ? who.name : str(b.name, 60) || null;
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO dictionary_fixes (entry, head, suggestion, note, name, phone_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
-      .bind(entry, head, suggestion, str(b.note, 300) || null, name, phoneId, now),
-    recordConsent(env, { kind: "dictionary_fix", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
+    env.DB.prepare("INSERT INTO dictionary_fixes (entry, head, suggestion, note, name, phone_id, created_at, writer_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+      .bind(entry, head, suggestion, str(b.note, 300) || null, name, phoneId, now, who?.writerId ?? null),
+    recordConsent(env, { kind: "dictionary_fix", who: who ? "writer:" + who.writerId : "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
   ]);
   return json({ ok: true });
 }

@@ -58,7 +58,7 @@ describe("a new item writes one consent row", () => {
     const [sid] = await addSentences("Water.");
     expect((await call("/api/answer", { method: "POST", session: await session(PHONE_A), body: JSON.stringify({ sentenceId: sid, paite: "Tui", register: "both" }) })).status).toBe(200);
     const a = await env.DB.prepare("SELECT id FROM answers").first<{ id: number }>();
-    expect(await rows("answer")).toMatchObject([{ item_id: String(a!.id), method: "notice", licence: "CC-BY-4.0", terms: TERMS.answer, who: "phone:" + PHONE_A, at: NOW }]);
+    expect(await rows("answer")).toMatchObject([{ item_id: String(a!.id), method: "notice", licence: "CC-BY-4.0", terms: TERMS.answer, who: "writer:9001", at: NOW }]);
   });
 
   it("sentence recording and word recording (checkbox)", async () => {
@@ -83,7 +83,7 @@ describe("a new item writes one consent row", () => {
     expect((await post("/api/proverb/answer", { id: pv!.id, paite: "Lungte" , name: "Ann" })).status).toBe(200);
     expect((await post("/api/proverb/answer", { id: pv!.id, paite: "Lungte" })).status).toBe(200); // duplicate: no second row
     const pa = await env.DB.prepare("SELECT id FROM proverb_answers").first<{ id: number }>();
-    expect(await rows("proverb_answer")).toMatchObject([{ item_id: String(pa!.id), who_name: "Ann", method: "notice", licence: "CC-BY-4.0", terms: TERMS.notice }]);
+    expect(await rows("proverb_answer")).toMatchObject([{ item_id: String(pa!.id), who: "writer:9001", who_name: "Test Writer", method: "notice", licence: "CC-BY-4.0", terms: TERMS.notice }]);
     expect((await post("/api/proverb/submit", { paite: "Kha khat", english: "One bitter" })).status).toBe(200);
     expect((await rows("proverb")).length).toBe(1);
     expect((await post("/api/word", { paite: "Zuau", english: "Liar" })).status).toBe(200);
@@ -95,7 +95,7 @@ describe("a new item writes one consent row", () => {
     expect(ws.results.length).toBe(2);
     expect((await post("/api/dictionary/fix", { entry: "en|water", suggestion: "Tui | noun\nTuisik | noun", name: "Bo" })).status).toBe(200);
     const df = await env.DB.prepare("SELECT id FROM dictionary_fixes ORDER BY id DESC").first<{ id: number }>();
-    expect(await rows("dictionary_fix")).toMatchObject([{ item_id: String(df!.id), who_name: "Bo", method: "notice", terms: TERMS.notice }]);
+    expect(await rows("dictionary_fix")).toMatchObject([{ item_id: String(df!.id), who_name: "Test Writer", method: "notice", terms: TERMS.notice }]);
   });
 
   it("writing: the writer's checkbox, then a comment and a piece picture", async () => {

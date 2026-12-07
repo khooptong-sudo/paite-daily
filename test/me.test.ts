@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { addSentences, call, PHONE_A, PHONE_B, session } from "./helpers";
+import { addSentences, call, makeAccount, PHONE_A, PHONE_B, session } from "./helpers";
 
 describe("/api/me", () => {
   it("401 without a session", async () => {
@@ -47,37 +47,44 @@ describe("/api/me name", () => {
 });
 
 describe("POST /api/name", () => {
-  it("needs a session and a name", async () => {
+  it("needs a session and an account, and changes nothing", async () => {
     expect((await call("/api/name", { method: "POST", body: JSON.stringify({ name: "Ann" }) })).status).toBe(401);
     const s = await session(PHONE_A);
-    for (const name of ["", "   ", "n".repeat(61), 7]) {
-      expect((await call("/api/name", { method: "POST", body: JSON.stringify({ name }), session: s })).status).toBe(400);
-    }
+    const anon = await call("/api/name", { method: "POST", body: JSON.stringify({ name: "Ann" }), session: s });
+    expect(anon.status).toBe(401);
+    expect(await anon.json()).toMatchObject({ error: "sign_in" });
+    const ok = await call("/api/name", { method: "POST", body: JSON.stringify({ name: "Ann" }), session: s, headers: { Cookie: (await makeAccount({ name: "Zed" })).cookie } });
+    expect(await ok.json()).toEqual({ ok: true });
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM writer_phones").first()).toEqual({ n: 0 });
   });
 
-  it("names the rows this phone left unnamed, and only its own", async () => {
+  it("the first send from a phone names the rows it left unnamed, and only its own; a second account does not re-link it", async () => {
     const ids = await addSentences("One.", "Two.");
-    await call("/api/answer", { method: "POST", session: await session(PHONE_A),
-      body: JSON.stringify({ sentenceId: ids[0], paite: "Ka dam hi" }) });
-    await call("/api/answer", { method: "POST", session: await session(PHONE_A),
-      body: JSON.stringify({ sentenceId: ids[1], paite: "Ka dam hi", name: "Tete" }) });
-    await call("/api/answer", { method: "POST", session: await session(PHONE_B),
-      body: JSON.stringify({ sentenceId: ids[0], paite: "A hoi hi" }) });
-    await call("/api/word", { method: "POST", session: await session(PHONE_A),
-      body: JSON.stringify({ paite: "Tui", english: "Water" }) });
-
-    const r = await call("/api/name", { method: "POST", session: await session(PHONE_A), body: JSON.stringify({ name: "Ann" }) });
-    expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true, stamped: 2 });
-    expect(await env.DB.prepare("SELECT contributor_name AS n FROM answers WHERE phone_id = ?1 AND sentence_id = ?2").bind(PHONE_A, ids[0]).first()).toEqual({ n: "Ann" });
-    expect(await env.DB.prepare("SELECT contributor_name AS n FROM word_submissions").first()).toEqual({ n: "Ann" });
-    // the other phone stays anonymous, and a name already given is left alone
-    expect(await env.DB.prepare("SELECT count(*) AS n FROM answers WHERE contributor_name = 'Tete'").first()).toEqual({ n: 1 });
+    const ins = (sid: number, phone: string, name: string | null) => env.DB.prepare("INSERT INTO answers (sentence_id, phone_id, paite, register, contributor_name) VALUES (?1, ?2, 'x', 'both', ?3)").bind(sid, phone, name).run();
+    await ins(ids[0], PHONE_A, null); await ins(ids[1], PHONE_A, "Tete"); await ins(ids[0], PHONE_B, null);
+    await env.DB.prepare("INSERT INTO word_submissions (paite, english, phone_id) VALUES ('Tui', 'Water', ?1)").bind(PHONE_A).run();
+    const ann = await makeAccount({ name: "Ann" }), bob = await makeAccount({ name: "Bob" });
+    const send = (account: string, w: string) => call("/api/word", { method: "POST", session: undefined, body: JSON.stringify({ paite: w, english: "x" }), account, headers: { "X-Session": "" } });
+    const sendFrom = async (phone: string, account: string, w: string) => call("/api/word", { method: "POST", session: await session(phone), body: JSON.stringify({ paite: w, english: "x" }), account });
+    void send;
+    expect((await sendFrom(PHONE_A, ann.cookie, "Mei")).status).toBe(200);
+    expect(await env.DB.prepare("SELECT contributor_name AS n, writer_id AS w FROM answers WHERE phone_id = ?1 AND sentence_id = ?2").bind(PHONE_A, ids[0]).first()).toEqual({ n: "Ann", w: ann.id });
+    expect(await env.DB.prepare("SELECT contributor_name AS n, writer_id AS w FROM word_submissions WHERE paite = 'Tui'").first()).toEqual({ n: "Ann", w: ann.id });
+    // a name already given is left alone, and the other phone stays anonymous
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM answers WHERE contributor_name = 'Tete' AND writer_id IS NULL").first()).toEqual({ n: 1 });
     expect(await env.DB.prepare("SELECT count(*) AS n FROM answers WHERE contributor_name IS NULL").first()).toEqual({ n: 1 });
+    // the new row carries the account's name and id
+    expect(await env.DB.prepare("SELECT contributor_name AS n, writer_id AS w FROM word_submissions WHERE paite = 'Mei'").first()).toEqual({ n: "Ann", w: ann.id });
+    // Bob sends from Ann's phone: the phone stays Ann's, nothing earlier is renamed, Bob's row is Bob's
+    await ins(ids[1], PHONE_A, null);
+    expect((await sendFrom(PHONE_A, bob.cookie, "Ni")).status).toBe(200);
+    expect(await env.DB.prepare("SELECT writer_id AS w FROM writer_phones WHERE phone_id = ?1").bind(PHONE_A).first()).toEqual({ w: ann.id });
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM answers WHERE phone_id = ?1 AND contributor_name IS NULL").bind(PHONE_A).first()).toEqual({ n: 1 });
+    expect(await env.DB.prepare("SELECT contributor_name AS n, writer_id AS w FROM word_submissions WHERE paite = 'Ni'").first()).toEqual({ n: "Bob", w: bob.id });
   });
 });
 
-describe("POST /api/name backfills every table that carries a contributor name", () => {
+describe("The first signed-in send backfills every table that carries a contributor name", () => {
   it("stamps NULL and blank names for this phone on all tables, never overwrites, never touches another phone", async () => {
     const sids = await addSentences("One.", "Two.", "Three.");
     await env.DB.prepare("DELETE FROM dictionary_fixes").run();
@@ -95,9 +102,8 @@ describe("POST /api/name backfills every table that carries a contributor name",
         ]);
       }
     }
-    const r = await call("/api/name", { method: "POST", session: await session(PHONE_A), body: JSON.stringify({ name: "Ann" }) });
-    expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true, stamped: 12 });
+    const ann = await makeAccount({ name: "Ann" });
+    expect((await call("/api/word", { method: "POST", session: await session(PHONE_A), body: JSON.stringify({ paite: "Tui", english: "Water" }), account: ann.cookie })).status).toBe(200);
     const tables: [string, string, string][] = [["proverbs", "contributor_name", "submitted_by"], ["proverb_answers", "contributor_name", "phone_id"], ["word_links", "contributor_name", "phone_id"], ["dictionary_fixes", "name", "phone_id"], ["recordings", "contributor_name", "phone_id"], ["word_recordings", "contributor_name", "phone_id"]];
     for (const [t, col, phone] of tables) {
       const rows = (await db.prepare(`SELECT ${phone} AS p, ${col} AS n FROM ${t} ORDER BY id`).all<{ p: string; n: string | null }>()).results;

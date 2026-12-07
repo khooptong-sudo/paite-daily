@@ -116,7 +116,7 @@ describe("converse", () => {
     const s = await env.DB.prepare("SELECT id, status, source FROM sentences WHERE english = 'A new line'").first<any>();
     expect(s).toMatchObject({ status: "open", source: "chat" });
     const a = await env.DB.prepare("SELECT paite, register, phone_id, contributor_name, explanation FROM answers WHERE sentence_id = ?1").bind(s.id).first<any>();
-    expect(a).toMatchObject({ paite: "Fixed words", register: "both", contributor_name: null, explanation: "Correction from the chat. The AI had written: Own words" });
+    expect(a).toMatchObject({ paite: "Fixed words", register: "both", contributor_name: "Test Writer", explanation: "Correction from the chat. The AI had written: Own words" });
     expect(a.phone_id).toMatch(/^chat:/);
     expect((await env.DB.prepare("SELECT status, sentence_id FROM chat_corrections").first<any>())).toEqual({ status: "queued", sentence_id: s.id });
     // Already verified: kept, but not queued.

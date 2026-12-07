@@ -65,7 +65,7 @@ export async function loadCollections(env: Env): Promise<CollectionsData> {
      WHERE a.status = 'published' AND b.status = 'published' AND a.kb_source_id IS NOT NULL AND b.kb_source_id IS NOT NULL`,
   ).all<TranslationRow>();
   const { results: songs } = await env.DB.prepare(
-    `SELECT s.slug, s.title, l.part, l.n, l.paite, l.english, s.lyricist, s.composer, s.singer, s.source, w.name AS translator
+    `SELECT s.slug, s.title, l.part, l.n, l.paite, l.english, s.lyricist, s.composer, s.singer, s.source, COALESCE(w.name, NULLIF(l.translator_name, '')) AS translator
      FROM song_lines l JOIN songs s ON s.id = l.song_id LEFT JOIN writers w ON w.id = l.translator_id
      WHERE s.status = 'published' AND s.open_data = 1 AND l.status = 'approved' AND l.english IS NOT NULL ORDER BY s.id, l.n`,
   ).all<SongLineRow>();

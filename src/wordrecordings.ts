@@ -4,7 +4,7 @@ import { lookupWord, slugOf } from "./dictionary";
 import { ownBinds, ownSql, type Me } from "./own";
 import { CONSENT, MAX_BYTES, MAX_MS, stream, TYPES } from "./recordings";
 import { cleanText, isId } from "./text";
-import { json, type Env } from "./types";
+import { json, type Contributor, type Env } from "./types";
 
 // Say this word: a visitor records one dictionary word. Same rules as sentence recordings (src/recordings.ts):
 // consent on every upload, size and length limits, one reviewer's accept publishes it at /audio/w/<id>.
@@ -13,7 +13,7 @@ import { json, type Env } from "./types";
 export const isHeadword = (slug: string): boolean => !!slug && lookupWord(slug).some((w) => w.lang === "pck" && w.slug === slug);
 
 /** POST /api/word-recordings?slug=…&word=…: the body is the audio. */
-export async function submitWordRecording(req: Request, env: Env, phoneId: string, now: number): Promise<Response> {
+export async function submitWordRecording(req: Request, env: Env, phoneId: string, now: number, who?: Contributor): Promise<Response> {
   const url = new URL(req.url);
   const slug = url.searchParams.get("slug") ?? "";
   const word = cleanText(url.searchParams.get("word"), 80);
@@ -28,17 +28,17 @@ export async function submitWordRecording(req: Request, env: Env, phoneId: strin
 
   const key = `words/${slug}/${crypto.randomUUID()}.${mime.split("/")[1]}`;
   await env.AUDIO.put(key, audio, { httpMetadata: { contentType: mime } });
-  const name = await env.DB.prepare("SELECT contributor_name AS n FROM answers WHERE phone_id = ?1 AND contributor_name IS NOT NULL ORDER BY id DESC LIMIT 1").bind(phoneId).first<{ n: string }>();
+  const name = who ? { n: who.name } : await env.DB.prepare("SELECT contributor_name AS n FROM answers WHERE phone_id = ?1 AND contributor_name IS NOT NULL ORDER BY id DESC LIMIT 1").bind(phoneId).first<{ n: string }>();
   // 5 a minute per phone, and at most 2 live clips of one word per phone, checked inside the insert.
   let inserted = 0;
   try {
     inserted = (await env.DB.batch([env.DB.prepare(
-      `INSERT INTO word_recordings (slug, word, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+      `INSERT INTO word_recordings (slug, word, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent, writer_id)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?11
        WHERE (SELECT count(*) FROM word_recordings WHERE phone_id = ?3 AND created_at >= datetime(?10 / 1000, 'unixepoch', '-1 minute')) < 5
          AND (SELECT count(*) FROM word_recordings WHERE slug = ?1 AND phone_id = ?3 AND status != 'rejected') < 2`,
-    ).bind(slug, word, phoneId, name?.n ?? null, key, mime, audio.byteLength, ms, CONSENT, now),
-      recordConsent(env, { kind: "word_recording", who: "phone:" + phoneId, whoName: name?.n ?? null, licence: CONSENT, terms: TERMS.wordRecording, method: "checkbox", at: now })])
+    ).bind(slug, word, phoneId, name?.n ?? null, key, mime, audio.byteLength, ms, CONSENT, now, who?.writerId ?? null),
+      recordConsent(env, { kind: "word_recording", who: who ? "writer:" + who.writerId : "phone:" + phoneId, whoName: name?.n ?? null, licence: CONSENT, terms: TERMS.wordRecording, method: "checkbox", at: now })])
     )[0].meta.changes;
   } catch (e) { await env.AUDIO.delete(key); throw e; }
   if (!inserted) { await env.AUDIO.delete(key); return json({ error: "slow_down" }, 429); }

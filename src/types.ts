@@ -19,6 +19,17 @@ export interface Env {
   CORPUS_BRANCH: string;
   COMMUNITY_GOAL: string;
   DEEPSEEK_API_KEY?: string;
+  /** Sign in with Google or Facebook (plan 043). A provider is on when both of its values are set. Secrets: never in wrangler.jsonc. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  FACEBOOK_APP_ID?: string;
+  FACEBOOK_APP_SECRET?: string;
+  /** Sign in with WhatsApp (plan 043 part B). On when the first three are set; the last two only add a reply message. Secrets: never in wrangler.jsonc. */
+  WHATSAPP_NUMBER?: string;
+  WHATSAPP_VERIFY_TOKEN?: string;
+  WHATSAPP_APP_SECRET?: string;
+  WHATSAPP_TOKEN?: string;
+  WHATSAPP_PHONE_ID?: string;
   ALERT_EMAIL?: SendEmail;
   /** The Paite Wiki's own database: sources and their passages, kept apart from the main one. */
   WIKI: D1Database;
@@ -32,6 +43,9 @@ export interface Env {
   /** Vectorize index of approved passages (1,024 dimensions, cosine). Optional, as AI. */
   WIKI_VECTORS?: VectorizeIndex;
 }
+
+/** The signed-in account behind a contribution (plan 043): its row id and its name, which is the only name a contribution carries. */
+export type Contributor = { writerId: number; name: string };
 
 export interface Deps {
   verifyTurnstile(token: string, ip: string | null, env: Env): Promise<boolean>;

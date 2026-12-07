@@ -45,7 +45,6 @@ describe("POST /api/link and /api/link/next", () => {
     expect((await post({ id })).status).toBe(400);
     expect((await post({ id, same: "  " })).status).toBe(400);
     expect((await post({ id, same: "x".repeat(61) })).status).toBe(400);
-    expect((await post({ id, same: "x", name: "n".repeat(61) })).status).toBe(400);
     expect((await post({ id: 99999, same: "x" })).status).toBe(404);
   });
 

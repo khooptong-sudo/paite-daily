@@ -32,6 +32,8 @@ import { publicEntityPaths, renderEntityList, renderEntityPage } from "./kbentit
 import { parsePwId, pwId } from "./pwid";
 import { verifyTurnstile } from "./turnstile";
 import { handleWriter } from "./writer";
+import { handleAuth } from "./accounts";
+import { handleWhatsapp } from "./whatsapp";
 import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
 import { serveImage } from "./images";
@@ -115,8 +117,10 @@ export function createApp(deps: Deps) {
       }
       if (pathname.startsWith("/avatars/") && req.method === "GET") return await publicAvatar(env, pathname);
       if (pathname.startsWith("/img/") && req.method === "GET") return await serveImage(req, env, deps, pathname, deps.now());
-      if (pathname === "/la" || pathname.startsWith("/la/")) { const page = await handleSongsPublic(env, pathname); if (page) return page; }
+      if (pathname === "/la" || pathname.startsWith("/la/")) { const page = await handleSongsPublic(env, pathname, env.TURNSTILE_SITE_KEY); if (page) return page; }
       if (pathname === "/books" || pathname.startsWith("/books/")) { const page = await handleBooksPublic(req, env, deps, pathname); if (page) return page; }
+      if (pathname.startsWith("/auth/whatsapp/")) return await handleWhatsapp(req, env, deps, ctx);
+      if (pathname.startsWith("/auth/")) return await handleAuth(req, env, deps);
       if (pathname.startsWith("/write/api/")) return await handleWriter(req, env, deps, ctx);
       if (pathname.startsWith("/api/writings/")) return await handleWritingsPublic(req, env, deps, pathname);
       if (pathname === "/write" || pathname === "/write/" || pathname === "/write/index.html") {

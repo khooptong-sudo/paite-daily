@@ -189,6 +189,8 @@
       send.disabled = true;
       try {
         const r = await post("/api/converse/correct", { replyId, partIndex: idx, paite: pa.value.trim(), en: en.value.trim() || undefined, note: nt.value.trim() || undefined });
+        // A correction goes to the reviewers as the person's own words, so it needs an account.
+        if (r.status === 401 && window.pdSignInCard) { const card = document.createElement("div"); window.pdSignInCard(card); f.replaceChildren(card); return; }
         const d = r.ok ? await r.json() : null;
         if (!d || !d.ok) throw new Error();
         f.replaceChildren(el("p", "chat-left", t(d.queued === "held" ? "chatCorrectHeld" : "chatCorrectThanks")));

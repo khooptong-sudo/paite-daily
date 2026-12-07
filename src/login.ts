@@ -1,5 +1,6 @@
 import { reviewerName } from "./access";
 import { hashIp, mail } from "./apply";
+import { accountFromOldLogin, logoutCookies } from "./accounts";
 import { json, type Deps, type Env } from "./types";
 
 /**
@@ -8,6 +9,9 @@ import { json, type Deps, type Env } from "./types";
  * per reviewer. Session and link tokens are random; only their SHA-256 is stored.
  */
 export const COOKIE = "__Host-paite_review";
+/** The one account cookie (plan 043). The reviewer and admin cookies above and below are only read now, never issued. */
+export const WRITER_COOKIE = "__Host-paite_writer";
+export const ADMIN_COOKIE = "__Host-paite_admin";
 export const SESSION_MS = 30 * 24 * 3_600_000;
 export const LINK_MS = 3_600_000;
 export const INVITE_MS = 7 * 24 * 3_600_000;
@@ -60,22 +64,37 @@ export async function createSession(env: Env, email: string, now: number): Promi
   return token;
 }
 
-function readCookie(req: Request): string | null {
+export function readCookieNamed(req: Request, name: string): string | null {
   for (const part of (req.headers.get("Cookie") ?? "").split(";")) {
     const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i).trim() === COOKIE) return part.slice(i + 1).trim();
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
   }
   return null;
 }
+const readCookie = (req: Request) => readCookieNamed(req, COOKIE);
 
-const setCookie = (token: string, maxAgeSeconds: number) => `${COOKIE}=${token}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly; Secure; SameSite=Strict`;
+/** The live account session behind the writer cookie (not blocked, not deleted), or null. */
+export type AccountSession = { writerId: number; name: string; email: string | null; verified: boolean; createdAt: number };
+export async function accountSession(req: Request, env: Env, now: number): Promise<AccountSession | null> {
+  const token = readCookieNamed(req, WRITER_COOKIE);
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const r = await env.DB.prepare("SELECT w.id, w.name, w.email, w.email_verified_at, s.created_at FROM writer_sessions s JOIN writers w ON w.id = s.writer_id WHERE s.token_hash = ?1 AND s.expires_at > ?2 AND w.blocked_at IS NULL AND w.deleted_at IS NULL")
+    .bind(await sha256(token), now).first<{ id: number; name: string; email: string | null; email_verified_at: number | null; created_at: number }>();
+  return r ? { writerId: r.id, name: r.name, email: r.email, verified: r.email_verified_at !== null, createdAt: r.created_at } : null;
+}
 
-/** The signed-in reviewer's email, or null. Whether that email is still a reviewer is the caller's check. */
+/**
+ * The signed-in reviewer's email, or null: the old reviewer cookie while it lasts, or an account whose
+ * confirmed email is a reviewer's. Whether the old cookie's email is still a reviewer is the caller's check.
+ */
 export async function verifyReviewer(req: Request, env: Env, now: number): Promise<string | null> {
   const token = readCookie(req);
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const row = await env.DB.prepare("SELECT email FROM reviewer_sessions WHERE token_hash = ?1 AND expires_at > ?2").bind(await sha256(token), now).first<{ email: string }>();
-  return row?.email ?? null;
+  if (token && /^[0-9a-f]{64}$/.test(token)) {
+    const row = await env.DB.prepare("SELECT email FROM reviewer_sessions WHERE token_hash = ?1 AND expires_at > ?2").bind(await sha256(token), now).first<{ email: string }>();
+    if (row) return row.email;
+  }
+  const a = await accountSession(req, env, now);
+  return a?.email && a.verified && (await reviewerName(env, a.email)) !== null ? a.email : null;
 }
 
 /** A one-time link to choose a password. The token travels in the URL fragment, which browsers do not send to servers or pass on as a referrer. */
@@ -99,12 +118,6 @@ async function note(env: Env, keys: string[], now: number): Promise<void> {
     ...keys.map((k) => env.DB.prepare("INSERT INTO reviewer_login_attempts (key, at) VALUES (?1, ?2)").bind(k, now)),
   ]);
 }
-
-const signedIn = (token: string) => {
-  const r = json({ ok: true });
-  r.headers.set("Set-Cookie", setCookie(token, SESSION_MS / 1000));
-  return r;
-};
 
 const LINK_TEXT = (link: string) => `Open this link to choose your Paite Daily reviewer password:
 
@@ -131,14 +144,12 @@ export async function handleLogin(req: Request, env: Env, deps: Deps, pathname: 
     // One answer for a wrong password, an email with no password and a non-reviewer.
     const ok = (await checkPassword(env, email, b.password.slice(0, MAX_PASSWORD))) && (await reviewerName(env, email)) !== null;
     if (!ok) { await note(env, [`login:${email}`, `login-ip:${ip}`], now); return json({ error: "bad_login" }, 401); }
-    return signedIn(await createSession(env, email, now));
+    return await accountFromOldLogin(env, email, (await reviewerName(env, email)) ?? "", b.password.slice(0, MAX_PASSWORD), false, now) ?? json({ error: "bad_login" }, 401);
   }
 
   if (pathname === "/review/api/logout") {
-    const token = readCookie(req);
-    if (token) await env.DB.prepare("DELETE FROM reviewer_sessions WHERE token_hash = ?1").bind(await sha256(token)).run();
     const r = json({ ok: true });
-    r.headers.set("Set-Cookie", setCookie("", 0));
+    for (const c of await logoutCookies(req, env)) r.headers.append("Set-Cookie", c);
     return r;
   }
 
@@ -168,5 +179,5 @@ export async function handleLogin(req: Request, env: Env, deps: Deps, pathname: 
     env.DB.prepare("DELETE FROM reviewer_password_links WHERE email = ?1").bind(link.email),
     env.DB.prepare("DELETE FROM reviewer_login_attempts WHERE key = ?1").bind(`login:${link.email}`),
   ]);
-  return signedIn(await createSession(env, link.email, now));
+  return await accountFromOldLogin(env, link.email, (await reviewerName(env, link.email)) ?? "", b.password, true, now) ?? json({ error: "bad_link" }, 400);
 }

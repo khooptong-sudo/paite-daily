@@ -1,7 +1,7 @@
 import { isOwner } from "./access";
 import { recordConsent, TERMS } from "./consent";
 import { cleanText, isId } from "./text";
-import { json, type Env } from "./types";
+import { json, type Contributor, type Env } from "./types";
 import { ownBinds, ownSql, type Me } from "./own";
 
 // Hear it. Only someone who already has a verified sentence may record, every clip
@@ -37,7 +37,7 @@ export async function nextLine(env: Env, phoneId: string) {
   ).bind(phoneId, VOICES_PER_LINE).first<{ reviewId: number; sentenceId: number; paite: string; english: string }>();
 }
 
-export async function submitRecording(req: Request, env: Env, phoneId: string, now: number): Promise<Response> {
+export async function submitRecording(req: Request, env: Env, phoneId: string, now: number, who?: Contributor): Promise<Response> {
   const url = new URL(req.url);
   const reviewId = Number(url.searchParams.get("reviewId"));
   const ms = Number(req.headers.get("X-Duration"));
@@ -58,18 +58,18 @@ export async function submitRecording(req: Request, env: Env, phoneId: string, n
 
   const key = `pending/${reviewId}/${crypto.randomUUID()}.${mime.split("/")[1]}`;
   await env.AUDIO.put(key, audio, { httpMetadata: { contentType: mime } });
-  const name = await env.DB.prepare("SELECT contributor_name AS n FROM answers WHERE phone_id = ?1 AND contributor_name IS NOT NULL ORDER BY id DESC LIMIT 1").bind(phoneId).first<{ n: string }>();
+  const name = who ? { n: who.name } : await env.DB.prepare("SELECT contributor_name AS n FROM answers WHERE phone_id = ?1 AND contributor_name IS NOT NULL ORDER BY id DESC LIMIT 1").bind(phoneId).first<{ n: string }>();
   // The 5-a-minute, one-per-phone and VOICES_PER_LINE checks are inside the insert, so parallel uploads cannot all pass them.
   let inserted = 0;
   try {
     inserted = (await env.DB.batch([env.DB.prepare(
-      `INSERT INTO recordings (review_id, sentence_id, paite, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+      `INSERT INTO recordings (review_id, sentence_id, paite, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent, writer_id)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?13
        WHERE (SELECT count(*) FROM recordings WHERE phone_id = ?4 AND created_at >= datetime(?11 / 1000, 'unixepoch', '-1 minute')) < 5
          AND NOT EXISTS (SELECT 1 FROM recordings WHERE review_id = ?1 AND phone_id = ?4)
          AND (SELECT count(*) FROM recordings WHERE review_id = ?1 AND status != 'rejected') < ?12`,
-    ).bind(reviewId, line.sentenceId, line.paite, phoneId, name?.n ?? null, key, mime, audio.byteLength, ms, CONSENT, now, VOICES_PER_LINE),
-      recordConsent(env, { kind: "recording", who: "phone:" + phoneId, whoName: name?.n ?? null, licence: CONSENT, terms: TERMS.recording, method: "checkbox", at: now })])
+    ).bind(reviewId, line.sentenceId, line.paite, phoneId, name?.n ?? null, key, mime, audio.byteLength, ms, CONSENT, now, VOICES_PER_LINE, who?.writerId ?? null),
+      recordConsent(env, { kind: "recording", who: who ? "writer:" + who.writerId : "phone:" + phoneId, whoName: name?.n ?? null, licence: CONSENT, terms: TERMS.recording, method: "checkbox", at: now })])
     )[0].meta.changes;
   } catch (e) {
     if (!/UNIQUE constraint failed/.test(String(e))) { await env.AUDIO.delete(key); throw e; }

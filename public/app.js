@@ -75,10 +75,24 @@
       session = await sessionP;
     }
     const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...opts.headers, "X-Session": session } });
-    if (r.status === 401 && !retried) { session = null; return api(path, opts, true); }
+    if (r.status === 401) {
+      // "sign_in": the phone's session is fine but there is no account. The send forms give way to the sign-in card.
+      const j = await r.clone().json().catch(() => ({}));
+      if (j.error === "sign_in") { window.pdAccount = null; gateForms(); showOutbox(); return r; }
+      if (!retried) { session = null; return api(path, opts, true); }
+    }
     return r;
   }
 
+  // Sending needs an account (plan 043). Signed out, each send form gives way to a sign-in card; reading stays open.
+  function gateForms() {
+    const G = window.pdGate;
+    if (!G) return;
+    G($("form"), ".actions, #outbox-note, .ask, .status");
+    G($("meaning-form")); G($("link-form")); G($("word-form"));
+    document.querySelectorAll("form.saying").forEach((f) => G(f));
+  }
+  if (window.pdAccountReady) window.pdAccountReady.then((a) => { if (a === null) { gateForms(); showOutbox(); } else if (a) flushOutbox(); });
   // hear.js records through the same session, and asks for the name through the same card.
   window.paiteApi = api;
   window.paiteAskName = askName;
@@ -153,26 +167,17 @@
     }
   }
 
-  // After every entry, while no name is saved, the card in use asks for one ("Not now" skips only this
-  // time). With a name saved it shows a thank-you line instead, with a way to change it. Saving a name
-  // stamps this phone's earlier unnamed entries through /api/name.
+  // After every entry, a thank-you line with the account's name. No name is asked for: it is the account's.
   // ask-name:start
   function askName(from) {
-    const box = $("ask-name"), who = store.get("name", "");
+    const who = window.pdAccount && window.pdAccount.name;
+    if (!who) return;
+    const box = $("ask-name");
     const host = from && from.closest("section.card");
     if (host && host !== box.parentElement) host.append(box);
-    $("ask-form").hidden = !!who;
-    $("name-thanks").hidden = !who;
-    if (who) $("thanks-line").textContent = (S.thankYou.pai ? `${S.thankYou.pai}, ${who}. ` : "") + `${S.thankYou.en}, ${who}.`;
+    $("thanks-line").textContent = (S.thankYou.pai ? `${S.thankYou.pai}, ${who}. ` : "") + `${S.thankYou.en}, ${who}.`;
     box.hidden = false;
-    // The form is taller than a phone screen, so the ask sits below the fold until brought into view.
     box.scrollIntoView({ block: "nearest" });
-  }
-  function changeName() {
-    $("name").value = store.get("name", "");
-    $("name-thanks").hidden = true;
-    $("ask-form").hidden = false;
-    $("name").focus();
   }
   // ask-name:end
 
@@ -180,7 +185,8 @@
   const showOutbox = () => {
     const n = store.get("outbox", []).length;
     $("outbox-note").hidden = !n;
-    $("outbox-note").textContent = n ? `${n} waiting to send` : "";
+    // Signed out, the saved answers wait for an account: the note says so.
+    $("outbox-note").textContent = !n ? "" : window.pdAccount === null ? `Sign in to send your ${n} saved answer${n === 1 ? "" : "s"}` : `${n} waiting to send`;
   };
   function queueAnswer(body) {
     const box = store.get("outbox", []);
@@ -198,10 +204,9 @@
       while (left-- > 0) {
         const item = store.get("outbox", [])[0];
         if (!item || navigator.onLine === false) break;
-        // The answer may have waited since before a name existed: carry the name now.
-        let body = item.body;
-        try { const queued = JSON.parse(body); if (!queued.name) { queued.name = store.get("name", ""); body = JSON.stringify(queued); } } catch {}
-        const r = await api("/api/answer", { method: "POST", body });
+        const r = await api("/api/answer", { method: "POST", body: item.body });
+        // Not signed in: the answer stays queued and goes after sign-in.
+        if (r.status === 401) break;
         // 400 and 409 will never succeed (bad or closed sentence); 429 and the rest can wait.
         if (r.status >= 500) { const q = store.get("outbox", []); store.set("outbox", [...q.slice(1), q[0]]); continue; } // retry later, do not block the rest
         if (!r.ok && r.status !== 400 && r.status !== 409) break;
@@ -223,7 +228,7 @@
     if (!paite) { $("paite").focus(); return; }
     $("send").disabled = true; $("skip").disabled = true;
     const register = new FormData($("form")).get("register");
-    const body = JSON.stringify({ sentenceId: current.id, paite, register, name: store.get("name", ""), explanation: $("explanation").value.trim(), place: $("place").value.trim() });
+    const body = JSON.stringify({ sentenceId: current.id, paite, register, explanation: $("explanation").value.trim(), place: $("place").value.trim() });
     // No network: keep the answer on the phone and carry on as if it had gone.
     const saveOffline = () => {
       if (!queueAnswer(body)) { status("Too many answers are waiting on this phone. Connect to the internet so they can send."); $("send").disabled = false; $("skip").disabled = false; return; }
@@ -235,6 +240,7 @@
     if (navigator.onLine === false) { saveOffline(); return; }
     try {
       const r = await api("/api/answer", { method: "POST", body });
+      if (r.status === 401) { queueAnswer(body); $("paite").value = ""; $("explanation").value = ""; $("send").disabled = false; $("skip").disabled = false; return; } // no account yet: kept to send after sign-in
       if (r.status === 429) { status(tBoth("tooFast")); $("send").disabled = false; $("skip").disabled = false; return; }
       if (r.status === 400) { status("That answer could not be saved. Please check it and try again."); $("send").disabled = false; $("skip").disabled = false; return; }
       if (!r.ok && r.status !== 409) { status(tBoth("offline")); $("send").disabled = false; $("skip").disabled = false; return; }
@@ -280,7 +286,7 @@
     $("m-send").disabled = true;
     try {
       const r = await api("/api/word/meaning", { method: "POST",
-        body: JSON.stringify({ id: meaningWord.id, english, note: $("m-note").value.trim(), name: store.get("name", "") }) });
+        body: JSON.stringify({ id: meaningWord.id, english, note: $("m-note").value.trim() }) });
       if (r.ok) { ms(tBoth("wordThanks"), true); $("meaning-form").reset(); refreshMe(); nextMeaning(); askName($("m-send")); }
       else ms(tBoth(r.status === 429 ? "tooFast" : "offline"));
     } catch { ms(tBoth("offline")); }
@@ -309,7 +315,7 @@
     if (!same && !opposite) { ls(tBoth("linkNeedOne")); return; }
     $("l-send").disabled = true;
     try {
-      const r = await api("/api/link", { method: "POST", body: JSON.stringify({ id: linkWord.id, same, opposite, name: store.get("name", "") }) });
+      const r = await api("/api/link", { method: "POST", body: JSON.stringify({ id: linkWord.id, same, opposite }) });
       if (r.ok) { ls(tBoth("wordThanks"), true); $("link-form").reset(); refreshMe(); nextLink(); askName($("l-send")); }
       else ls(tBoth(r.status === 429 ? "tooFast" : "offline"));
     } catch { ls(tBoth("offline")); }
@@ -324,7 +330,7 @@
     if (!w("w-english")) { $("w-english").focus(); return; }
     $("w-send").disabled = true;
     try {
-      const r = await api("/api/word", { method: "POST", body: JSON.stringify({ paite: w("w-paite"), english: w("w-english"), note: w("w-note"), name: store.get("name", "") }) });
+      const r = await api("/api/word", { method: "POST", body: JSON.stringify({ paite: w("w-paite"), english: w("w-english"), note: w("w-note") }) });
       if (r.ok) { ws(tBoth("wordThanks"), true); $("word-form").reset(); refreshMe(); askName($("w-send")); } else ws(tBoth(r.status === 429 ? "tooFast" : "offline"));
     } catch { ws(tBoth("offline")); }
     $("w-send").disabled = false;
@@ -344,7 +350,7 @@
       try {
         const r = await api("/api/proverb/submit", { method: "POST", body: JSON.stringify({
           direction: form.dataset.dir, kind: f.kind, paite: text("paite"), english: text("english"),
-          explainer: text("explainer"), name: store.get("name", ""),
+          explainer: text("explainer"),
         }) });
         if (r.ok) { say(tBoth("sayingThanks"), true); form.reset(); refreshMe(); askName(btn); }
         else say(tBoth(r.status === 429 ? "tooFast" : "offline"));
@@ -359,16 +365,6 @@
     status("");
     next();
   });
-
-  $("save-name").addEventListener("click", async () => {
-    const v = $("name").value.trim().slice(0, 60);
-    $("ask-name").hidden = true;
-    if (!v) return;
-    store.set("name", v);
-    try { await api("/api/name", { method: "POST", body: JSON.stringify({ name: v }) }); } catch {}
-  });
-  $("no-name").addEventListener("click", () => { $("ask-name").hidden = true; });
-  $("change-name").addEventListener("click", changeName);
 
   async function feedback() {
     try {

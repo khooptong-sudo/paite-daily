@@ -1,6 +1,6 @@
 import { CC_BY, recordConsent, TERMS } from "./consent";
 import { cap, cleanText, isId } from "./text";
-import { json, type Env } from "./types";
+import { json, type Contributor, type Env } from "./types";
 import { ownBinds, ownSql, type Me } from "./own";
 import { getSameOpposite } from "./sameopposite";
 import { publicReviewerNames, reviewerName as nameOf } from "./access";
@@ -21,13 +21,13 @@ async function wordExists(env: Env, paite: string, english: string): Promise<boo
 }
 
 // POST /api/word, after the contributor session check. Duplicates answer 200 without inserting.
-export async function submitWord(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now()): Promise<Response> {
-  const paite = cleanText(b.paite, 60), english = cleanText(b.english, 120), note = opt(b.note, 200), name = opt(b.name, 60);
-  if (!paite || !english || (b.note && !note) || (b.name && !name)) return json({ error: "bad_request" }, 400);
+export async function submitWord(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now(), who?: Contributor): Promise<Response> {
+  const paite = cleanText(b.paite, 60), english = cleanText(b.english, 120), note = opt(b.note, 200), name = who ? who.name : opt(b.name, 60);
+  if (!paite || !english || (b.note && !note) || (!who && b.name && !name)) return json({ error: "bad_request" }, 400);
   const dup = await wordExists(env, paite, english);
   if (!dup) await env.DB.batch([
-    env.DB.prepare("INSERT INTO word_submissions (paite, english, note, phone_id, contributor_name) VALUES (?1, ?2, ?3, ?4, ?5)").bind(cap(paite), cap(english), note, phoneId, name),
-    recordConsent(env, { kind: "word_submission", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
+    env.DB.prepare("INSERT INTO word_submissions (paite, english, note, phone_id, contributor_name, writer_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(cap(paite), cap(english), note, phoneId, name, who?.writerId ?? null),
+    recordConsent(env, { kind: "word_submission", who: who ? "writer:" + who.writerId : "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
   ]);
   return json({ ok: true });
 }
@@ -44,16 +44,16 @@ export async function nextWordToTranslate(env: Env, phoneId: string): Promise<{ 
 }
 
 /** POST /api/word/meaning: the meaning the contributor gives to a word the page showed them. */
-export async function submitMeaning(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now()): Promise<Response> {
-  const english = cleanText(b.english, 120), note = opt(b.note, 200), name = opt(b.name, 60);
-  if (!isId(b.id) || !english || (b.note && !note) || (b.name && !name)) return json({ error: "bad_request" }, 400);
+export async function submitMeaning(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now(), who?: Contributor): Promise<Response> {
+  const english = cleanText(b.english, 120), note = opt(b.note, 200), name = who ? who.name : opt(b.name, 60);
+  if (!isId(b.id) || !english || (b.note && !note) || (!who && b.name && !name)) return json({ error: "bad_request" }, 400);
   const word = await env.DB.prepare("SELECT paite FROM glossary WHERE id = ?1 AND hidden = 0").bind(b.id).first<{ paite: string }>();
   if (!word) return json({ error: "not_found" }, 404);
   const paite = cap(word.paite);
   const dup = await wordExists(env, paite, english);
   if (!dup) await env.DB.batch([
-    env.DB.prepare("INSERT INTO word_submissions (paite, english, note, phone_id, contributor_name, source) VALUES (?1, ?2, ?3, ?4, ?5, 'meaning')").bind(paite, cap(english), note, phoneId, name),
-    recordConsent(env, { kind: "word_submission", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
+    env.DB.prepare("INSERT INTO word_submissions (paite, english, note, phone_id, contributor_name, source, writer_id) VALUES (?1, ?2, ?3, ?4, ?5, 'meaning', ?6)").bind(paite, cap(english), note, phoneId, name, who?.writerId ?? null),
+    recordConsent(env, { kind: "word_submission", who: who ? "writer:" + who.writerId : "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
   ]);
   return json({ ok: true });
 }
@@ -70,33 +70,33 @@ export async function nextLinkWord(env: Env, phoneId: string): Promise<{ id: num
 }
 
 /** One pending link, unless the words are equal or the pair is already there in either direction. */
-async function insertLink(env: Env, phoneId: string, paite: string, other: string | null, kind: "same" | "opposite", name: string | null): Promise<void> {
+async function insertLink(env: Env, phoneId: string, paite: string, other: string | null, kind: "same" | "opposite", name: string | null, writerId: number | null = null): Promise<void> {
   if (!other || fold(other) === fold(paite)) return;
   // Links from before pair_key existed have no key: look at those the slow way.
   const { results } = await env.DB.prepare("SELECT paite, other FROM word_links WHERE kind = ?1 AND pair_key IS NULL").bind(kind).all<{ paite: string; other: string }>();
   const a = fold(paite), b = fold(other);
   if (results.some((r) => (fold(r.paite) === a && fold(r.other) === b) || (fold(r.paite) === b && fold(r.other) === a))) return;
   // The unique key makes a second request at the same moment insert nothing.
-  await env.DB.prepare("INSERT OR IGNORE INTO word_links (paite, other, kind, phone_id, contributor_name, pair_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
-    .bind(paite, cap(other), kind, phoneId, name, [a, b].sort().join("\u0001")).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO word_links (paite, other, kind, phone_id, contributor_name, pair_key, writer_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
+    .bind(paite, cap(other), kind, phoneId, name, [a, b].sort().join("\u0001"), writerId).run();
 }
 
 /** POST /api/link: a word with the same or the opposite meaning. Waits for a reviewer. Duplicates answer 200 without inserting. */
-export async function submitLink(env: Env, phoneId: string, b: Record<string, unknown>): Promise<Response> {
-  const given = { same: opt(b.same, 60), opposite: opt(b.opposite, 60) }, name = opt(b.name, 60);
-  if (!isId(b.id) || (b.same && !given.same) || (b.opposite && !given.opposite) || (!given.same && !given.opposite) || (b.name && !name)) return json({ error: "bad_request" }, 400);
+export async function submitLink(env: Env, phoneId: string, b: Record<string, unknown>, who?: Contributor): Promise<Response> {
+  const given = { same: opt(b.same, 60), opposite: opt(b.opposite, 60) }, name = who ? who.name : opt(b.name, 60);
+  if (!isId(b.id) || (b.same && !given.same) || (b.opposite && !given.opposite) || (!given.same && !given.opposite) || (!who && b.name && !name)) return json({ error: "bad_request" }, 400);
   const word = await env.DB.prepare("SELECT paite FROM glossary WHERE id = ?1 AND hidden = 0").bind(b.id).first<{ paite: string }>();
   if (!word) return json({ error: "not_found" }, 404);
   const paite = cap(word.paite);
-  for (const kind of ["same", "opposite"] as const) await insertLink(env, phoneId, paite, given[kind], kind, name);
+  for (const kind of ["same", "opposite"] as const) await insertLink(env, phoneId, paite, given[kind], kind, name, who?.writerId ?? null);
   return json({ ok: true });
 }
 
 /** POST /api/link/pair: any two words and how they relate, from the Same & Opposite page. Waits for a reviewer. */
-export async function submitPair(env: Env, phoneId: string, b: Record<string, unknown>): Promise<Response> {
-  const paite = cleanText(b.paite, 60), other = cleanText(b.other, 60), name = opt(b.name, 60);
-  if (!paite || !other || (b.kind !== "same" && b.kind !== "opposite") || (b.name && !name) || paite.trim().toLowerCase() === other.trim().toLowerCase()) return json({ error: "bad_request" }, 400);
-  await insertLink(env, phoneId, cap(paite), other, b.kind, name);
+export async function submitPair(env: Env, phoneId: string, b: Record<string, unknown>, who?: Contributor): Promise<Response> {
+  const paite = cleanText(b.paite, 60), other = cleanText(b.other, 60), name = who ? who.name : opt(b.name, 60);
+  if (!paite || !other || (b.kind !== "same" && b.kind !== "opposite") || (!who && b.name && !name) || paite.trim().toLowerCase() === other.trim().toLowerCase()) return json({ error: "bad_request" }, 400);
+  await insertLink(env, phoneId, cap(paite), other, b.kind, name, who?.writerId ?? null);
   return json({ ok: true });
 }
 

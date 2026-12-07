@@ -13,6 +13,7 @@ import { readSession, signSession } from "./session";
 import { cleanText, isId, isPhoneId } from "./text";
 import { refillOnDemand } from "./refill";
 import { nextLinkWord, nextWordToTranslate, submitLink, submitMeaning, submitPair, submitWord } from "./words";
+import { submitSongSuggestions } from "./songs";
 import { submitProverbAnswer, submitProverbPair } from "./proverbs";
 import { submitWordRecording } from "./wordrecordings";
 import { nextLine, submitRecording, verifiedCount } from "./recordings";
@@ -21,7 +22,8 @@ import { checkSpelling } from "./spelling";
 import { cleanPlace } from "./places";
 import { weekFor } from "./week";
 import { streakFor } from "./streak";
-import { json, type Deps, type Env } from "./types";
+import { accountSession } from "./login";
+import { json, type Contributor, type Deps, type Env } from "./types";
 
 const DAY_MS = 86_400_000;
 
@@ -34,25 +36,35 @@ async function body(req: Request): Promise<Record<string, unknown>> {
   }
 }
 
-/** The contributor gave their name after their first entry: name the rows this phone left unnamed. */
-async function setName(env: Env, phoneId: string, b: Record<string, unknown>): Promise<Response> {
-  const name = cleanText(b.name, 60);
-  if (!name) return json({ error: "bad_request" }, 400);
-  let stamped = 0;
+/** The signed-in account behind a contribution, or null (the route then answers 401 sign_in). Blocked and deleted accounts are not signed in. */
+export async function requireContributor(req: Request, env: Env, now: number): Promise<Contributor | null> {
+  const a = await accountSession(req, env, now);
+  return a ? { writerId: a.writerId, name: a.name } : null;
+}
+
+// Everything that stores a person's own words or voice for a queue or the open datasets.
+const SIGN_IN_TO_SEND = new Set(["/api/answer", "/api/word", "/api/word/meaning", "/api/link", "/api/link/pair", "/api/proverb/answer", "/api/proverb/submit", "/api/record", "/api/word-recordings", "/api/dictionary/fix", "/api/song/suggest"]);
+
+/**
+ * A phone sends something while signed in: link the phone to the account (a phone already linked to another account
+ * is left alone) and, the first time, give the phone's earlier unnamed rows the account's name and id.
+ */
+async function linkPhone(env: Env, phoneId: string, who: Contributor, now: number): Promise<void> {
+  const linked = await env.DB.prepare("INSERT OR IGNORE INTO writer_phones (phone_id, writer_id, linked_at) VALUES (?1, ?2, ?3)").bind(phoneId, who.writerId, now).run();
+  if (!linked.meta.changes) return;
   // [table, name column, phone column]. Only NULL or blank names are stamped, never an existing one.
   const targets: [string, string, string][] = [
     ["answers", "contributor_name", "phone_id"], ["word_submissions", "contributor_name", "phone_id"],
     ["proverb_answers", "contributor_name", "phone_id"], ["proverbs", "contributor_name", "submitted_by"],
     ["word_links", "contributor_name", "phone_id"], ["dictionary_fixes", "name", "phone_id"],
     ["recordings", "contributor_name", "phone_id"], ["word_recordings", "contributor_name", "phone_id"],
+    ["song_suggestions", "contributor_name", "phone_id"],
   ];
   for (const [table, col, phone] of targets) {
-    const r = await env.DB.prepare(
-      `UPDATE ${table} SET ${col} = ?1 WHERE ${phone} = ?2 AND TRIM(COALESCE(${col}, '')) = ''`,
-    ).bind(name, phoneId).run();
-    stamped += r.meta.changes ?? 0;
+    await env.DB.prepare(
+      `UPDATE ${table} SET ${col} = ?1, writer_id = ?3 WHERE ${phone} = ?2 AND TRIM(COALESCE(${col}, '')) = ''`,
+    ).bind(who.name, phoneId, who.writerId).run();
   }
-  return json({ ok: true, stamped });
 }
 
 export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?: ExecutionContext): Promise<Response> {
@@ -90,7 +102,10 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
   if ((pathname === "/api/converse" || pathname === "/api/converse/correct") && req.method === "POST") {
     const b = await body(req);
     const key = "ip:" + (await hashIp(req.headers.get("CF-Connecting-IP") ?? "unknown", env.SESSION_SECRET));
-    return pathname === "/api/converse" ? converse(env, deps.fetch ?? fetch, b, key, deps.now()) : correct(env, b, key, deps.now());
+    if (pathname === "/api/converse") return converse(env, deps.fetch ?? fetch, b, key, deps.now());
+    // A correction goes into the review queue as the person's own words, so it needs an account like the other sends.
+    const who = await requireContributor(req, env, deps.now());
+    return who ? correct(env, b, key, deps.now(), who) : json({ error: "sign_in", message: "Please sign in to send this." }, 401);
   }
 
   // Which ask endpoint this visitor may use: everyone once WIKI_PUBLIC is "1", before that signed-in reviewers only.
@@ -111,6 +126,13 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
 
   const phoneId = await readSession(req.headers.get("X-Session"), deps.now(), env.SESSION_SECRET);
   if (!phoneId) return json({ error: "no_session" }, 401);
+  // Sending needs an account. The name on what is sent is always the account's.
+  let who: Contributor | undefined;
+  if (req.method === "POST" && SIGN_IN_TO_SEND.has(pathname)) {
+    who = (await requireContributor(req, env, deps.now())) ?? undefined;
+    if (!who) return json({ error: "sign_in", message: "Please sign in to send this." }, 401);
+    await linkPhone(env, phoneId, who, deps.now());
+  }
 
   if (pathname === "/api/next" && req.method === "GET") {
     // ?s=<id>: a sentence shared by Ask a relative. Served when this phone may answer it;
@@ -158,33 +180,36 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
     const line = await nextLine(env, phoneId);
     return line ? json(line) : new Response(null, { status: 204 });
   }
-  if (pathname === "/api/record" && req.method === "POST") return submitRecording(req, env, phoneId, deps.now());
-  if (pathname === "/api/word-recordings" && req.method === "POST") return submitWordRecording(req, env, phoneId, deps.now());
+  if (pathname === "/api/record" && req.method === "POST") return submitRecording(req, env, phoneId, deps.now(), who);
+  if (pathname === "/api/word-recordings" && req.method === "POST") return submitWordRecording(req, env, phoneId, deps.now(), who);
 
   if (pathname === "/api/spelling" && req.method === "POST") return checkSpelling(env, await body(req), deps.now(), phoneId);
   if (pathname === "/api/grammar" && req.method === "POST") return checkGrammar(env, phoneId, await body(req), deps.now(), deps.fetch ?? ((u, i) => fetch(u, i)));
 
-  if (pathname === "/api/word" && req.method === "POST") return submitWord(env, phoneId, await body(req), deps.now());
-  if (pathname === "/api/dictionary/fix" && req.method === "POST") return submitFix(env, phoneId, await body(req), deps.now());
+  if (pathname === "/api/word" && req.method === "POST") return submitWord(env, phoneId, await body(req), deps.now(), who);
+  if (pathname === "/api/dictionary/fix" && req.method === "POST") return submitFix(env, phoneId, await body(req), deps.now(), who);
 
-  if (pathname === "/api/proverb/answer" && req.method === "POST") return submitProverbAnswer(env, phoneId, await body(req), deps.now());
+  if (pathname === "/api/proverb/answer" && req.method === "POST") return submitProverbAnswer(env, phoneId, await body(req), deps.now(), who);
 
-  if (pathname === "/api/proverb/submit" && req.method === "POST") return submitProverbPair(env, phoneId, await body(req), deps.now());
+  if (pathname === "/api/song/suggest" && req.method === "POST") return submitSongSuggestions(env, phoneId, await body(req), deps.now(), who);
 
-  if (pathname === "/api/name" && req.method === "POST") return setName(env, phoneId, await body(req));
+  if (pathname === "/api/proverb/submit" && req.method === "POST") return submitProverbPair(env, phoneId, await body(req), deps.now(), who);
+
+  // Old cached pages still ask to save a name: the account name is used now, so there is nothing to do.
+  if (pathname === "/api/name" && req.method === "POST") return (await requireContributor(req, env, deps.now())) ? json({ ok: true }) : json({ error: "sign_in", message: "Please sign in." }, 401);
 
   if (pathname === "/api/word/next" && req.method === "GET") {
     const w = await nextWordToTranslate(env, phoneId);
     return w ? json(w) : new Response(null, { status: 204 });
   }
-  if (pathname === "/api/word/meaning" && req.method === "POST") return submitMeaning(env, phoneId, await body(req), deps.now());
+  if (pathname === "/api/word/meaning" && req.method === "POST") return submitMeaning(env, phoneId, await body(req), deps.now(), who);
 
   if (pathname === "/api/link/next" && req.method === "GET") {
     const w = await nextLinkWord(env, phoneId);
     return w ? json(w) : new Response(null, { status: 204 });
   }
-  if (pathname === "/api/link" && req.method === "POST") return submitLink(env, phoneId, await body(req));
-  if (pathname === "/api/link/pair" && req.method === "POST") return submitPair(env, phoneId, await body(req));
+  if (pathname === "/api/link" && req.method === "POST") return submitLink(env, phoneId, await body(req), who);
+  if (pathname === "/api/link/pair" && req.method === "POST") return submitPair(env, phoneId, await body(req), who);
 
   if (pathname === "/api/skip" && req.method === "POST") {
     const b = await body(req);
@@ -197,15 +222,15 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
     const b = await body(req);
     const paite = cleanText(b.paite, 300);
     const register = (b.register ?? "both") as Register;
-    const name = b.name === undefined || b.name === "" ? null : cleanText(b.name, 60);
+    const name = who!.name;
     const blank = b.explanation === undefined || b.explanation === null || (typeof b.explanation === "string" && !b.explanation.trim());
     const explanation = blank ? null : cleanText(b.explanation, 500);
     const place = cleanPlace(b.place);
-    if (!isId(b.sentenceId) || !paite || (!blank && !explanation) || place === undefined || !["spoken", "written", "both"].includes(register) || (b.name && !name)) {
+    if (!isId(b.sentenceId) || !paite || (!blank && !explanation) || place === undefined || !["spoken", "written", "both"].includes(register)) {
       return json({ error: "bad_request" }, 400);
     }
     if ((await answersInLastMinute(env.DB, phoneId)) >= 10) return json({ error: "slow_down" }, 429);
-    const result = await recordAnswer(env.DB, { phoneId, sentenceId: b.sentenceId as number, paite, register, name, explanation, place }, deps.now());
+    const result = await recordAnswer(env.DB, { phoneId, sentenceId: b.sentenceId as number, paite, register, name, writerId: who!.writerId, explanation, place }, deps.now());
     return result === "ok" ? json({ ok: true }) : result === "slow" ? json({ error: "slow_down" }, 429) : json({ error: "closed" }, 409);
   }
 

@@ -3,7 +3,7 @@ import { CC_BY, recordConsent, TERMS } from "./consent";
 import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { cap, cleanText, isId } from "./text";
-import { json, type Env } from "./types";
+import { json, type Contributor, type Env } from "./types";
 import { dtop } from "./dtop";
 import { hideContacts } from "./privacy";
 
@@ -69,10 +69,10 @@ export const proverbsJson = (xs: Proverb[]) =>
  * POST /api/proverb/answer, after the contributor session check: a Paite version
  * of an English idiom. Stored for a reviewer, never published straight away.
  */
-export async function submitProverbAnswer(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now()): Promise<Response> {
-  const paite = opt(b.paite, 300), english = opt(b.english, 300), explainer = opt(b.explainer, 600), explainer_en = opt(b.explainer_en, 600), name = opt(b.name, 60);
+export async function submitProverbAnswer(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now(), who?: Contributor): Promise<Response> {
+  const paite = opt(b.paite, 300), english = opt(b.english, 300), explainer = opt(b.explainer, 600), explainer_en = opt(b.explainer_en, 600), name = who ? who.name : opt(b.name, 60);
   if (!isId(b.id) || (!paite && !english)) return json({ error: "bad_request" }, 400);
-  if ((b.explainer && !explainer) || (b.explainer_en && !explainer_en) || (b.name && !name)) return json({ error: "bad_request" }, 400);
+  if ((b.explainer && !explainer) || (b.explainer_en && !explainer_en) || (!who && b.name && !name)) return json({ error: "bad_request" }, 400);
   const p = await env.DB.prepare("SELECT status, accepting_more, paite, english FROM proverbs WHERE id = ?1")
     .bind(b.id)
     .first<{ status: string; accepting_more: number; paite: string | null; english: string | null }>();
@@ -89,12 +89,12 @@ export async function submitProverbAnswer(env: Env, phoneId: string, b: Record<s
   if (!line) return json({ error: "bad_request" }, 400);
   // One statement, so a double tap cannot insert the rendering twice.
   await env.DB.batch([env.DB.prepare(
-    `INSERT INTO proverb_answers (proverb_id, paite, english, explainer, explainer_en, phone_id, contributor_name)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+    `INSERT INTO proverb_answers (proverb_id, paite, english, explainer, explainer_en, phone_id, contributor_name, writer_id)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9
      WHERE NOT EXISTS (SELECT 1 FROM proverb_answers WHERE proverb_id = ?1 AND phone_id = ?6 AND lower(COALESCE(${column}, '')) = lower(?8))`,
   )
-    .bind(b.id, wantsPaite ? cap(line) : null, wantsPaite ? null : cap(line), explainer, explainer_en, phoneId, name, line),
-  recordConsent(env, { kind: "proverb_answer", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now })]);
+    .bind(b.id, wantsPaite ? cap(line) : null, wantsPaite ? null : cap(line), explainer, explainer_en, phoneId, name, line, who?.writerId ?? null),
+  recordConsent(env, { kind: "proverb_answer", who: who ? "writer:" + who.writerId : "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now })]);
   return json({ ok: true });
 }
 
@@ -102,23 +102,23 @@ export async function submitProverbAnswer(env: Env, phoneId: string, b: Record<s
  * POST /api/proverb/submit, after the contributor session check: a whole saying
  * pair from the front page, in either direction. It waits for a reviewer.
  */
-export async function submitProverbPair(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now()): Promise<Response> {
+export async function submitProverbPair(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now(), who?: Contributor): Promise<Response> {
   const paite = cleanText(b.paite, 300), english = cleanText(b.english, 300);
-  const explainer = opt(b.explainer, 600), explainer_en = opt(b.explainer_en, 600), name = opt(b.name, 60);
+  const explainer = opt(b.explainer, 600), explainer_en = opt(b.explainer_en, 600), name = who ? who.name : opt(b.name, 60);
   const kind = b.kind === "idiom" ? "idiom" : "proverb";
   const direction = b.direction === "pai2en" ? "pai2en" : "en2pai";
   if (!paite || !english) return json({ error: "bad_request" }, 400);
-  if ((b.explainer && !explainer) || (b.explainer_en && !explainer_en) || (b.name && !name)) return json({ error: "bad_request" }, 400);
+  if ((b.explainer && !explainer) || (b.explainer_en && !explainer_en) || (!who && b.name && !name)) return json({ error: "bad_request" }, 400);
   // Either line already known means the saying is already here: answer ok, insert nothing.
   // One statement, with the unique index as backstop: a double tap answers ok with one row.
   try {
     await env.DB.batch([env.DB.prepare(
-      `INSERT INTO proverbs (kind, paite, english, explainer, explainer_en, entered_from, status, source, submitted_by, contributor_name)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'pending', 'contributed', ?7, ?8
+      `INSERT INTO proverbs (kind, paite, english, explainer, explainer_en, entered_from, status, source, submitted_by, contributor_name, writer_id)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'pending', 'contributed', ?7, ?8, ?11
        WHERE NOT EXISTS (SELECT 1 FROM proverbs WHERE lower(paite) = lower(?9) OR lower(english) = lower(?10))`,
     )
-      .bind(kind, cap(paite), cap(english), explainer, explainer_en, direction, phoneId, name, paite, english),
-    recordConsent(env, { kind: "proverb", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now })]);
+      .bind(kind, cap(paite), cap(english), explainer, explainer_en, direction, phoneId, name, paite, english, who?.writerId ?? null),
+    recordConsent(env, { kind: "proverb", who: who ? "writer:" + who.writerId : "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now })]);
   } catch (e) {
     if (!/UNIQUE constraint failed/.test(String(e))) throw e;
   }
@@ -165,27 +165,20 @@ var val=ta.value.trim();if(!val){ta.focus();return}
 btn.disabled=true;st.className="st";st.textContent=t("sending","Sending\u2026");
 token().then(function(tk){return fetch("/api/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({phoneId:phone(),turnstileToken:tk})})})
 .then(function(r){if(!r.ok)throw new Error("session");return r.json()})
-.then(function(j){var body={id:Number(f.dataset.id),explainer:ex?ex.value.trim():""};body[side]=val;var who=saved();if(who)body.name=who;
+.then(function(j){var body={id:Number(f.dataset.id),explainer:ex?ex.value.trim():""};body[side]=val;
 return fetch("/api/proverb/answer",{method:"POST",headers:{"content-type":"application/json","X-Session":j.session},body:JSON.stringify(body)})})
-.then(function(r){if(r.status===429)throw new Error("slow");if(!r.ok)throw new Error("bad");
+.then(function(r){if(r.status===401)throw new Error("signin");if(r.status===429)throw new Error("slow");if(!r.ok)throw new Error("bad");
         st.className="st ok";st.textContent=t("proverbThanks","Thanks! A reviewer will check it.");ta.value="";if(ex)ex.value="";btn.disabled=false;ask(f)})
-.catch(function(e){btn.disabled=false;st.className="st err";
+.catch(function(e){btn.disabled=false;if(e.message==="signin"){gate(f);return}st.className="st err";
 st.textContent=e.message==="slow"?t("tooFast","Slow down a little, then try again."):t("offline","Could not send. Check your internet and try again.")})})});
 var ak=document.getElementById("ask-name");
-function saved(){try{return JSON.parse(localStorage.getItem("pd:name"))||""}catch(e){return ""}}
-function ask(el){if(!ak)return;var who=saved();
+function ask(el){var who=window.pdAccount&&window.pdAccount.name;if(!ak||!who)return;
 var li=el&&el.closest("li");if(li&&li.parentNode&&li.nextSibling!==ak)li.parentNode.insertBefore(ak,li.nextSibling);
-document.getElementById("ask-form").hidden=!!who;document.getElementById("name-thanks").hidden=!who;
-if(who){var a=S.thankYou||{};document.getElementById("thanks-line").textContent=(a.pai?a.pai+", "+who+". ":"")+(a.en||"Thank you")+", "+who+"."}
+var a=S.thankYou||{};document.getElementById("thanks-line").textContent=(a.pai?a.pai+", "+who+". ":"")+(a.en||"Thank you")+", "+who+".";
 ak.hidden=false;ak.scrollIntoView({block:"nearest"})}
-function nameSession(){return token().then(function(tk){return fetch("/api/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({phoneId:phone(),turnstileToken:tk})})}).then(function(r){if(!r.ok)throw new Error("session");return r.json()})}
-if(ak){
-var nm=document.getElementById("name"),sv=document.getElementById("save-name"),nn=document.getElementById("no-name"),ch=document.getElementById("change-name");
-if(sv)sv.addEventListener("click",function(){var v=nm?nm.value.trim().slice(0,60):"";ak.hidden=true;if(!v)return;
-try{localStorage.setItem("pd:name",JSON.stringify(v))}catch(e){}
-nameSession().then(function(j){return fetch("/api/name",{method:"POST",headers:{"content-type":"application/json","X-Session":j.session},body:JSON.stringify({name:v})})}).catch(function(){})});
-if(nn)nn.addEventListener("click",function(){ak.hidden=true});
-if(ch)ch.addEventListener("click",function(){nm.value=saved();document.getElementById("name-thanks").hidden=true;document.getElementById("ask-form").hidden=false;nm.focus()});}
+function gate(el){if(window.pdGate)window.pdGate(el)}
+function whenAccount(fn){function go(){window.pdAccountReady&&window.pdAccountReady.then(fn)}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",go):go()}
+whenAccount(function(a){if(a===null)document.querySelectorAll("form[data-id]").forEach(gate)});
 })();`;
 
 const tag = (k: Kind) =>
@@ -318,12 +311,7 @@ ${waiting ? `<p class="note" id="waiting"><span data-s="waitingNote">English idi
 ${body}
 <a class="cta" href="/"><span>Paite Daily<small data-s="addSentence">Add a Sentence</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
 <div id="ask-name" hidden>
-<div id="ask-form">
-<p id="askName" data-s="askName">Want your name on the Paite contributors list?</p>
-<input id="name" spellcheck="false" aria-labelledby="askName" maxlength="60" autocomplete="nickname" placeholder="Your Name">
-<div class="actions"><button type="button" class="primary" id="save-name" data-s="saveName">Add My Name</button><button type="button" id="no-name" data-s="notNow">Not now</button></div>
-</div>
-<p id="name-thanks" hidden><span id="thanks-line"></span> <button type="button" id="change-name" data-s="changeName">Change</button></p>
+<p id="name-thanks"><span id="thanks-line"></span></p>
 </div>
 ${FOOTER}
 </main>

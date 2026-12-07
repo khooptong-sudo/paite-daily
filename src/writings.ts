@@ -19,7 +19,7 @@ import { istDay } from "./wordofday";
  * writer.ts; reviewer routes (/review/api/writings/...) are called from review.ts after its own checks;
  * the public pages and the read and comment endpoints need no sign-in. See plans/writings.md.
  */
-export type Writer = { id: number; email: string; name: string; slug: string; bio: string | null; honorific: string | null; verified: boolean; avatarKey: string | null };
+export type Writer = { id: number; email: string | null; name: string; slug: string; bio: string | null; honorific: string | null; verified: boolean; avatarKey: string | null };
 const KINDS = ["article", "poem", "story", "note"] as const;
 const LANGS = ["pck", "en", "mixed"] as const;
 const PHONE_INFO = "writing_comments.phone";
@@ -126,7 +126,7 @@ export async function handleWriterPieces(env: Env, deps: Deps, w: Writer, method
     const p = await own(env, b.id, w.id);
     if (!p) return fail("not_found", 404);
     if (p.status !== "published" && p.status !== "pending") return fail("bad_state", 409);
-    if (p.kb_source_id) await withdrawSource(env, p.kb_source_id, { email: "writer:" + w.email }, "Withdrawn by the writer", now);
+    if (p.kb_source_id) await withdrawSource(env, p.kb_source_id, { email: "writer:" + (w.email ?? w.id) }, "Withdrawn by the writer", now);
     await env.DB.batch([
       env.DB.prepare("UPDATE writings SET status = 'withdrawn', pending_title = NULL, pending_body = NULL, edit_submitted_at = NULL, kb_source_id = NULL, updated_at = ?2 WHERE id = ?1").bind(p.id, now),
       withdrawConsent(env, "writing", p.id, "Withdrawn by the writer", now),
@@ -156,7 +156,7 @@ export async function handleWriterPieces(env: Env, deps: Deps, w: Writer, method
   }
   if (sub === "/comment/delete" && method === "POST") {
     if (!isId(b.id)) return fail("bad_request");
-    const r = await env.DB.prepare("UPDATE writing_comments SET deleted_at = ?3, deleted_by = ?4 WHERE id = ?1 AND deleted_at IS NULL AND writing_id IN (SELECT id FROM writings WHERE writer_id = ?2)").bind(b.id, w.id, now, "writer:" + w.email).run();
+    const r = await env.DB.prepare("UPDATE writing_comments SET deleted_at = ?3, deleted_by = ?4 WHERE id = ?1 AND deleted_at IS NULL AND writing_id IN (SELECT id FROM writings WHERE writer_id = ?2)").bind(b.id, w.id, now, "writer:" + (w.email ?? w.id)).run();
     return r.meta.changes ? json({ ok: true }) : fail("not_found", 404);
   }
   return null;
@@ -308,7 +308,7 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
     if (b.note !== undefined && b.note !== null && b.note !== "") { why = cleanText(b.note, 500); if (!why) return fail("bad_request"); }
     const p = await env.DB.prepare(`SELECT * FROM writings WHERE id = ?1 AND ${queued}`).bind(b.id).first<Piece>();
     if (!p) return fail("not_pending", 409);
-    const writer = (await env.DB.prepare("SELECT name, email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ name: string; email: string }>())!;
+    const writer = (await env.DB.prepare("SELECT name, email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ name: string; email: string | null }>())!;
     const edit = p.status === "published";
     const lines = (t: string) => t.replace(/\s+/g, " ");
     let text: string;
@@ -329,8 +329,10 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
       await logAction(env, email, now, { action: "approve", writingId: p.id, writerId: p.writer_id, summary: `Approved ${edit ? "an edit of " : ""}"${lines(title)}"${why ? `. Note: ${why}` : ""}` });
       text = `Your ${edit ? "edit of " : ""}piece "${lines(title)}" is now published: ${SITE}/writings/${slug}${why ? `\n\nReviewer's note: ${why}` : ""}\n\nThank you for writing for Paite Daily.\n`;
     }
-    const sent = mail(env, writer.email, `Paite Daily: your writing was ${b.decision === "approve" ? "published" : "returned"}`, text);
-    if (ctx) ctx.waitUntil(sent); else await sent;
+    if (writer.email) {
+      const sent = mail(env, writer.email, `Paite Daily: your writing was ${b.decision === "approve" ? "published" : "returned"}`, text);
+      if (ctx) ctx.waitUntil(sent); else await sent;
+    }
     return json({ ok: true });
   }
   if (sub === "/published" && method === "GET") {
@@ -358,9 +360,9 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
     if (!what) return fail("bad_request");
     if (!(await applyEdit(env, p, next, email, now))) return fail("source_failed", 500);
     await logAction(env, email, now, { action: "edit", writingId: p.id, writerId: p.writer_id, old, summary: `Edited ${what}.${note ? ` Note: ${note}` : ""}` });
-    const writer = (await env.DB.prepare("SELECT email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ email: string }>())!;
-    // Placeholder authors (no real mailbox) have an address ending in .invalid.
-    if (!writer.email.endsWith(".invalid")) {
+    const writer = (await env.DB.prepare("SELECT email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ email: string | null }>())!;
+    // Placeholder authors (no real mailbox) have an address ending in .invalid; accounts with no email get nothing either.
+    if (writer.email && !writer.email.endsWith(".invalid")) {
       const sent = mail(env, writer.email, "Paite Daily: a reviewer edited your piece", `A reviewer edited your piece "${plainMarks(title).replace(/\s+/g, " ")}".\n\nSee it here: ${SITE}/writings/${p.slug}${note ? `\n\nReviewer's note: ${note}` : ""}\n`);
       if (ctx) ctx.waitUntil(sent); else await sent;
     }
@@ -383,8 +385,8 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
     if (!(await applyEdit(env, p, back, email, now))) return fail("source_failed", 500);
     await logAction(env, email, now, { action: "restore", writingId: p.id, writerId: p.writer_id, old, summary: `Restored the version from before the change of ${new Date(l.created_at).toISOString().slice(0, 16).replace("T", " ")} UTC: ${what}.` });
     // Tell the writer, as for a reviewer's edit (placeholder authors with a .invalid address get nothing).
-    const writer = await env.DB.prepare("SELECT email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ email: string }>();
-    if (writer && !writer.email.endsWith(".invalid")) {
+    const writer = await env.DB.prepare("SELECT email FROM writers WHERE id = ?1").bind(p.writer_id).first<{ email: string | null }>();
+    if (writer?.email && !writer.email.endsWith(".invalid")) {
       const sent = mail(env, writer.email, "Paite Daily: an earlier version of your piece is back", `A reviewer put back an earlier version of your piece "${plainMarks(back.title).replace(/\s+/g, " ")}".\n\nSee it here: ${SITE}/writings/${p.slug}\n`);
       if (ctx) ctx.waitUntil(sent); else await sent;
     }
@@ -577,7 +579,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=207">
+<link rel="stylesheet" href="/marks.css?v=208">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">

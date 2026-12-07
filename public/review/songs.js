@@ -33,7 +33,7 @@
     const songs = r.data.songs || [];
     box.replaceChildren(...(songs.length ? songs.map((s) => el("div", { class: "item" },
       el("button", { type: "button", class: "title", text: s.title, on: { click: () => openSong(s.id) } }),
-      el("p", { class: "meta", text: `${s.status} · ${s.lines} lines: ${s.open} open, ${s.translated} to check, ${s.approved} approved${s.open_data ? " · open data" : ""}` }))) : [el("p", { class: "empty", text: "No songs yet." })]));
+      el("p", { class: "meta", text: `${s.status} · ${s.lines} lines: ${s.open} open, ${s.translated} to check, ${s.approved} approved${s.open_data ? " · open data" : ""}${s.pending ? ` · ${s.pending} suggestions waiting` : ""}` }))) : [el("p", { class: "empty", text: "No songs yet." })]));
   }
 
   async function openSong(id) {
@@ -55,7 +55,14 @@
         const res = await call(`/${id}/line`, { n: l.n, decision, english: en.value.trim() || undefined, paite: pa.value.trim() !== l.paite ? pa.value.trim() : undefined, note: note.value.trim() || undefined });
         if (!res.ok) out.textContent = problem(res); else refresh();
       };
-      parts.push(el("div", { class: "sg-line" }, pa, en, out, note, el("div", { class: "actions" },
+      const sugs = (l.suggestions || []).map((q) => {
+        const text = el("textarea", { rows: 2, maxlength: 300, "aria-label": "Suggested English" }); text.value = q.english;
+        const res = el("p", { class: "meta", text: `${q.name || "No name"} · ${new Date(q.at).toLocaleDateString()}` });
+        const use = async () => { const r = await call(`/${id}/line`, { n: l.n, decision: "approve", use: q.id, english: text.value.trim() !== q.english ? text.value.trim() : undefined, paite: pa.value.trim() !== l.paite ? pa.value.trim() : undefined }); if (!r.ok) res.textContent = problem(r); else refresh(); };
+        const no = async () => { const r = await call(`/${id}/suggestion`, { id: q.id, decision: "not_used" }); if (!r.ok) res.textContent = problem(r); else refresh(); };
+        return el("div", { class: "item" }, text, res, el("div", { class: "actions" }, el("button", { type: "button", class: "accept", text: "Use this", on: { click: use } }), el("button", { type: "button", text: "Not this one", on: { click: no } })));
+      });
+      parts.push(el("div", { class: "sg-line" }, pa, en, out, ...sugs, note, el("div", { class: "actions" },
         el("button", { type: "button", class: "accept", text: l.status === "approved" ? "Approve again" : "Approve", on: { click: act("approve") } }),
         el("button", { type: "button", text: "Send back", on: { click: act("return") } }))));
     }

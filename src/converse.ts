@@ -8,7 +8,7 @@ import { plainMarks } from "./marks";
 import { SET_REPLIES, setReply } from "./setreplies";
 import { cleanText, isId, normaliseEnglish } from "./text";
 import { istDay } from "./wordofday";
-import { json, type Env } from "./types";
+import { json, type Contributor, type Env } from "./types";
 
 export const CONVERSE = { perDay: 5, siteDay: 400, correctionsPerHour: 10, timeoutMs: 12_000, maxParts: 4, maxText: 600, passageChars: 1200, keepDays: 30 } as const;
 
@@ -131,7 +131,7 @@ export async function converse(env: Env, fetcher: typeof fetch, b: Record<string
 }
 
 /** A visitor's fix for a Paite line the AI wrote: into the normal review queue, and always kept in chat_corrections. */
-export async function correct(env: Env, b: Record<string, unknown>, visitor: string, now: number): Promise<Response> {
+export async function correct(env: Env, b: Record<string, unknown>, visitor: string, now: number, who?: Contributor): Promise<Response> {
   if (!isId(b.replyId) || !Number.isInteger(b.partIndex) || (b.partIndex as number) < 0) return json({ error: "bad_request" }, 400);
   const paite = cleanText(b.paite, 300);
   const blank = (v: unknown) => v === undefined || v === null || (typeof v === "string" && !v.trim());
@@ -148,7 +148,7 @@ export async function correct(env: Env, b: Record<string, unknown>, visitor: str
   await env.DB.prepare("INSERT OR IGNORE INTO sentences (english, english_key, source) VALUES (?1, ?2, 'chat')").bind(english, normaliseEnglish(english)).run();
   const s = (await env.DB.prepare("SELECT id FROM sentences WHERE english_key = ?1").bind(normaliseEnglish(english)).first<{ id: number }>())!;
   const explanation = note ?? `Correction from the chat. The AI had written: ${part.text}`.slice(0, 500);
-  const done = await recordAnswer(env.DB, { phoneId: "chat:" + visitor.replace(/^ip:/, ""), sentenceId: s.id, paite, register: "both", name: null, explanation }, now);
+  const done = await recordAnswer(env.DB, { phoneId: "chat:" + visitor.replace(/^ip:/, ""), sentenceId: s.id, paite, register: "both", name: who?.name ?? null, writerId: who?.writerId ?? null, explanation }, now);
   const queued = done === "ok";
   await env.DB.prepare("INSERT INTO chat_corrections (reply_id, part_index, ai_paite, paite, en, note, visitor_key, sentence_id, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
     .bind(b.replyId, b.partIndex, part.text, paite, english, note, visitor, s.id, queued ? "queued" : "queued_elsewhere").run();

@@ -2,7 +2,7 @@ import { isOwner, reviewerName } from "./access";
 import type { Env } from "./types";
 
 // A reviewer does not check their own work. A submission is theirs when it came from a phone
-// linked to their reviewer account (reviewer_phones), or carries their public name (case and
+// linked to their reviewer account (reviewer_phones), was sent from their own account (writer_id), or carries their public name (case and
 // spaces ignored). Such a card (a sentence, saying, word or recording) goes to the other
 // reviewers. If nobody else has checked it after OWN_DAYS, it comes back to its author, so a
 // quiet week cannot strand it. The owner is exempt.
@@ -26,9 +26,12 @@ export async function whoReviews(env: Env, email: string, now: number): Promise<
  * NOT (...) never turns NULL and drops a row by accident.
  */
 export function ownSql(phone: string, name: string, created: string, slot: { e: number; n: number; o: number; t: number }): string {
+  // The row's own writer_id column sits beside its phone column ("o.phone_id" -> "o.writer_id", "p.submitted_by" -> "p.writer_id").
+  const writer = phone.replace(/[a-z_]+$/, "writer_id");
   return `(?${slot.o} = 0
     AND COALESCE(${created}, '') > datetime(?${slot.t} / 1000, 'unixepoch', '-${OWN_DAYS} days')
     AND (COALESCE(lower(${phone}), '') IN (SELECT lower(phone_id) FROM reviewer_phones WHERE lower(reviewer_email) = ?${slot.e})
+      OR COALESCE(${writer}, 0) IN (SELECT id FROM writers WHERE lower(email) = ?${slot.e})
       OR (?${slot.n} <> '' AND lower(replace(COALESCE(${name}, ''), ' ', '')) = ?${slot.n})))`;
 }
 

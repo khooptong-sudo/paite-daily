@@ -70,27 +70,20 @@ f.addEventListener("submit",function(ev){ev.preventDefault();
 var st=f.querySelector(".st"),btn=f.querySelector("button"),a=f.elements.paite,o=f.elements.other,k=f.elements.kind.value;
 var av=a.value.trim(),ov=o.value.trim();if(!av){a.focus();return}if(!ov){o.focus();return}
 btn.disabled=true;st.className="st";st.textContent=t("sending","Sending\u2026");
-var nm=saved();
-nameSession().then(function(j){var body={paite:av,other:ov,kind:k};if(nm)body.name=nm;
+nameSession().then(function(j){var body={paite:av,other:ov,kind:k};
 return fetch("/api/link/pair",{method:"POST",headers:{"content-type":"application/json","X-Session":j.session},body:JSON.stringify(body)})})
-.then(function(r){if(r.status===429)throw new Error("slow");if(!r.ok)throw new Error("bad");
+.then(function(r){if(r.status===401)throw new Error("signin");if(r.status===429)throw new Error("slow");if(!r.ok)throw new Error("bad");
 st.className="st ok";st.textContent=t("proverbThanks","Thanks! A reviewer will check it.");a.value="";o.value="";btn.disabled=false;ask(f)})
-.catch(function(e){btn.disabled=false;st.className="st err";
+.catch(function(e){btn.disabled=false;if(e.message==="signin"){gate(f);return}st.className="st err";
 st.textContent=e.message==="slow"?t("tooFast","Slow down a little, then try again."):t("offline","Could not send. Check your internet and try again.")})});
 var ak=document.getElementById("ask-name");
-function saved(){try{return JSON.parse(localStorage.getItem("pd:name"))||""}catch(e){return ""}}
-function ask(el){if(!ak)return;var who=saved();
-document.getElementById("ask-form").hidden=!!who;document.getElementById("name-thanks").hidden=!who;
-if(who){var a=S.thankYou||{};document.getElementById("thanks-line").textContent=(a.pai?a.pai+", "+who+". ":"")+(a.en||"Thank you")+", "+who+"."}
+function ask(el){var who=window.pdAccount&&window.pdAccount.name;if(!ak||!who)return;
+var a=S.thankYou||{};document.getElementById("thanks-line").textContent=(a.pai?a.pai+", "+who+". ":"")+(a.en||"Thank you")+", "+who+".";
 ak.hidden=false;ak.scrollIntoView({block:"nearest"})}
+function gate(el){if(window.pdGate)window.pdGate(el)}
+function whenAccount(fn){function go(){window.pdAccountReady&&window.pdAccountReady.then(fn)}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",go):go()}
+whenAccount(function(a){if(a===null)gate(f)});
 function nameSession(){return token().then(function(tk){return fetch("/api/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({phoneId:phone(),turnstileToken:tk})})}).then(function(r){if(!r.ok)throw new Error("session");return r.json()})}
-if(ak){
-var nm=document.getElementById("name"),sv=document.getElementById("save-name"),nn=document.getElementById("no-name"),ch=document.getElementById("change-name");
-if(sv)sv.addEventListener("click",function(){var v=nm?nm.value.trim().slice(0,60):"";ak.hidden=true;if(!v)return;
-try{localStorage.setItem("pd:name",JSON.stringify(v))}catch(e){}
-nameSession().then(function(j){return fetch("/api/name",{method:"POST",headers:{"content-type":"application/json","X-Session":j.session},body:JSON.stringify({name:v})})}).catch(function(){})});
-if(nn)nn.addEventListener("click",function(){ak.hidden=true});
-if(ch)ch.addEventListener("click",function(){nm.value=saved();document.getElementById("name-thanks").hidden=true;document.getElementById("ask-form").hidden=false;nm.focus()});}
 })();`;
 
 export function renderSameOpposite(data: SameOpposite, siteKey = ""): string {
@@ -147,7 +140,7 @@ export function renderSameOpposite(data: SameOpposite, siteKey = ""): string {
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
-<link rel="stylesheet" href="/contributors.css?v=207">
+<link rel="stylesheet" href="/contributors.css?v=208">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="cp blue">
@@ -168,12 +161,7 @@ ${dtop("")}
 ${body}
 <a class="cta" href="/"><span>Paite Daily<small data-s="addSentence">Add a Sentence</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
 <div id="ask-name" hidden>
-<div id="ask-form">
-<p id="askName" data-s="askName">Want your name on the Paite contributors list?</p>
-<input id="name" spellcheck="false" aria-labelledby="askName" maxlength="60" autocomplete="nickname" placeholder="Your Name">
-<div class="actions"><button type="button" class="primary" id="save-name" data-s="saveName">Add My Name</button><button type="button" id="no-name" data-s="notNow">Not now</button></div>
-</div>
-<p id="name-thanks" hidden><span id="thanks-line"></span> <button type="button" id="change-name" data-s="changeName">Change</button></p>
+<p id="name-thanks"><span id="thanks-line"></span></p>
 </div>
 <p class="licence">Download the pairs as <a href="/same-opposite.json">JSON</a>.</p>
 ${FOOTER}

@@ -168,7 +168,7 @@ export async function handleOralWriter(req: Request, env: Env, w: Writer, sub: s
   }
 
   if (m[2] === "withdraw" && req.method === "POST") {
-    const r = await withdrawOral(env, id, w.email, typeof b.reason === "string" && b.reason.trim() ? b.reason.trim().slice(0, 300) : "Withdrawn by the interviewer", now);
+    const r = await withdrawOral(env, id, w.email ?? "writer:" + w.id, typeof b.reason === "string" && b.reason.trim() ? b.reason.trim().slice(0, 300) : "Withdrawn by the interviewer", now);
     return r ? json({ ok: true }) : fail("already_withdrawn", 409);
   }
   return fail("not_found", 404);
@@ -267,7 +267,7 @@ export async function handleOralReview(req: Request, pathname: string, b: Record
   const own = (id: number) => env.DB.prepare("SELECT 1 AS x FROM oral_recordings r JOIN writers w ON w.id = r.writer_id WHERE r.id = ?1 AND lower(w.email) = ?2").bind(id, me).first();
   if (pathname === "/review/api/oral" && req.method === "GET") {
     const { results } = await env.DB.prepare(
-      `SELECT r.* FROM oral_recordings r JOIN writers w ON w.id = r.writer_id WHERE r.status = 'pending' AND (?1 = 1 OR lower(w.email) != ?2) ORDER BY r.id LIMIT 20`,
+      `SELECT r.* FROM oral_recordings r JOIN writers w ON w.id = r.writer_id WHERE r.status = 'pending' AND (?1 = 1 OR COALESCE(lower(w.email), '') != ?2) ORDER BY r.id LIMIT 20`,
     ).bind(owner ? 1 : 0, me).all<Rec>();
     const items = [];
     for (const r of results) {
@@ -357,7 +357,7 @@ export async function renderOralPage(env: Env, id: number): Promise<Response | n
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=207">
+<link rel="stylesheet" href="/reader.css?v=208">
 <style>.oral{max-width:42rem;margin:0 auto;padding:16px;display:grid;gap:14px}.oral audio{width:100%}.oral dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.oral dt{color:var(--muted)}.oral dd{margin:0}.oral ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}.oral a.t{display:inline-flex;min-height:44px;align-items:center;gap:10px}.oral blockquote{margin:0;white-space:pre-wrap}</style>
 </head>
 <body class="cp blue books">

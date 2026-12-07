@@ -2,13 +2,13 @@ import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runDigest } from "../src/digest";
 import { getGlossary, glossaryJson, renderGlossary } from "../src/glossary";
-import { call, fakeDeps, PHONE_A, session } from "./helpers";
+import { call, fakeDeps, makeAccount, PHONE_A, session } from "./helpers";
 
 const saved = { r: env.REVIEWERS, a: env.ALERT_EMAIL };
 afterEach(() => { env.REVIEWERS = saved.r; env.ALERT_EMAIL = saved.a; vi.restoreAllMocks(); });
 
-const word = async (b: Record<string, unknown>, s?: string) =>
-  call("/api/word", { method: "POST", body: JSON.stringify(b), session: s ?? (await session(PHONE_A)) });
+const word = async (b: Record<string, unknown>, s?: string, account?: string) =>
+  call("/api/word", { method: "POST", body: JSON.stringify(b), session: s ?? (await session(PHONE_A)), account });
 const rev = (path: string, body?: unknown, email: string | null = "rev@example.org") =>
   call(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }, fakeDeps({ verifyReviewer: async () => email }));
 const n = async (t: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${t}`).first<{ n: number }>())!.n;
@@ -48,9 +48,9 @@ describe("give the meaning", () => {
 
   it("stores the meaning as a pending submission that names its source", async () => {
     const id = await withWord("Tan", "Warmth");
-    expect((await meaning({ id, english: "warmth of a person", note: "as in feeling", name: "Ann" })).status).toBe(200);
+    expect((await meaning({ id, english: "warmth of a person", note: "as in feeling", name: "Someone Else" })).status).toBe(200);
     expect(await env.DB.prepare("SELECT paite, english, note, contributor_name AS name, source, status FROM word_submissions").first())
-      .toEqual({ paite: "Tan", english: "Warmth of a person", note: "as in feeling", name: "Ann", source: "meaning", status: "pending" });
+      .toEqual({ paite: "Tan", english: "Warmth of a person", note: "as in feeling", name: "Test Writer", source: "meaning", status: "pending" });
   });
 
   it("validates, and 404s on a missing or hidden word", async () => {
@@ -87,10 +87,10 @@ describe("POST /api/word", () => {
       { paite: "a", english: "b", note: "n".repeat(201) }, { paite: "a\u0000", english: "b" }]) {
       expect((await word(bad)).status, JSON.stringify(bad).slice(0, 40)).toBe(400);
     }
-    expect((await word({ paite: "dam", english: "well", note: "ka dam", name: "Ann" })).status).toBe(200);
+    expect((await word({ paite: "dam", english: "well", note: "ka dam", name: "Someone Else" })).status).toBe(200);
     expect((await word({ paite: "DAM", english: "Well" })).status).toBe(200);
     expect(await n("word_submissions")).toBe(1);
-    expect(await env.DB.prepare("SELECT paite, note, contributor_name AS name, status FROM word_submissions").first()).toEqual({ paite: "Dam", note: "ka dam", name: "Ann", status: "pending" });
+    expect(await env.DB.prepare("SELECT paite, note, contributor_name AS name, status FROM word_submissions").first()).toEqual({ paite: "Dam", note: "ka dam", name: "Test Writer", status: "pending" });
   });
   it("blocks resubmission of a rejected pair", async () => {
     asReviewer();
@@ -123,7 +123,7 @@ describe("review word endpoints", () => {
   });
   it("lists pending oldest first without phone ids, approves once, rejects", async () => {
     asReviewer();
-    await word({ paite: "dam", english: "well", name: "Ann" });
+    await word({ paite: "dam", english: "well" });
     await word({ paite: "pa", english: "father" });
     const { words } = (await (await rev("/review/api/words/pending")).json()) as { words: { id: number; paite: string }[] };
     expect(words.map((w) => w.paite)).toEqual(["Dam", "Pa"]);
@@ -140,7 +140,7 @@ describe("review word endpoints", () => {
   it("credits the approving reviewer by name on the word list", async () => {
     asReviewer();
     await env.DB.prepare("INSERT INTO reviewers (email, name, added_by) VALUES ('rev@example.org', 'Lianpu', 'owner')").run();
-    await word({ paite: "Laimal", english: "Letter", name: "Thangboi" });
+    await word({ paite: "Laimal", english: "Letter" }, undefined, (await makeAccount({ name: "Thangboi" })).cookie);
     const id = (await env.DB.prepare("SELECT id FROM word_submissions").first<{ id: number }>())!.id;
     expect((await rev("/review/api/words/decide", { id, decision: "approve" })).status).toBe(200);
     expect((await env.DB.prepare("SELECT reviewed_by FROM glossary").first<any>()).reviewed_by).toBe("Lianpu");
@@ -164,7 +164,7 @@ describe("review word endpoints", () => {
   });
   it("approves with the reviewer's corrected text, note included", async () => {
     asReviewer();
-    await word({ paite: "dam", english: "well", name: "Ann" });
+    await word({ paite: "dam", english: "well" }, undefined, (await makeAccount({ name: "Ann" })).cookie);
     const id = (await env.DB.prepare("SELECT id FROM word_submissions").first<{ id: number }>())!.id;
     const r = await rev("/review/api/words/decide", { id, decision: "approve", paite: "dam hi", english: "i am well", note: "greeting" });
     expect(r.status).toBe(200);

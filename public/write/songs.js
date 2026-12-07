@@ -31,7 +31,7 @@
     if (r.status === 401) return signIn();
     if (!r.ok) return app.replaceChildren(el("p", { class: "muted", text: r.data.message || "Something went wrong." }));
     const songs = r.data.songs || [];
-    app.replaceChildren(el("p", { class: "muted", text: "Pick a song and write what each Paite line means in English. You can save any time and come back." }),
+    app.replaceChildren(el("p", { class: "muted", text: "Pick a song and write what each Paite line means in English. Your English goes to the reviewers. You can save any time and come back." }),
       songs.length ? el("ul", { class: "list" }, songs.map((s) => el("li", { class: "item" },
         el("h3", { text: s.title }),
         el("p", { class: "meta", text: [s.title_en, s.singer].filter(Boolean).join(" · ") }),

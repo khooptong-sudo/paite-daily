@@ -83,7 +83,7 @@ export async function answersInLastMinute(db: D1Database, phoneId: string): Prom
  */
 export async function recordAnswer(
   db: D1Database,
-  a: { phoneId: string; sentenceId: number; paite: string; register: Register; name: string | null; explanation?: string | null; place?: string | null },
+  a: { phoneId: string; sentenceId: number; paite: string; register: Register; name: string | null; explanation?: string | null; place?: string | null; writerId?: number | null },
   now: number,
 ): Promise<"ok" | "closed" | "slow"> {
   const claim = await db
@@ -103,9 +103,9 @@ export async function recordAnswer(
   try {
     // The 10-a-minute check is inside the insert, so parallel requests cannot all pass it.
     results = await db.batch([
-      db.prepare("INSERT INTO answers (sentence_id, paite, register, phone_id, contributor_name, explanation, place) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT count(*) FROM answers WHERE phone_id = ?4 AND created_at > datetime('now', '-60 seconds')) < 10")
-        .bind(a.sentenceId, a.paite, a.register, a.phoneId, a.name, a.explanation ?? null, a.place ?? null),
-      recordConsent({ DB: db }, { kind: "answer", who: "phone:" + a.phoneId, whoName: a.name, licence: CC_BY, terms: TERMS.answer, method: "notice", at: now }),
+      db.prepare("INSERT INTO answers (sentence_id, paite, register, phone_id, contributor_name, explanation, place, writer_id) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE (SELECT count(*) FROM answers WHERE phone_id = ?4 AND created_at > datetime('now', '-60 seconds')) < 10")
+        .bind(a.sentenceId, a.paite, a.register, a.phoneId, a.name, a.explanation ?? null, a.place ?? null, a.writerId ?? null),
+      recordConsent({ DB: db }, { kind: "answer", who: a.writerId ? "writer:" + a.writerId : "phone:" + a.phoneId, whoName: a.name, licence: CC_BY, terms: TERMS.answer, method: "notice", at: now }),
       db.prepare("INSERT INTO seen (phone_id, sentence_id, action) SELECT ?1, ?2, 'answered' WHERE changes() > 0").bind(a.phoneId, a.sentenceId),
     ]);
   } catch (e) {

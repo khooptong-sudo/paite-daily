@@ -131,10 +131,10 @@ describe("POST /api/proverb/answer", () => {
     expect(p).toMatchObject({ status: "open", paite: null });
   });
 
-  it("stores the contributor name the page sends", async () => {
+  it("stores the account name, not the one the page sends", async () => {
     const id = await open();
     expect((await post({ id, paite: "Thu khat gen in", name: "Ann" }, PHONE_A)).status).toBe(200);
-    expect(await env.DB.prepare("SELECT contributor_name AS n FROM proverb_answers WHERE proverb_id = ?1").bind(id).first()).toEqual({ n: "Ann" });
+    expect(await env.DB.prepare("SELECT contributor_name AS n FROM proverb_answers WHERE proverb_id = ?1").bind(id).first()).toEqual({ n: "Test Writer" });
   });
 
   it("rejects a bad or unknown id, an empty line, and a closed saying", async () => {

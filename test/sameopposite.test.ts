@@ -61,7 +61,6 @@ describe("POST /api/link/pair", () => {
     expect((await post({ paite: "a", other: "b", kind: "both" })).status).toBe(400);
     expect((await post({ paite: "a", other: "", kind: "same" })).status).toBe(400);
     expect((await post({ paite: "a", other: "b".repeat(61), kind: "same" })).status).toBe(400);
-    expect((await post({ paite: "a", other: "b", kind: "same", name: "n".repeat(61) })).status).toBe(400);
     expect(await rows()).toEqual([]);
   });
 

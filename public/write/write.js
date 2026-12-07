@@ -117,7 +117,7 @@
         if (!form.querySelector(".no-acct")) form.append(el("p", { class: "no-acct" }, el("a", { href: "/write/?mode=up", text: "Create an account →" })));
       } } }, field("Email", email), el("div", { class: "actions" }, el("button", { type: "submit", class: "primary", text: "Send Reset Link" })));
     }
-    card.append(tabs, form);
+    card.append(tabs, form, el("p", { class: "muted" }, el("a", { href: "/signin?next=/write/", text: "More ways to sign in: Google, Facebook →" })));
     $app.append(card);
   }
 
@@ -130,7 +130,7 @@
         el("button", { type: "button", text: "My Writing", on: { click: viewList } }),
         el("button", { type: "button", text: "Profile", on: { click: viewProfile } }),
         el("button", { type: "button", text: "Sign Out", on: { click: async () => { await call("logout", {}); me = null; viewAuth("in"); } } }))));
-    if (!me.verified) {
+    if (me.email && !me.verified) {
       $app.append(el("div", { class: "banner" }, el("p", { text: "Please confirm your email. You can write now, but you need to confirm it before you submit." }),
         el("div", { class: "actions" }, el("button", { type: "button", text: "Send the Link Again", on: { click: async () => {
           await call("link", { email: me.email, purpose: "verify" });
@@ -383,6 +383,46 @@
     return el("div", { class: "field" }, el("h3", { text: "Profile Picture" }), holder, el("label", null, ok, " This photo is of me, or I may share it, and it can be shown on my writer page."), el("label", null, "Choose Image", file), out);
   }
 
+  // ---- Sign-in methods: connect or disconnect Google and Facebook; delete the account
+  const PROVIDERS = [["google", "Google"], ["facebook", "Facebook"], ["whatsapp", "WhatsApp"]];
+  // WhatsApp has no redirect: show a code to send, then poll until the server has seen it.
+  async function connectWhatsapp(row, out) {
+    const r = await fetch("/auth/whatsapp/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ next: "/write/", connect: true }), credentials: "same-origin" });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.code) { out.textContent = "Could not start. Please try again."; return; }
+    row.textContent = "";
+    row.append("Code: ", el("strong", { text: d.code }), " ", el("a", { href: d.link, target: "_blank", rel: "noopener", text: "Open WhatsApp" }), " Press send in WhatsApp, then come back here.");
+    const until = Date.now() + 10 * 60 * 1000;
+    const tick = setInterval(async () => {
+      if (Date.now() > until) { clearInterval(tick); out.textContent = "That code has expired."; return; }
+      const s = await fetch("/auth/whatsapp/status", { credentials: "same-origin" }).then((x) => x.json()).catch(() => ({}));
+      if (s.state === "done") { clearInterval(tick); const m = await call("me"); if (m.ok) me = m.data.writer; viewProfile(); }
+      else if (s.state === "expired") { clearInterval(tick); out.textContent = "That code has expired."; }
+      else if (s.state === "taken" || s.state === "blocked") { clearInterval(tick); out.textContent = "That WhatsApp number is already connected to another Paite Daily account."; }
+    }, 2000);
+  }
+  function signInBox() {
+    const box = el("div", { class: "field" }, el("h3", { text: "Sign-in Methods" }));
+    const out = el("p", { class: "meta", role: "status" });
+    fetch("/auth/providers").then((r) => r.json()).catch(() => ({})).then((on) => {
+      for (const [id, label] of PROVIDERS) {
+        const has = (me.identities || []).includes(id);
+        if (!has && !on[id]) continue;
+        const row = el("p", null, has ? "Connected: " + label + " ✓ " : label + " ");
+        if (has) row.append(el("button", { type: "button", text: "Disconnect", on: { click: async () => {
+          const r = await call("identity/remove", { provider: id });
+          if (!r.ok) { out.textContent = problem(r); return; }
+          const m = await call("me"); if (m.ok) me = m.data.writer; viewProfile();
+        } } }));
+        else if (id === "whatsapp") row.append(el("button", { type: "button", text: "Connect " + label, on: { click: () => connectWhatsapp(row, out) } }));
+        else row.append(el("a", { href: "/auth/" + id + "/start?connect=1&next=/write/", text: "Connect " + label }));
+        box.append(row);
+      }
+      box.append(out, el("p", null, el("a", { href: "/account/delete", text: "Delete my account" })));
+    });
+    return box;
+  }
+
   // ---- Profile
   function viewProfile() {
     const name = input({ required: true, minlength: 2, maxlength: 60, value: me.name });
@@ -391,7 +431,7 @@
     const hon = el("select", null, ...[["", "None"], ["Pu", "Pu"], ["Pi", "Pi"]].map(([v, t]) => el("option", { value: v, text: t })));
     hon.value = me.honorific || "";
     const out = el("p", { class: "meta", role: "status" });
-    shell(el("section", { class: "card" }, el("h2", { text: "Profile" }), el("p", { class: "muted", text: "Email: " + me.email }), pictureBox(),
+    shell(el("section", { class: "card" }, el("h2", { text: "Profile" }), el("p", { class: "muted", text: me.email ? "Email: " + me.email : "No email is kept on this account." }), signInBox(), pictureBox(),
       el("form", { on: { submit: async (e) => {
         e.preventDefault();
         const r = await call("profile", { name: name.value.trim(), bio: bio.value.trim(), honorific: hon.value });
