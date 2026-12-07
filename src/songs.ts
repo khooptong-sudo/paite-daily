@@ -315,7 +315,7 @@ function shell(title: string, desc: string, path: string, body: string, opts: { 
 ${dtop("la")}
 ${body}
 <script src="/strings.js"></script>
-${opts.sitekey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>\n<script src="/la-translate.js?v=212"></script>\n' : ""}<script src="/la.js?v=212"></script>
+${opts.sitekey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>\n<script src="/la-translate.js?v=213"></script>\n' : ""}<script src="/la.js?v=213"></script>
 <script src="/back.js"></script>
 <script src="/pwa.js"></script>
 <script src="/track.js"></script>

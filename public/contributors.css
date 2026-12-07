@@ -336,9 +336,5 @@ details.so.fold[open] > summary { margin-bottom: 14px; }
 details.so.fold > summary:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 4px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { details.so.fold .chev { transition: none; } }
 
-/* Reviewers (Endiktu): names only, in two quiet columns; the seal stays. */
-.revs { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
-.revs li { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
-.revs .seal-mark { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; opacity: .8; }
-.revs .nm { font-weight: 400; font-size: .98rem; letter-spacing: 0; }
-@media (max-width: 520px) { .revs { grid-template-columns: 1fr; } }
+/* Reviewers (Endiktu): the glass rows and seal as before, names in regular weight. */
+.rows.revs .nm { font-weight: 400; letter-spacing: 0; }

@@ -167,7 +167,7 @@ export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="
     return `<ol class="podium">${podium}</ol>${rest ? `<ol class="rows" start="4">${rest}</ol>` : ""}${folded}`;
   };
   const reviewers = (xs: Row[]) => xs.length
-    ? `<h3 data-s="reviewers">Reviewers</h3><ul class="revs">${xs.map((x) => `<li>${SEAL}<span class="nm">${esc(x.name)}</span></li>`).join("")}</ul>`
+    ? `<h3 data-s="reviewers">Reviewers</h3><ol class="rows revs">${xs.map((x, i) => `<li style="--i:${i}">${SEAL}<span class="nm">${esc(x.name)}</span></li>`).join("")}</ol>`
     : "";
   const view = (k: "thisWeek" | "allTime") => `<section class="view" data-view="${k}" aria-labelledby="h-${k}"><h2 id="h-${k}" data-s="${k}">${k === "thisWeek" ? "This Week" : "All Time"}</h2>${contributors(d[k].contributors, k === "thisWeek" ? "emptyWeek" : "emptyAll")}${reviewers(d[k].reviewers)}</section>`;
   const wall = names.length
