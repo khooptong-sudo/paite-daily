@@ -112,14 +112,14 @@ export function renderAbout(publicWiki = false, aiName: string | null = null, la
 <meta property="og:url" content="${CANON}">
 <meta property="og:title" content="${TITLE}">
 <meta property="og:description" content="${DESC}">
-<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=3">
+<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=4">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Paite Daily: a Paite–English corpus, verified by native speakers.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${TITLE}">
 <meta name="twitter:description" content="${DESC}">
-<meta name="twitter:image" content="https://paite.lamkalabs.com/og.png?v=3">
+<meta name="twitter:image" content="https://paite.lamkalabs.com/og.png?v=4">
 <meta name="twitter:image:alt" content="Paite Daily: a Paite–English corpus, verified by native speakers.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">

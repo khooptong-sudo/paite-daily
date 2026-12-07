@@ -73,7 +73,7 @@ export function renderRules(rules: Rule[]): string {
 <link rel="canonical" href="https://paite.lamkalabs.com/rules">
 <meta property="og:title" content="Spelling Danbu · Paite Spelling Rulebook">
 <meta property="og:description" content="How Paite reviewers correct spelling, written down as they work.">
-<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=3">
+<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=4">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/icons/emblem-small.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>

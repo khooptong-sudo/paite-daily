@@ -564,11 +564,11 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <meta property="og:url" content="${esc(canon)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="${SITE}/og.png?v=3">
+<meta property="og:image" content="${SITE}/og.png?v=4">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}">
-<meta name="twitter:image" content="${SITE}/og.png?v=3">
+<meta name="twitter:image" content="${SITE}/og.png?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/icons/emblem-small.svg" type="image/svg+xml">
@@ -577,7 +577,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=202">
+<link rel="stylesheet" href="/marks.css?v=203">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">
