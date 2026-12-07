@@ -45,9 +45,9 @@ describe("contributors", () => {
     expect(JSON.parse(text)).toEqual({
       goal: { verified: 3, goal: 1000 },
       contributors: [{ name: "Mang & Co", sentences: 3, words: 0, sentencesWeek: 0, wordsWeek: 0, verified: 3, weekly: 0, badge: null, reviewer: true }],
-      reviewers: [{ name: "Rev One", decisions: 1, weekly: 1 }, { name: "Min Khooptong", decisions: 0, weekly: 0 }],
-      thisWeek: { contributors: [], reviewers: [{ name: "Rev One", n: 1, badge: null }] },
-      allTime: { contributors: [{ name: "Mang & Co", n: 3, sentences: 3, words: 0, badge: null, reviewer: true }], reviewers: [{ name: "Rev One", n: 1, badge: null }, { name: "Min Khooptong", n: 0, badge: null }] },
+      reviewers: [{ name: "Dr. Vungmuanching" }, { name: "Min Khooptong" }, { name: "Rev One" }],
+      thisWeek: { contributors: [], reviewers: [{ name: "Dr. Vungmuanching", n: 0, badge: null }, { name: "Min Khooptong", n: 0, badge: null }, { name: "Rev One", n: 0, badge: null }] },
+      allTime: { contributors: [{ name: "Mang & Co", n: 3, sentences: 3, words: 0, badge: null, reviewer: true }], reviewers: [{ name: "Dr. Vungmuanching", n: 0, badge: null }, { name: "Min Khooptong", n: 0, badge: null }, { name: "Rev One", n: 0, badge: null }] },
     });
     expect(text).not.toMatch(/aaaaaaaa|example\.org/);
     const page = await (await call("/contributors")).text();
@@ -110,7 +110,8 @@ describe("contributors", () => {
     await rv(rows[2], "-1 days", "2026-01-01");
     const d = await (await call("/api/contributors")).json<any>();
     expect(d.thisWeek.contributors).toEqual([{ name: "Alpha", n: 1, sentences: 1, words: 0, badge: null, reviewer: false }]);
-    expect(d.thisWeek.reviewers).toEqual([{ name: "Rev One", n: 1, badge: null }]);
+    expect(d.thisWeek.reviewers.map((r: { name: string }) => r.name)).toEqual(expect.arrayContaining(["Dr. Vungmuanching", "Rev One"]));
+    expect(JSON.stringify(d.thisWeek.reviewers)).not.toContain("decisions");
     expect(d.allTime.contributors).toEqual([{ name: "Alpha", n: 3, sentences: 3, words: 0, badge: null, reviewer: false }]);
   });
 
@@ -147,7 +148,7 @@ describe("contributors", () => {
     expect(contribLi.filter((l) => l.includes("reviewerBadge"))).toHaveLength(1 * 1);
   });
 
-  it("merges reviewers sharing a display name into one row with summed counts", async () => {
+  it("lists reviewers by name only, A to Z, one row per display name", async () => {
     const saved = env.REVIEWERS;
     try {
       env.REVIEWERS = JSON.stringify({ "a@example.org": "Same Person", "b@example.org": "Same Person", "c@example.org": "Other" });
@@ -155,9 +156,9 @@ describe("contributors", () => {
       const rv = (email: string, sid: number) => env.DB.prepare("INSERT INTO reviews (sentence_id, reviewer_email, decision, final_paite, register) VALUES (?1, ?2, 'accept', 'x', 'both')").bind(sid, email).run();
       await rv("a@example.org", s1); await rv("a@example.org", s2); await rv("b@example.org", s3);
       const d = await (await call("/api/contributors")).json<any>();
-      expect(d.reviewers).toEqual([{ name: "Same Person", decisions: 3, weekly: 3 }, { name: "Other", decisions: 0, weekly: 0 }]);
-      expect(d.allTime.reviewers).toEqual([{ name: "Same Person", n: 3, badge: null }, { name: "Other", n: 0, badge: null }]);
-      expect(d.thisWeek.reviewers).toEqual([{ name: "Same Person", n: 3, badge: null }]);
+      expect(d.reviewers).toEqual([{ name: "Dr. Vungmuanching" }, { name: "Other" }, { name: "Same Person" }]);
+      expect(d.allTime.reviewers).toEqual(d.thisWeek.reviewers);
+      expect(d.allTime.reviewers.map((r: { name: string }) => r.name)).toEqual(["Dr. Vungmuanching", "Other", "Same Person"]);
     } finally { env.REVIEWERS = saved; }
   });
 

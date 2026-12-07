@@ -9,7 +9,7 @@ export type Badge = null | 10 | 50 | 100 | 500;
 export type Contributors = {
   goal: { verified: number; goal: number };
   contributors: { name: string; sentences: number; words: number; sentencesWeek: number; wordsWeek: number; verified: number; weekly: number; badge: Badge; reviewer: boolean }[];
-  reviewers: { name: string; decisions: number; weekly: number }[];
+  reviewers: { name: string }[];
   thisWeek: { contributors: Row[]; reviewers: Row[] };
   allTime: { contributors: Row[]; reviewers: Row[] };
 };
@@ -44,9 +44,6 @@ export async function getContributors(env: Env): Promise<Contributors> {
        ) t
      ) WHERE name IS NOT NULL`,
   ).bind(JSON.stringify(current)).all<{ name: string; sentences: number; words: number; sentencesWeek: number; wordsWeek: number; reviewer: number }>();
-  const counts = await env.DB.prepare("SELECT lower(reviewer_email) AS email, COUNT(*) AS n, SUM(created_at >= datetime('now', '-7 days')) AS w FROM reviews WHERE undone_at IS NULL AND NOT (decision = 'variant' AND accepted_answer_id IS NOT NULL) GROUP BY 1")
-    .all<{ email: string; n: number; w: number }>();
-  const done = new Map(counts.results.map((r) => [r.email, r]));
   // One person often uses several phones or browsers, each its own phone id. Rows with the
   // same name (ignoring case and extra spaces) are one contributor: counts add up, and the
   // name is shown as written on the busiest phone.
@@ -74,12 +71,6 @@ export async function getContributors(env: Env): Promise<Contributors> {
     badge: badgeFor((r.sentences ?? 0) + (r.words ?? 0)),
     reviewer: r.reviewer === 1,
   })).sort(byCountThenName((x) => x.verified));
-  const merged = new Map<string, { name: string; decisions: number; weekly: number }>();
-  for (const { email, name } of (await activeReviewers(env)).filter((r) => r.listed)) {
-    const d = done.get(email.toLowerCase()), m = merged.get(name) ?? { name, decisions: 0, weekly: 0 };
-    m.decisions += d?.n ?? 0; m.weekly += d?.w ?? 0; merged.set(name, m);
-  }
-  const reviewers = [...merged.values()].sort(byCountThenName((x) => x.decisions));
   const rank = (xs: Row[], keepZero = false) => xs.filter((x) => keepZero || x.n > 0).sort(byCountThenName((x) => x.n));
   // n ranks the phone (sentences plus words); the row shows the two counts apart.
   const cr = (
@@ -87,13 +78,20 @@ export async function getContributors(env: Env): Promise<Contributors> {
     s: (x: (typeof contributors)[number]) => number,
     w: (x: (typeof contributors)[number]) => number,
   ) => rank(contributors.map((x) => ({ name: x.name, n: n(x), sentences: s(x), words: w(x), badge: x.badge, reviewer: x.reviewer })));
-  const rr = (n: (x: (typeof reviewers)[number]) => number, keepZero = false) => rank(reviewers.map((x) => ({ name: x.name, n: n(x), badge: null })), keepZero);
+  // Reviewers are listed by name only, A to Z, the same on both tabs: no counts, no ranking.
+  const names = new Map<string, string>();
+  for (const n of [...(await activeReviewers(env)).filter((r) => r.listed).map((r) => r.name), ...EXTRA_REVIEWERS]) {
+    const key = n.trim().replace(/\s+/g, " ").toLowerCase();
+    if (key && !names.has(key)) names.set(key, n.trim().replace(/\s+/g, " "));
+  }
+  const reviewers = [...names.values()].sort((x, y) => x.localeCompare(y, "en", { sensitivity: "base" })).map((name) => ({ name }));
+  const listed: Row[] = reviewers.map(({ name }) => ({ name, n: 0, badge: null }));
   return {
     goal: await getGoal(env),
     contributors,
     reviewers,
-    thisWeek: { contributors: cr((x) => x.weekly, (x) => x.sentencesWeek, (x) => x.wordsWeek), reviewers: rr((x) => x.weekly) },
-    allTime: { contributors: cr((x) => x.verified, (x) => x.sentences, (x) => x.words), reviewers: rr((x) => x.decisions, true) },
+    thisWeek: { contributors: cr((x) => x.weekly, (x) => x.sentencesWeek, (x) => x.wordsWeek), reviewers: listed },
+    allTime: { contributors: cr((x) => x.verified, (x) => x.sentences, (x) => x.words), reviewers: listed },
   };
 }
 
@@ -122,6 +120,8 @@ if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&"IntersectionObserve
 })();`;
 
 const INVITE_EN = "Help write Paite into the future. One sentence a day:";
+// Reviewers shown on the page who have no reviewer account (yet).
+const EXTRA_REVIEWERS = ["Dr. Vungmuanching"];
 // Flip to true to show the "Become a reviewer" invitation again.
 const APPLY_OPEN = false;
 // The Name Wall: everyone who has ever given Paite here (a verified sentence or word) and every
@@ -167,13 +167,13 @@ export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="
     return `<ol class="podium">${podium}</ol>${rest ? `<ol class="rows" start="4">${rest}</ol>` : ""}${folded}`;
   };
   const reviewers = (xs: Row[]) => xs.length
-    ? `<h3 data-s="reviewers">Reviewers</h3><ol class="rows">${xs.map((x, i) => `<li style="--i:${i}">${SEAL}<span class="nm">${esc(x.name)}</span>${count(x.n, "reviewed", "reviewed")}</li>`).join("")}</ol>`
+    ? `<h3 data-s="reviewers">Reviewers</h3><ol class="rows">${xs.map((x, i) => `<li style="--i:${i}">${SEAL}<span class="nm">${esc(x.name)}</span></li>`).join("")}</ol>`
     : "";
   const view = (k: "thisWeek" | "allTime") => `<section class="view" data-view="${k}" aria-labelledby="h-${k}"><h2 id="h-${k}" data-s="${k}">${k === "thisWeek" ? "This Week" : "All Time"}</h2>${contributors(d[k].contributors, k === "thisWeek" ? "emptyWeek" : "emptyAll")}${reviewers(d[k].reviewers)}</section>`;
   const wall = names.length
     ? `<section class="wall-sec" id="wall" aria-labelledby="h-wall"><p class="wk">Kipahthu Aw &middot; With Thanks</p><h2 id="h-wall">The People Who Wove This</h2><p class="ws"><b>${names.length}</b> ${names.length === 1 ? "person has" : "people have"} given their Paite to this site. Every name, A&nbsp;to&nbsp;Z.</p><p class="wall">${names.map((n) => `<span>${esc(n)}</span>`).join(" ")}</p></section>`
     : "";
-  const start = d.thisWeek.contributors.length + d.thisWeek.reviewers.length ? "thisWeek" : "allTime";
+  const start = d.thisWeek.contributors.length ? "thisWeek" : "allTime";
   // Kept whole so the invitation can come back with one flag, but not shown for now.
   const applyCard = `<section class="card apply" aria-labelledby="h-apply"><h2 id="h-apply" data-s="applyTitle">Become a Reviewer</h2><p data-s="applyNote">Reviewers check translations. Tell us who you are.</p>
 <form id="apply" novalidate>
@@ -226,8 +226,6 @@ ${dtop("")}
 ${view("thisWeek")}
 ${view("allTime")}
 ${wall}
-<a class="cta" href="/"><span>Paite Daily<small data-s="addSentence">Add a Sentence</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
-<a class="cta glass-btn" href="/glossary"><span data-s="glossaryTitle">Paite Word List</span><span class="go" aria-hidden="true">&rarr;</span></a>
 <a class="cta glass-btn" id="invite" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(INVITE_EN + " https://paite.lamkalabs.com/?via=wa")}"><span data-s="invite">Send to a friend</span><span class="go" aria-hidden="true">&rarr;</span></a>
 <a class="pan" href="/paite-daily.apk" download>
 <span><b data-s="getApp">Get the Android app</b><small data-s="getAppNote">Download the APK file.</small></span>
@@ -253,5 +251,5 @@ ${APPLY_OPEN ? `<script src="https://challenges.cloudflare.com/turnstile/v0/api.
 
 export function renderMarkdown(d: Contributors): string {
   const rows = (xs: { name: string; n: number }[]) => xs.map((x) => `- ${mdEsc(x.name)}: ${x.n}`).join("\n") || "_None yet._";
-  return `# Paite contributors\n\n## Contributors (verified sentences)\n\n${rows(d.contributors.map((c) => ({ name: c.name + (c.badge ? ` [${c.badge}]` : "") + (c.reviewer ? " (reviewer)" : ""), n: c.verified })))}\n\n## Reviewers (decisions)\n\n${rows(d.reviewers.map((r) => ({ name: r.name, n: r.decisions })))}\n`;
+  return `# Paite contributors\n\n## Contributors (verified sentences)\n\n${rows(d.contributors.map((c) => ({ name: c.name + (c.badge ? ` [${c.badge}]` : "") + (c.reviewer ? " (reviewer)" : ""), n: c.verified })))}\n\n## Reviewers\n\n${d.reviewers.map((r) => `- ${mdEsc(r.name)}`).join("\n") || "_None yet._"}\n`;
 }
