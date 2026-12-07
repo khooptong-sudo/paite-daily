@@ -12,7 +12,7 @@ const pdf = (n = 3000) => { const b = new Uint8Array(n).fill(32); b.set(new Text
 
 async function addBook(o: Record<string, unknown> = {}) {
   const bytes = pdf();
-  const s = await post("/review/api/books/start", { title: "Tanglai Lumsuang", author: "A. Writer", year: "2014", language: "pck", readable: true, pages: 3, pageW: 792, pageH: 612, spreads: true, scanned: false, size: bytes.length, ...o });
+  const s = await post("/review/api/books/start", { evidence: "WhatsApp from the author, 3 Dec 2026", title: "Tanglai Lumsuang", author: "A. Writer", year: "2014", language: "pck", readable: true, pages: 3, pageW: 792, pageH: 612, spreads: true, scanned: false, size: bytes.length, ...o });
   expect(s.status).toBe(200);
   const { id, sourceId } = await s.json<{ id: number; sourceId: number }>();
   const p = await put(`/review/api/books/part?id=${id}&n=1`, bytes);
@@ -64,7 +64,7 @@ describe("adding a book", () => {
   });
   it("refuses non-PDFs, strangers, and a wrong size", async () => {
     expect((await post("/review/api/books/start", { title: "X", author: "Y", language: "pck", pages: 1, pageW: 1, pageH: 1, size: 10 }, null)).status).toBe(401);
-    const s = await (await post("/review/api/books/start", { title: "Odd", author: "Y", language: "pck", pages: 1, pageW: 1, pageH: 1, size: 100 })).json<{ id: number }>();
+    const s = await (await post("/review/api/books/start", { evidence: "x", title: "Odd", author: "Y", language: "pck", pages: 1, pageW: 1, pageH: 1, size: 100 })).json<{ id: number }>();
     expect((await put(`/review/api/books/part?id=${s.id}&n=1`, new TextEncoder().encode("<html>not a pdf</html>"))).status).toBe(400);
     const p = await (await put(`/review/api/books/part?id=${s.id}&n=1`, pdf(50))).json<{ partNumber: number; etag: string }>();
     expect((await post("/review/api/books/finish", { id: s.id, parts: [p] })).status).toBe(409); // 50 bytes, not the 100 promised

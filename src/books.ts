@@ -1,5 +1,6 @@
 import { reviewerName } from "./access";
 import { aiConfig } from "./ai";
+import { CC_BY, recordConsent } from "./consent";
 import { esc } from "./contributors";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
@@ -125,15 +126,19 @@ export async function handleBooksReview(req: Request, env: Env, deps: Deps, emai
     // The open dataset (CC BY 4.0) may only hold this text if the author agreed to that licence; the
     // reviewer records it here, and kb_sources.exportable carries it to any later export.
     const cc = b.cc === true;
-    const note = cc
+    const evidence = str(b.evidence, 500);
+    if (!evidence) return fail("evidence_required");
+    const note = (cc
       ? "Shared by the author to be read on Paite Daily and used by the Paite Wiki. The author agreed that its text may be shared in the open dataset under CC BY 4.0, with credit."
-      : "Shared by the author to be read on Paite Daily and used by the Paite Wiki. All rights stay with the author; not for the open dataset.";
-    const sourceId = await addSource(env, { kind: "book", title, author, publisher: null, year, url: null, language, rights: "permission", rights_note: note, exportable: cc ? 1 : 0, trust: 2 } as never, email, now);
+      : "Shared by the author to be read on Paite Daily and used by the Paite Wiki. All rights stay with the author; not for the open dataset.") + ` How the author agreed: ${evidence}`;
+    const sourceId = await addSource(env, { kind: "book", title, author, publisher: null, year, url: null, language, rights: "permission", rightsNote: note, exportable: cc ? 1 : 0, trust: 2 } as never, email, now);
     await env.WIKI.prepare("UPDATE kb_sources SET exportable = ?2 WHERE id = ?1").bind(sourceId, cc ? 1 : 0).run();
-    const row = await env.DB.prepare(
+    const readable = b.readable ? 1 : 0, download = b.readable && b.download === true ? 1 : 0;
+    const [ins] = await env.DB.batch([env.DB.prepare(
       "INSERT INTO books (title, author, year, language, kb_source_id, r2_key, size, pages, page_w, page_h, spreads, scanned, readable, downloadable, status, added_by, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, '', ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?15, 'uploading', ?13, ?14, ?14) RETURNING id")
-      .bind(title, author, year, language, sourceId, size, pages, w, h, b.spreads ? 1 : 0, b.scanned ? 1 : 0, b.readable ? 1 : 0, email, now, b.readable && b.download === true ? 1 : 0).first<{ id: number }>();
-    const id = row!.id, key = `books/${id}.pdf`;
+      .bind(title, author, year, language, sourceId, size, pages, w, h, b.spreads ? 1 : 0, b.scanned ? 1 : 0, readable, email, now, download),
+      recordConsent(env, { kind: "book", who: "reviewer:" + email, whoName: author, licence: cc ? CC_BY : readable ? "permission:read-online" : "permission", terms: `A reviewer added this book with the author's permission. Read online: ${readable ? "yes" : "no"}. Download: ${download ? "yes" : "no"}. Open dataset under CC BY 4.0: ${cc ? "yes" : "no"}.`, method: "reviewer", evidence, recordedBy: email, at: now })]);
+    const id = (ins.results[0] as { id: number }).id, key = `books/${id}.pdf`;
     const up = await env.WIKI_FILES.createMultipartUpload(key, { httpMetadata: { contentType: "application/pdf" } });
     await env.DB.prepare("UPDATE books SET r2_key = ?2, upload_id = ?3, slug = ?4 WHERE id = ?1").bind(id, key, up.uploadId, `${slugify(title, "book")}-${id}`).run();
     return json({ id, sourceId, partSize: PART });
@@ -241,7 +246,7 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=188">
+<link rel="stylesheet" href="/reader.css?v=189">
 ${extraHead}
 </head>
 <body class="cp blue books">
@@ -328,7 +333,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
 <p class="rd-note">${note}</p>
 </main>
-<script type="module" src="/reader.js?v=188"></script>`, first));
+<script type="module" src="/reader.js?v=189"></script>`, first));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 

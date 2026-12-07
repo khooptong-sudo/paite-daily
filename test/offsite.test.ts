@@ -39,7 +39,8 @@ beforeEach(async () => {
 describe("off-site backup", () => {
   it("does nothing without config", async () => {
     const b2 = fakeB2();
-    expect(await runOffsite(env, NOW, b2.fetcher)).toBeNull();
+    // A machine with B2 settings in .dev.vars must not count as configured here.
+    expect(await runOffsite({ ...env, B2_KEY_ID: "", B2_APP_KEY: "", B2_ENDPOINT: "", B2_BUCKET: "", B2_REGION: "" } as typeof env, NOW, b2.fetcher)).toBeNull();
     expect(await runOffsite({ ...cfg(), B2_BUCKET: "" } as typeof env, NOW, b2.fetcher)).toBeNull();
     expect(b2.seen).toHaveLength(0);
   });

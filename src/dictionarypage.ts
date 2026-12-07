@@ -1,3 +1,4 @@
+import { TERMS } from "./consent";
 import { esc } from "./contributors";
 import { didYouMean, fold, looksEnglish, lookupWord, recordMiss, searchAll, searchGlossary, searchSentences, slugOf, wordsMeaning, type Example, type Word } from "./dictionary";
 import data from "./dictionary.json";
@@ -35,14 +36,14 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=188">
+<link rel="stylesheet" href="/dictionary.css?v=189">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
 <div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=188" defer></script>
+<script src="/dict.js?v=189" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
@@ -65,6 +66,7 @@ function addForm(q: string, show: boolean, english: boolean, offer = false): str
     <label>English<input name="english" maxlength="120" value="${english ? esc(q) : ""}" autocomplete="off" lang="en"></label>
   </div>
   <label>Note <small>(optional: how it is used, a region, an example)</small><input name="note" maxlength="200" autocomplete="off"></label>
+  <p class="dict-sub">${TERMS.notice}</p>
   <button type="submit" class="primary">Send the word</button>
   <p class="dict-add-status" role="status"></p>
 </form>`;
@@ -196,6 +198,7 @@ function fixForm(w: Word, label = ""): string {
   return `<form class="dict-fixform" data-entry="${esc(w.key!)}" novalidate>
 ${label ? `<p class="dict-sub">${esc(label)}</p>` : ""}<label>The meanings, one per line<textarea name="suggestion" rows="${Math.min(10, w.senses.length + 2)}" maxlength="2000">${esc(sensesText(w.senses))}</textarea></label>
 <label>What is wrong? <small>(optional)</small><input name="note" maxlength="300" autocomplete="off" placeholder="e.g. two words are run together; the spelling is old"></label>
+<p class="dict-sub">${TERMS.notice}</p>
 <button type="submit" class="primary">Send the correction</button>
 <p class="dict-add-status" role="status"></p>
 </form>`;
@@ -211,7 +214,7 @@ const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d
 /** "Record this word": an inline recorder, opened and run by public/dict.js (it asks for the speaker's consent first). */
 function sayBox(slug: string, word: string, has: boolean): string {
   return `<div class="dict-say" data-slug="${esc(slug)}" data-word="${esc(word)}"><button type="button" class="dict-say-open">${has ? "Record it too" : "Record this word"}</button>
-<div class="dict-say-box" hidden><label class="dict-say-consent"><input type="checkbox" class="dict-say-ok"> I agree my voice is published under CC BY 4.0.</label>
+<div class="dict-say-box" hidden><label class="dict-say-consent"><input type="checkbox" class="dict-say-ok"> ${TERMS.wordRecording}</label>
 <p class="dict-say-row"><button type="button" class="dict-say-rec">Record</button><button type="button" class="dict-say-stop" hidden>Stop</button><button type="button" class="dict-say-send" hidden>Send</button><button type="button" class="dict-say-again" hidden>Again</button></p>
 <audio class="dict-say-audio" controls hidden></audio><p class="dict-said dict-say-status" role="status" aria-live="polite"></p></div></div>`;
 }

@@ -1,4 +1,5 @@
 import { isOwner } from "./access";
+import { recordConsent, TERMS } from "./consent";
 import { lookupWord, slugOf } from "./dictionary";
 import { ownBinds, ownSql, type Me } from "./own";
 import { CONSENT, MAX_BYTES, MAX_MS, stream, TYPES } from "./recordings";
@@ -31,12 +32,14 @@ export async function submitWordRecording(req: Request, env: Env, phoneId: strin
   // 5 a minute per phone, and at most 2 live clips of one word per phone, checked inside the insert.
   let inserted = 0;
   try {
-    inserted = (await env.DB.prepare(
+    inserted = (await env.DB.batch([env.DB.prepare(
       `INSERT INTO word_recordings (slug, word, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
        WHERE (SELECT count(*) FROM word_recordings WHERE phone_id = ?3 AND created_at >= datetime(?10 / 1000, 'unixepoch', '-1 minute')) < 5
          AND (SELECT count(*) FROM word_recordings WHERE slug = ?1 AND phone_id = ?3 AND status != 'rejected') < 2`,
-    ).bind(slug, word, phoneId, name?.n ?? null, key, mime, audio.byteLength, ms, CONSENT, now).run()).meta.changes;
+    ).bind(slug, word, phoneId, name?.n ?? null, key, mime, audio.byteLength, ms, CONSENT, now),
+      recordConsent(env, { kind: "word_recording", who: "phone:" + phoneId, whoName: name?.n ?? null, licence: CONSENT, terms: TERMS.wordRecording, method: "checkbox", at: now })])
+    )[0].meta.changes;
   } catch (e) { await env.AUDIO.delete(key); throw e; }
   if (!inserted) { await env.AUDIO.delete(key); return json({ error: "slow_down" }, 429); }
   return json({ ok: true });

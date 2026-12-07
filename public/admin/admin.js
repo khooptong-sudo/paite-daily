@@ -84,6 +84,24 @@
       }));
     } catch {}
   }
+  async function loadConsents() {
+    try {
+      const r = await fetch("/admin/api/consents?q=" + encodeURIComponent($("consents-q").value));
+      if (!r.ok) return;
+      const { consents } = await r.json();
+      $("consents-card").hidden = false;
+      const ul = $("consents");
+      if (!consents.length) { const li = document.createElement("li"); li.textContent = "No records."; ul.replaceChildren(li); return; }
+      ul.replaceChildren(...consents.map((x) => {
+        const li = document.createElement("li"), t = document.createElement("span"), m = document.createElement("small");
+        t.textContent = `${x.kind} ${x.item_id} · ${x.who_name || "no name"} · ${x.licence} · ${x.method} · ${when(x.at)}${x.withdrawn_at ? " · withdrawn " + when(x.withdrawn_at) : ""}`;
+        m.textContent = ` ${x.evidence ? "How the author agreed: " + x.evidence + " · " : ""}${x.who || ""}`;
+        li.append(t, m);
+        return li;
+      }));
+    } catch {}
+  }
+  $("consents-form").addEventListener("submit", (e) => { e.preventDefault(); loadConsents(); });
   (async () => {
     const me = await fetch("/admin/api/me");
     if (me.status === 401) { location.href = "/admin/login"; return; }
@@ -91,7 +109,7 @@
     $("who").textContent = `${m.email}${m.superuser ? " · owner" : " · admin"}`;
     $("dash").hidden = false;
     showAI(await (await fetch("/admin/api/ai")).json());
-    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); }
+    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); }
   })();
   $("export-run").addEventListener("click", async (e) => {
     const btn = e.currentTarget, out = $("export-out");

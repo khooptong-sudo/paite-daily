@@ -1,4 +1,5 @@
 import { reviewerName } from "./access";
+import { recordConsent, TERMS } from "./consent";
 import { json, type Deps, type Env } from "./types";
 import { verifyWriter } from "./writer";
 import { limited, note } from "./writings";
@@ -38,7 +39,11 @@ export async function uploadImage(req: Request, env: Env, uploader: string, now:
   if (kind(bytes) !== type) return json({ error: "bad_image" }, 400);
   const id = newId();
   await env.WIKI_FILES.put(`pieces/${id}`, bytes, { httpMetadata: { contentType: type } });
-  await env.DB.prepare("INSERT INTO piece_images (id, uploader, type, size, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(id, uploader, type, bytes.length, now).run();
+  const rev = uploader.startsWith("r:");
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO piece_images (id, uploader, type, size, created_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(id, uploader, type, bytes.length, now),
+    recordConsent(env, { kind: "piece_image", itemId: id, who: rev ? "reviewer:" + uploader.slice(2) : "writer:" + uploader.slice(2), licence: "permission:show-with-piece", terms: rev ? "A reviewer added this picture with the piece, with the author's permission." : TERMS.pieceImage, method: rev ? "reviewer" : "notice", recordedBy: rev ? uploader.slice(2) : null, at: now }),
+  ]);
   await note(env, [key], now);
   return json({ id });
 }

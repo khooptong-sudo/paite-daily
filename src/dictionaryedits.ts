@@ -1,4 +1,5 @@
 import { allEntryKeys, entryByKey, fold, slugOf, type Sense, type Word } from "./dictionary";
+import { CC_BY, recordConsent, TERMS } from "./consent";
 import { json, type Env } from "./types";
 
 // Fixing the dictionary. The app's word list (src/dictionary.json) stays as it came; reviewers lay their
@@ -84,8 +85,12 @@ export async function submitFix(env: Env, phoneId: string, b: Record<string, unk
   const day = await env.DB.prepare("SELECT count(*) AS n FROM dictionary_fixes WHERE phone_id = ?1 AND created_at > ?2").bind(phoneId, now - 86_400_000).first<{ n: number }>();
   if ((day?.n ?? 0) >= 20) return json({ error: "too_many" }, 429);
   const head = entryByKey(entry)!.head;
-  await env.DB.prepare("INSERT INTO dictionary_fixes (entry, head, suggestion, note, name, phone_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
-    .bind(entry, head, suggestion, str(b.note, 300) || null, str(b.name, 60) || null, phoneId, now).run();
+  const name = str(b.name, 60) || null;
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO dictionary_fixes (entry, head, suggestion, note, name, phone_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
+      .bind(entry, head, suggestion, str(b.note, 300) || null, name, phoneId, now),
+    recordConsent(env, { kind: "dictionary_fix", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
+  ]);
   return json({ ok: true });
 }
 

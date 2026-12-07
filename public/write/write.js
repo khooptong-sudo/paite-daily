@@ -196,6 +196,7 @@
     const body = el("textarea", { maxlength: 100000, rows: 12, disabled: locked, "data-editor": "desk", "data-upload": "/write/api/img", "aria-label": "Text" });
     body.value = piece.body || ""; // set before the editor wraps it
     const out = el("p", { class: "meta", role: "status" });
+    const picNote = el("p", { class: "meta", text: "Only add pictures you took, or may share with this piece." });
     const agreeBox = el("div", { class: "agree", hidden: true });
 
     const mark = () => {
@@ -265,7 +266,7 @@
       el("form", { on: { submit: (e) => e.preventDefault() } }, field("Title", title),
         el("div", { class: "bar" }, field("Kind", kind), field("Language", lang)),
         field("Text", body, "Use *bold*, _italic_ and ~strike~ like WhatsApp. The preview shows how it will look."),
-        agreeBox, out, actions)));
+        picNote, agreeBox, out, actions)));
   }
 
   // ---- Stats
@@ -349,12 +350,14 @@
       let blob;
       try { blob = await squareWebp(f); } catch { out.textContent = "That image could not be read."; return; }
       let r;
-      try { const x = await fetch("/write/api/avatar", { method: "POST", headers: { "content-type": "image/webp" }, body: blob }); r = { ok: x.ok, status: x.status, data: await x.json().catch(() => ({})) }; } catch { r = { ok: false, status: 0, data: {} }; }
+      try { const x = await fetch("/write/api/avatar", { method: "POST", headers: { "content-type": "image/webp", "X-Consent": "photo" }, body: blob }); r = { ok: x.ok, status: x.status, data: await x.json().catch(() => ({})) }; } catch { r = { ok: false, status: 0, data: {} }; }
       if (!r.ok) { out.textContent = problem(r); return; }
       me.avatar = r.data.avatar + "?v=" + Date.now(); out.textContent = "Picture saved."; draw();
     });
     draw();
-    return el("div", { class: "field" }, el("h3", { text: "Profile Picture" }), holder, el("label", null, "Choose Image", file), out);
+    const ok = el("input", { type: "checkbox" });
+    file.disabled = true; ok.addEventListener("change", () => { file.disabled = !ok.checked; });
+    return el("div", { class: "field" }, el("h3", { text: "Profile Picture" }), holder, el("label", null, ok, " This photo is of me, or I may share it, and it can be shown on my writer page."), el("label", null, "Choose Image", file), out);
   }
 
   // ---- Profile

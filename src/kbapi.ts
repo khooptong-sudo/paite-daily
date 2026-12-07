@@ -53,6 +53,9 @@ export async function handleWikiApi(
   if (sub === "/source" && method === "POST") {
     const s = readNewSource(b);
     if (!s) return json({ error: "bad_request" }, 400);
+    // Someone else's work shared with permission needs a note on how the author agreed (kept as rights_note).
+    if (s.rights === "permission" && !s.rightsNote) return json({ error: "evidence_required" }, 400);
+    if (s.rights === "permission" && s.rightsNote!.length > 500) return json({ error: "bad_request" }, 400);
     let chunks: { text: string; locator: string | null }[] = [];
     if (b.text !== undefined && b.text !== null) {
       if (typeof b.text !== "string" || b.text.length > MAX_TEXT) return json({ error: "bad_request" }, 400);

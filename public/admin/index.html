@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/admin/admin.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=188" defer></script>
-<link rel="stylesheet" href="/editor.css?v=188">
-<link rel="stylesheet" href="/marks.css?v=188">
-<script src="/marks.js?v=188"></script><script src="/editor.js?v=188"></script>
+<script src="/segmented.js?v=189" defer></script>
+<link rel="stylesheet" href="/editor.css?v=189">
+<link rel="stylesheet" href="/marks.css?v=189">
+<script src="/marks.js?v=189"></script><script src="/editor.js?v=189"></script>
 </head>
 <body class="blue cp">
 <header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Paite Daily</a><a class="back" href="/admin/wiki">Paite Wiki</a><button type="button" class="link-btn" id="sign-out">Sign out</button></div><h1>Admin<small id="who">Signing inâ€¦</small></h1></header>
@@ -54,6 +54,12 @@
     <h2 id="errors-h">Site Errors<small>What Broke in the Last 7 Days</small></h2>
     <p class="adm-note">Each line is an error a page or the server hit, with where it happened, how often, and when last. An empty list means nothing broke.</p>
     <ul class="adm-list" id="errors"></ul>
+  </section>
+  <section class="card" aria-labelledby="consents-h" id="consents-card" hidden>
+    <h2 id="consents-h">Consent Records<small>Who Agreed, to What, and When</small></h2>
+    <p class="adm-note">The newest 100. Search by kind, item number, "kind number" (for example "book 3") or a name. The names and ids in the Who column are never shown to the public or exported.</p>
+    <form id="consents-form" class="actions"><input id="consents-q" type="search" aria-label="Search consent records" maxlength="100"> <button type="submit">Search</button> <a href="/admin/api/consents.csv" download>Download CSV</a></form>
+    <ul class="adm-list" id="consents"></ul>
   </section>
   <section class="card" aria-labelledby="chat-h">
     <h2 id="chat-h">How the Chat Uses the AI<small>Answers Come Only from the Verified Corpus</small></h2>

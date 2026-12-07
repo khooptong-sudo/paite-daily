@@ -1,4 +1,5 @@
 import { isOwner } from "./access";
+import { recordConsent, TERMS } from "./consent";
 import { cleanText, isId } from "./text";
 import { json, type Env } from "./types";
 import { ownBinds, ownSql, type Me } from "./own";
@@ -61,13 +62,15 @@ export async function submitRecording(req: Request, env: Env, phoneId: string, n
   // The 5-a-minute, one-per-phone and VOICES_PER_LINE checks are inside the insert, so parallel uploads cannot all pass them.
   let inserted = 0;
   try {
-    inserted = (await env.DB.prepare(
+    inserted = (await env.DB.batch([env.DB.prepare(
       `INSERT INTO recordings (review_id, sentence_id, paite, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
        WHERE (SELECT count(*) FROM recordings WHERE phone_id = ?4 AND created_at >= datetime(?11 / 1000, 'unixepoch', '-1 minute')) < 5
          AND NOT EXISTS (SELECT 1 FROM recordings WHERE review_id = ?1 AND phone_id = ?4)
          AND (SELECT count(*) FROM recordings WHERE review_id = ?1 AND status != 'rejected') < ?12`,
-    ).bind(reviewId, line.sentenceId, line.paite, phoneId, name?.n ?? null, key, mime, audio.byteLength, ms, CONSENT, now, VOICES_PER_LINE).run()).meta.changes;
+    ).bind(reviewId, line.sentenceId, line.paite, phoneId, name?.n ?? null, key, mime, audio.byteLength, ms, CONSENT, now, VOICES_PER_LINE),
+      recordConsent(env, { kind: "recording", who: "phone:" + phoneId, whoName: name?.n ?? null, licence: CONSENT, terms: TERMS.recording, method: "checkbox", at: now })])
+    )[0].meta.changes;
   } catch (e) {
     if (!/UNIQUE constraint failed/.test(String(e))) { await env.AUDIO.delete(key); throw e; }
   }

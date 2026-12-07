@@ -157,12 +157,12 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
   if (pathname === "/api/spelling" && req.method === "POST") return checkSpelling(env, await body(req), deps.now(), phoneId);
   if (pathname === "/api/grammar" && req.method === "POST") return checkGrammar(env, phoneId, await body(req), deps.now(), deps.fetch ?? ((u, i) => fetch(u, i)));
 
-  if (pathname === "/api/word" && req.method === "POST") return submitWord(env, phoneId, await body(req));
+  if (pathname === "/api/word" && req.method === "POST") return submitWord(env, phoneId, await body(req), deps.now());
   if (pathname === "/api/dictionary/fix" && req.method === "POST") return submitFix(env, phoneId, await body(req), deps.now());
 
-  if (pathname === "/api/proverb/answer" && req.method === "POST") return submitProverbAnswer(env, phoneId, await body(req));
+  if (pathname === "/api/proverb/answer" && req.method === "POST") return submitProverbAnswer(env, phoneId, await body(req), deps.now());
 
-  if (pathname === "/api/proverb/submit" && req.method === "POST") return submitProverbPair(env, phoneId, await body(req));
+  if (pathname === "/api/proverb/submit" && req.method === "POST") return submitProverbPair(env, phoneId, await body(req), deps.now());
 
   if (pathname === "/api/name" && req.method === "POST") return setName(env, phoneId, await body(req));
 
@@ -170,7 +170,7 @@ export async function handleContributor(req: Request, env: Env, deps: Deps, ctx?
     const w = await nextWordToTranslate(env, phoneId);
     return w ? json(w) : new Response(null, { status: 204 });
   }
-  if (pathname === "/api/word/meaning" && req.method === "POST") return submitMeaning(env, phoneId, await body(req));
+  if (pathname === "/api/word/meaning" && req.method === "POST") return submitMeaning(env, phoneId, await body(req), deps.now());
 
   if (pathname === "/api/link/next" && req.method === "GET") {
     const w = await nextLinkWord(env, phoneId);

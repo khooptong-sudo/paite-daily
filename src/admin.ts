@@ -1,4 +1,5 @@
 import { isOwner } from "./access";
+import { consentsCsv, listConsents } from "./consent";
 import { exportCollections } from "./collections";
 import { aiConfig, askJSON, AIHttpError, encryptSecret, forgetAIConfig, PRESETS } from "./ai";
 import { hashIp, mail } from "./apply";
@@ -187,6 +188,14 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
     if (r) return r;
   }
 
+  if (pathname === "/admin/api/consents" && req.method === "GET") {
+    if (!owner) return json({ error: "owner_only" }, 403);
+    return json({ consents: await listConsents(env, (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 100)) });
+  }
+  if (pathname === "/admin/api/consents.csv" && req.method === "GET") {
+    if (!owner) return json({ error: "owner_only" }, 403);
+    return new Response(await consentsCsv(env), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="consents.csv"', "cache-control": "no-store" } });
+  }
   if (pathname === "/admin/api/errors" && req.method === "GET") {
     if (!owner) return json({ error: "owner_only" }, 403);
     return json({ errors: await recentErrors(env) });

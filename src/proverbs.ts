@@ -1,4 +1,5 @@
 import { publicReviewerNames } from "./access";
+import { CC_BY, recordConsent, TERMS } from "./consent";
 import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { cap, cleanText, isId } from "./text";
@@ -68,7 +69,7 @@ export const proverbsJson = (xs: Proverb[]) =>
  * POST /api/proverb/answer, after the contributor session check: a Paite version
  * of an English idiom. Stored for a reviewer, never published straight away.
  */
-export async function submitProverbAnswer(env: Env, phoneId: string, b: Record<string, unknown>): Promise<Response> {
+export async function submitProverbAnswer(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now()): Promise<Response> {
   const paite = opt(b.paite, 300), english = opt(b.english, 300), explainer = opt(b.explainer, 600), explainer_en = opt(b.explainer_en, 600), name = opt(b.name, 60);
   if (!isId(b.id) || (!paite && !english)) return json({ error: "bad_request" }, 400);
   if ((b.explainer && !explainer) || (b.explainer_en && !explainer_en) || (b.name && !name)) return json({ error: "bad_request" }, 400);
@@ -87,13 +88,13 @@ export async function submitProverbAnswer(env: Env, phoneId: string, b: Record<s
   const line = wantsPaite ? paite : english;
   if (!line) return json({ error: "bad_request" }, 400);
   // One statement, so a double tap cannot insert the rendering twice.
-  await env.DB.prepare(
+  await env.DB.batch([env.DB.prepare(
     `INSERT INTO proverb_answers (proverb_id, paite, english, explainer, explainer_en, phone_id, contributor_name)
      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
      WHERE NOT EXISTS (SELECT 1 FROM proverb_answers WHERE proverb_id = ?1 AND phone_id = ?6 AND lower(COALESCE(${column}, '')) = lower(?8))`,
   )
-    .bind(b.id, wantsPaite ? cap(line) : null, wantsPaite ? null : cap(line), explainer, explainer_en, phoneId, name, line)
-    .run();
+    .bind(b.id, wantsPaite ? cap(line) : null, wantsPaite ? null : cap(line), explainer, explainer_en, phoneId, name, line),
+  recordConsent(env, { kind: "proverb_answer", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now })]);
   return json({ ok: true });
 }
 
@@ -101,7 +102,7 @@ export async function submitProverbAnswer(env: Env, phoneId: string, b: Record<s
  * POST /api/proverb/submit, after the contributor session check: a whole saying
  * pair from the front page, in either direction. It waits for a reviewer.
  */
-export async function submitProverbPair(env: Env, phoneId: string, b: Record<string, unknown>): Promise<Response> {
+export async function submitProverbPair(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now()): Promise<Response> {
   const paite = cleanText(b.paite, 300), english = cleanText(b.english, 300);
   const explainer = opt(b.explainer, 600), explainer_en = opt(b.explainer_en, 600), name = opt(b.name, 60);
   const kind = b.kind === "idiom" ? "idiom" : "proverb";
@@ -111,13 +112,13 @@ export async function submitProverbPair(env: Env, phoneId: string, b: Record<str
   // Either line already known means the saying is already here: answer ok, insert nothing.
   // One statement, with the unique index as backstop: a double tap answers ok with one row.
   try {
-    await env.DB.prepare(
+    await env.DB.batch([env.DB.prepare(
       `INSERT INTO proverbs (kind, paite, english, explainer, explainer_en, entered_from, status, source, submitted_by, contributor_name)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'pending', 'contributed', ?7, ?8
        WHERE NOT EXISTS (SELECT 1 FROM proverbs WHERE lower(paite) = lower(?9) OR lower(english) = lower(?10))`,
     )
-      .bind(kind, cap(paite), cap(english), explainer, explainer_en, direction, phoneId, name, paite, english)
-      .run();
+      .bind(kind, cap(paite), cap(english), explainer, explainer_en, direction, phoneId, name, paite, english),
+    recordConsent(env, { kind: "proverb", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now })]);
   } catch (e) {
     if (!/UNIQUE constraint failed/.test(String(e))) throw e;
   }
@@ -205,6 +206,7 @@ function form(p: Proverb): string {
 <textarea id="a-${p.id}" name="english" lang="en" spellcheck="false" rows="2" maxlength="300" required placeholder="A rolling stone gathers no moss"></textarea>`;
   return `<details class="tr"><summary data-s="${wantsPaite ? "translateIt" : "translateItEn"}">Translate</summary><form data-id="${p.id}" data-side="${side}">
 ${field}
+<p class="m"><small>${TERMS.notice}</small></p>
 <button type="submit" class="send" data-s="send">Send</button>
 <p class="st" role="status"></p></form></details>`;
 }

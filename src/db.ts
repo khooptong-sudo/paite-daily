@@ -1,3 +1,4 @@
+import { CC_BY, recordConsent, TERMS } from "./consent";
 import { coveredWords, gapScore } from "./gaps";
 
 type Next = { id: number; english: string; direction?: "pai2en" };
@@ -104,6 +105,7 @@ export async function recordAnswer(
     results = await db.batch([
       db.prepare("INSERT INTO answers (sentence_id, paite, register, phone_id, contributor_name, explanation, place) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT count(*) FROM answers WHERE phone_id = ?4 AND created_at > datetime('now', '-60 seconds')) < 10")
         .bind(a.sentenceId, a.paite, a.register, a.phoneId, a.name, a.explanation ?? null, a.place ?? null),
+      recordConsent({ DB: db }, { kind: "answer", who: "phone:" + a.phoneId, whoName: a.name, licence: CC_BY, terms: TERMS.answer, method: "notice", at: now }),
       db.prepare("INSERT INTO seen (phone_id, sentence_id, action) SELECT ?1, ?2, 'answered' WHERE changes() > 0").bind(a.phoneId, a.sentenceId),
     ]);
   } catch (e) {

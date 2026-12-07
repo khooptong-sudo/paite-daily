@@ -102,6 +102,7 @@ function panel() {
   const readable = el("input", { type: "checkbox", checked: true });
   const download = el("input", { type: "checkbox" });
   const cc = el("input", { type: "checkbox", checked: true }); // the authors shared these files for the open Paite dataset
+  const how = el("input", { maxlength: "500", placeholder: "For example: WhatsApp from the author, 3 Dec 2026", "aria-label": "How did the author agree?" });
   const facts = el("p", { class: "meta" });
   const bar = el("progress", { max: "100", value: "0", hidden: true });
   const status = el("p", { class: "meta", role: "status" });
@@ -133,8 +134,9 @@ function panel() {
     const f = file.files[0];
     if (!doc || !f) return;
     if (!title.value.trim() || !author.value.trim()) { status.textContent = "Write the title and the author."; return; }
+    if (!how.value.trim()) { status.textContent = "How did the author agree? Write it in the box."; return; }
     go.disabled = true; file.disabled = true; bar.hidden = false;
-    const start = await api("/start", { title: title.value.trim(), author: author.value.trim(), year: year.value.trim(), language: lang.value, readable: readable.checked, download: readable.checked && download.checked, cc: cc.checked, pages: probe.pages, pageW: probe.w, pageH: probe.h, spreads: probe.spreads, scanned: probe.scanned, size: probe.size });
+    const start = await api("/start", { title: title.value.trim(), author: author.value.trim(), year: year.value.trim(), language: lang.value, readable: readable.checked, download: readable.checked && download.checked, cc: cc.checked, evidence: how.value.trim(), pages: probe.pages, pageW: probe.w, pageH: probe.h, spreads: probe.spreads, scanned: probe.scanned, size: probe.size });
     if (!start.ok) { status.textContent = say(start); go.disabled = false; file.disabled = false; return; }
     const id = start.data.id, part = start.data.partSize, total = Math.ceil(f.size / part), parts = [];
     for (let n = 1; n <= total; n++) {
@@ -166,6 +168,7 @@ function panel() {
     lab("PDF file", file), facts,
     el("div", { class: "row" }, lab("Title", title), lab("Author", author)),
     el("div", { class: "row" }, lab("Year", year), lab("Language", lang)),
+    lab("How did the author agree?", how),
     el("label", { class: "bookup-ok" }, readable, el("span", { text: " The author agrees that anyone may read the whole book online." })),
     el("label", { class: "bookup-ok" }, download, el("span", { text: " The author also agrees that anyone may download the PDF." })),
     el("label", { class: "bookup-ok" }, cc, el("span", { text: " The author agrees that its text may go into the open Paite dataset under CC BY 4.0 (anyone may reuse it with credit, including to train AI)." })),

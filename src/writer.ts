@@ -1,4 +1,5 @@
 import { hashIp, mail } from "./apply";
+import { recordConsent, TERMS, withdrawConsent } from "./consent";
 import { ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, SESSION_MS, hex, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
 import { uploadImage } from "./images";
 import { readSession } from "./session";
@@ -19,10 +20,10 @@ const AVATAR_MAX = 200 * 1024;
 export const avatarUrl = (key: string) => "/" + key;
 
 /** Clears a writer's picture and deletes the object. */
-export async function removeAvatar(env: Env, writerId: number): Promise<boolean> {
+export async function removeAvatar(env: Env, writerId: number, reason = "Removed by the writer", now = Date.now()): Promise<boolean> {
   const r = await env.DB.prepare("SELECT avatar_key FROM writers WHERE id = ?1").bind(writerId).first<{ avatar_key: string | null }>();
   if (!r) return false;
-  await env.DB.prepare("UPDATE writers SET avatar_key = NULL WHERE id = ?1").bind(writerId).run();
+  await env.DB.batch([env.DB.prepare("UPDATE writers SET avatar_key = NULL WHERE id = ?1").bind(writerId), ...(r.avatar_key ? [withdrawConsent(env, "avatar", r.avatar_key, reason, now)] : [])]);
   if (r.avatar_key) await env.WIKI_FILES.delete(r.avatar_key);
   return true;
 }
@@ -220,6 +221,7 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
   }
   if (sub === "/img" && req.method === "POST") return await uploadImage(req, env, `w:${w.id}`, now);
   if (sub === "/avatar" && req.method === "POST") {
+    if (req.headers.get("X-Consent") !== "photo") return json({ error: "consent_required", message: "Please tick the box to say the photo is yours to share." }, 400);
     if ((await limited(env, `avatar:${w.id}`, 10, HOUR, now))) return json({ error: "rate_limited", message: "Too many picture changes. Please try again later." }, 429);
     await note(env, [`avatar:${w.id}`], now);
     const declared = Number(req.headers.get("content-length"));
@@ -231,12 +233,16 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
     if (bytes.length < 16 || !tag(0, "RIFF") || !tag(8, "WEBP")) return json({ error: "bad_request", message: "The picture must be a WebP image." }, 400);
     const key = `avatars/w${w.id}-${hex(crypto.getRandomValues(new Uint8Array(8)))}.webp`;
     await env.WIKI_FILES.put(key, bytes, { httpMetadata: { contentType: "image/webp" } });
-    await env.DB.prepare("UPDATE writers SET avatar_key = ?2 WHERE id = ?1").bind(w.id, key).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE writers SET avatar_key = ?2 WHERE id = ?1").bind(w.id, key),
+      recordConsent(env, { kind: "avatar", itemId: key, who: "writer:" + w.id, whoName: w.name, licence: "permission:show-on-page", terms: TERMS.avatar, method: "checkbox", at: now }),
+      ...(w.avatarKey ? [withdrawConsent(env, "avatar", w.avatarKey, "Replaced by a new photo", now)] : []),
+    ]);
     if (w.avatarKey) await env.WIKI_FILES.delete(w.avatarKey);
     return json({ ok: true, avatar: avatarUrl(key) });
   }
   if (sub === "/avatar/delete" && req.method === "POST") {
-    await removeAvatar(env, w.id);
+    await removeAvatar(env, w.id, "Removed by the writer", now);
     return json({ ok: true });
   }
   const r = await handleWriterPieces(env, deps, w, req.method, sub, searchParams, b);

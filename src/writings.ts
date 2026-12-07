@@ -1,5 +1,6 @@
 import { isOwner, reviewerName } from "./access";
 import { mail, owners } from "./apply";
+import { CC_BY, EVIDENCE_LABEL, recordConsent, TERMS, withdrawConsent } from "./consent";
 import { esc } from "./contributors";
 import { FOOTER } from "./footer";
 import { addChunks, addSource, chunkText, getSource, withdrawSource, type Kind } from "./kb";
@@ -55,7 +56,7 @@ function commentBody(v: unknown): string | null {
 }
 const MSG: Record<string, string> = {
   bad_request: "Please check what you wrote and try again.", not_found: "That was not found.", in_review: "This piece is in review and cannot be changed now.",
-  verify_email: "Please confirm your email address first. Use the link we emailed you.", agree_required: "Please agree to the CC BY 4.0 licence first.",
+  verify_email: "Please confirm your email address first. Use the link we emailed you.", agree_required: "Please agree to the CC BY 4.0 licence first.", evidence_required: `Please answer "${EVIDENCE_LABEL}"`,
   nothing_to_submit: "There is no edit waiting to send.", bad_state: "That cannot be done in the piece's current state.", only_drafts: "Only drafts can be deleted.",
   turnstile_failed: "The human check failed. Please try again.", sign_in: "Please sign in to comment.", blocked: "This account cannot be used.", cross_site: "Cross-site request refused.", not_pending: "Nobody is waiting on that piece.", source_failed: "The text could not be added to the wiki.",
 };
@@ -112,11 +113,12 @@ export async function handleWriterPieces(env: Env, deps: Deps, w: Writer, method
     if (!w.verified) return fail("verify_email", 403);
     if (b.agree !== true) return fail("agree_required");
     if (p.status === "pending") return fail("in_review", 409);
+    const agreed = recordConsent(env, { kind: "writing", itemId: p.id, who: "writer:" + w.id, whoName: w.name, licence: CC_BY, terms: TERMS.writing, method: "checkbox", at: now });
     if (p.status === "published") {
       if (p.pending_title === null) return fail("nothing_to_submit", 409);
-      await env.DB.prepare("UPDATE writings SET edit_submitted_at = ?2, agreed_at = ?2, updated_at = ?2 WHERE id = ?1").bind(p.id, now).run();
+      await env.DB.batch([env.DB.prepare("UPDATE writings SET edit_submitted_at = ?2, agreed_at = ?2, updated_at = ?2 WHERE id = ?1").bind(p.id, now), agreed]);
     } else {
-      await env.DB.prepare("UPDATE writings SET status = 'pending', agreed_at = ?2, updated_at = ?2 WHERE id = ?1").bind(p.id, now).run();
+      await env.DB.batch([env.DB.prepare("UPDATE writings SET status = 'pending', agreed_at = ?2, updated_at = ?2 WHERE id = ?1").bind(p.id, now), agreed]);
     }
     return json({ ok: true });
   }
@@ -125,14 +127,17 @@ export async function handleWriterPieces(env: Env, deps: Deps, w: Writer, method
     if (!p) return fail("not_found", 404);
     if (p.status !== "published" && p.status !== "pending") return fail("bad_state", 409);
     if (p.kb_source_id) await withdrawSource(env, p.kb_source_id, { email: "writer:" + w.email }, "Withdrawn by the writer", now);
-    await env.DB.prepare("UPDATE writings SET status = 'withdrawn', pending_title = NULL, pending_body = NULL, edit_submitted_at = NULL, kb_source_id = NULL, updated_at = ?2 WHERE id = ?1").bind(p.id, now).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE writings SET status = 'withdrawn', pending_title = NULL, pending_body = NULL, edit_submitted_at = NULL, kb_source_id = NULL, updated_at = ?2 WHERE id = ?1").bind(p.id, now),
+      withdrawConsent(env, "writing", p.id, "Withdrawn by the writer", now),
+    ]);
     return json({ ok: true });
   }
   if (sub === "/piece/delete" && method === "POST") {
     const p = await own(env, b.id, w.id);
     if (!p) return fail("not_found", 404);
     if (p.status !== "draft" || p.published_at !== null) return fail("only_drafts", 409);
-    await env.DB.prepare("DELETE FROM writings WHERE id = ?1").bind(p.id).run();
+    await env.DB.batch([env.DB.prepare("DELETE FROM writings WHERE id = ?1").bind(p.id), withdrawConsent(env, "writing", p.id, "Draft deleted by the writer", now)]);
     return json({ ok: true });
   }
   if (sub === "/stats" && method === "GET") {
@@ -252,6 +257,8 @@ async function publishFromSource(env: Env, email: string, method: string, sub: s
     const kind = KINDS.includes(b.kind as never) ? (b.kind as string) : null;
     const lang = ["pck", "en", "mixed"].includes(b.lang as string) ? (b.lang as string) : null;
     if (!title || !body || !kind || !lang) return fail("bad_request");
+    const evidence = cleanText(b.evidence, 500);
+    if (!evidence) return fail("evidence_required");
     let writerId: number;
     if (isId(b.writerId)) {
       const w = await env.DB.prepare("SELECT id FROM writers WHERE id = ?1 AND blocked_at IS NULL").bind(b.writerId).first<{ id: number }>();
@@ -266,9 +273,13 @@ async function publishFromSource(env: Env, email: string, method: string, sub: s
         .bind(`author-${tag}${AUTHOR_DOMAIN}`, name, await uniqueWriterSlug(env, name), honorific, now).first<{ id: number }>();
       writerId = row!.id;
     }
-    const piece = await env.DB.prepare(
-      "INSERT INTO writings (writer_id, kind, title, body, lang, status, licence, agreed_at, reviewed_by, kb_source_id, created_at, updated_at, published_at) VALUES (?1, ?2, ?3, ?4, ?5, 'published', 'permission', ?6, ?7, ?8, ?6, ?6, ?6) RETURNING id")
-      .bind(writerId, kind, title, body, lang, now, email, b.sourceId).first<{ id: number }>();
+    const wname = (await env.DB.prepare("SELECT name FROM writers WHERE id = ?1").bind(writerId).first<{ name: string }>())?.name ?? null;
+    const [ins] = await env.DB.batch([
+      env.DB.prepare("INSERT INTO writings (writer_id, kind, title, body, lang, status, licence, agreed_at, reviewed_by, kb_source_id, created_at, updated_at, published_at) VALUES (?1, ?2, ?3, ?4, ?5, 'published', 'permission', ?6, ?7, ?8, ?6, ?6, ?6) RETURNING id")
+        .bind(writerId, kind, title, body, lang, now, email, b.sourceId),
+      recordConsent(env, { kind: "writing", who: "reviewer:" + email, whoName: wname, licence: "permission", terms: "A reviewer published this on the author's behalf, with the author's permission.", method: "reviewer", evidence, recordedBy: email, at: now }),
+    ]);
+    const piece = ins.results[0] as { id: number };
     const slug = `${slugify(plainMarks(title), "piece")}-${piece!.id}`;
     await env.DB.prepare("UPDATE writings SET slug = ?2 WHERE id = ?1").bind(piece!.id, slug).run();
     await logAction(env, email, now, { action: "approve", writingId: piece!.id, writerId, summary: `Published "${plainMarks(title).replace(/\s+/g, " ")}" from wiki source ${b.sourceId}` });
@@ -404,7 +415,7 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
   }
   if (sub === "/avatar/delete" && method === "POST") {
     if (!isId(b.writerId)) return fail("bad_request");
-    if (!(await removeAvatar(env, b.writerId))) return fail("not_found", 404);
+    if (!(await removeAvatar(env, b.writerId, "Removed by a reviewer", now))) return fail("not_found", 404);
     await logAction(env, email, now, { action: "avatar_remove", writerId: b.writerId, summary: "Removed the profile picture" });
     return json({ ok: true });
   }
@@ -478,8 +489,11 @@ export async function handleWritingsPublic(req: Request, env: Env, deps: Deps, p
   if (!piece || !text) return fail("bad_request");
   if ((await limited(env, `comment:w${w.id}`, 5, HOUR, now)) || (await limited(env, `commentp:${piece.id}:w${w.id}`, 30, DAY, now))) return json({ error: "rate_limited", message: "Too many comments. Please try again later." }, 429);
   // The name is the account's name now; it is stored with the comment so the history stays as written.
-  const r = await env.DB.prepare("INSERT INTO writing_comments (writing_id, name, body, created_at, writer_id) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id")
-    .bind(piece.id, w.name, text, now, w.id).first<{ id: number }>();
+  const [ins] = await env.DB.batch([
+    env.DB.prepare("INSERT INTO writing_comments (writing_id, name, body, created_at, writer_id) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id").bind(piece.id, w.name, text, now, w.id),
+    recordConsent(env, { kind: "comment", who: "writer:" + w.id, whoName: w.name, licence: "public-comment", terms: TERMS.comment, method: "notice", at: now }),
+  ]);
+  const r = ins.results[0] as { id: number };
   await note(env, [`comment:w${w.id}`, `commentp:${piece.id}:w${w.id}`], now);
   return json({ comment: { id: r!.id, name: w.name, body: text, createdAt: now } });
 }
@@ -563,7 +577,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=188">
+<link rel="stylesheet" href="/marks.css?v=189">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">

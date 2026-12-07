@@ -529,7 +529,7 @@ describe("reviewer edits and the log", () => {
 
 describe("Panlate and pictures", () => {
   const webp = (n = 1000) => { const b = new Uint8Array(n).fill(1); b.set([..."RIFF"].map((c) => c.charCodeAt(0)), 0); b.set([..."WEBP"].map((c) => c.charCodeAt(0)), 8); return b; };
-  const up = (cookie: string, body: BodyInit, type = "image/webp") => call("/write/api/avatar", { method: "POST", headers: { "content-type": type, "CF-Connecting-IP": "1.1.1.1", Cookie: cookie }, body }, deps());
+  const up = (cookie: string, body: BodyInit, type = "image/webp") => call("/write/api/avatar", { method: "POST", headers: { "content-type": type, "X-Consent": "photo", "CF-Connecting-IP": "1.1.1.1", Cookie: cookie }, body }, deps());
   let seq = 0;
   async function clip(name: string | null, status: string, phone = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa") {
     const n = ++seq;

@@ -193,14 +193,16 @@
       lang.value = src.data.source.language || "pck";
       const body = el("textarea", { rows: "16", maxlength: "100000", "data-editor": "desk", "data-upload": "/review/api/img", "aria-label": "Text" });
       body.value = src.data.body || "";
+      const how = el("input", { maxlength: "500", placeholder: "For example: WhatsApp from the author, 3 Dec 2026", "aria-label": "How did the author agree?" });
       const msg = el("p", { class: "meta", role: "status" });
       const go = el("button", { type: "button", class: "go", text: "Publish now" });
       go.addEventListener("click", async () => {
         if (!title.value.trim() || !body.value.trim()) { msg.textContent = "A title and the text are needed."; return; }
         if (who.value === "new" && name.value.trim().length < 2) { msg.textContent = "Write the author's name."; return; }
+        if (!how.value.trim()) { msg.textContent = "How did the author agree? Write it in the box."; return; }
         if (!confirm(`Publish "${title.value.trim()}" on Laikung Pa'n now? Readers will see it straight away.`)) return;
         go.disabled = true; msg.textContent = "Publishing…";
-        const r = await wcall("/from-source", { sourceId: s.id, title: title.value.trim(), body: body.value, kind: kind.value, lang: lang.value, ...(who.value === "new" ? { authorName: name.value.trim(), honorific: hon.value || null } : { writerId: Number(who.value) }) });
+        const r = await wcall("/from-source", { sourceId: s.id, title: title.value.trim(), body: body.value, kind: kind.value, lang: lang.value, evidence: how.value.trim(), ...(who.value === "new" ? { authorName: name.value.trim(), honorific: hon.value || null } : { writerId: Number(who.value) }) });
         if (r.ok) { clear(wrap); wrap.append(el("h3", { text: "Published on Laikung Pa'n" }), el("p", null, el("a", { href: `/writings/${r.data.slug}`, target: "_blank", rel: "noopener", text: `Open /writings/${r.data.slug}` }))); return; }
         go.disabled = false;
         msg.textContent = r.data.error === "already_published" ? "This source is already on Laikung Pa'n." : r.data.error === "owner_only" ? "Only the site owner can publish a source." : problem(r);
@@ -211,6 +213,7 @@
         el("div", { class: "row" }, lab("Kind", kind), lab("Language", lang)),
         el("p", { class: "meta", text: "The text below is joined from the source's passages. Check the line breaks of songs, lists and poems before publishing; use the toolbar to fix them." }),
         lab("Text", body),
+        lab("How did the author agree?", how),
         el("div", { class: "row" }, go), msg);
     });
     return wrap;
@@ -230,11 +233,14 @@
     "index-only": "Index only: used to find the work, never quoted; visitors are pointed to it.",
   };
   const rightsHelp = el("p", { class: "help", text: RIGHTS_HELP.open });
-  rights.addEventListener("change", () => { rightsHelp.textContent = RIGHTS_HELP[rights.value]; });
+  rights.addEventListener("change", () => { rightsHelp.textContent = RIGHTS_HELP[rights.value]; syncNote(); });
   // A book as a PDF goes through "Add a Book (PDF)" (books-upload.js), which keeps the pages for reading.
   const bookHint = el("p", { class: "help", hidden: true }, "Adding a book as a PDF? Use ", el("a", { href: "#bookup-h", text: "Add a Book (PDF)" }), " below instead: it keeps the real pages for reading and takes the text from the file.");
   kind.addEventListener("change", () => { bookHint.hidden = kind.value !== "book"; });
   const inputs = { title: el("input", { maxlength: "300" }), author: el("input", { maxlength: "200" }), publisher: el("input", { maxlength: "200" }), year: el("input", { maxlength: "20" }), url: el("input", { type: "url", placeholder: "https://" }), language: pick([["mixed", "Paite and English"], ["en", "English"], ["pck", "Paite"]]), rightsNote: el("input", { maxlength: "1000" }), text: el("textarea", { rows: "8", "data-editor": "desk", "data-upload": ADMIN ? undefined : "/review/api/img", "aria-label": "Source text" }) };
+  // Permission means someone else's work: say how the author agreed (kept as the rights note; the server needs it).
+  const permHint = el("p", { class: "help", hidden: true, text: "How did the author agree? Write it in the Rights note, for example: WhatsApp from the author, 3 Dec 2026" });
+  const syncNote = () => { const p = rights.value === "permission"; permHint.hidden = !p; inputs.rightsNote.maxLength = p ? 500 : 1000; inputs.rightsNote.placeholder = p ? "For example: WhatsApp from the author, 3 Dec 2026" : ""; };
   const addMsg = el("div");
   const addBtn = el("button", { class: "go", type: "button", text: "Add source" });
   const saveBtn = el("button", { type: "button", text: "Save draft" });
@@ -245,7 +251,7 @@
     el("h3", { text: "Your Drafts" }), draftList, restoreBox,
     ...field("Kind", kind), bookHint, ...field("Rights", rights), rightsHelp,
     ...field("Title", inputs.title), ...field("Author", inputs.author), ...field("Publisher", inputs.publisher), ...field("Year", inputs.year),
-    ...field("URL", inputs.url), ...field("Language", inputs.language), ...field("Rights note", inputs.rightsNote), ...field("Text (pasted)", inputs.text),
+    ...field("URL", inputs.url), ...field("Language", inputs.language), ...field("Rights note", inputs.rightsNote), permHint, ...field("Text (pasted)", inputs.text),
     el("div", { class: "row" }, addBtn, saveBtn), draftStatus, addMsg,
   );
 
@@ -264,7 +270,7 @@
       ctl[k].dispatchEvent(new Event("input", { bubbles: true }));
     }
     bookHint.hidden = kind.value !== "book";
-    rightsHelp.textContent = RIGHTS_HELP[rights.value] || "";
+    rightsHelp.textContent = RIGHTS_HELP[rights.value] || ""; syncNote();
   }
   const backup = (saved) => { try { localStorage.setItem(BACKUP, JSON.stringify({ fields: readForm(), id: draftId, at: Date.now(), saved: !!saved })); } catch { /* storage unavailable */ } };
   const unbackup = () => { try { localStorage.removeItem(BACKUP); } catch { /* storage unavailable */ } };
@@ -351,6 +357,7 @@
   loadDrafts();
 
   addBtn.addEventListener("click", async () => {
+    if (rights.value === "permission" && !inputs.rightsNote.value.trim()) { clear(addMsg); note(addMsg, "How did the author agree? Write it in the Rights note."); return; }
     const body = { kind: kind.value, rights: rights.value, language: inputs.language.value };
     for (const k of ["title", "author", "publisher", "year", "url", "rightsNote"]) if (inputs[k].value.trim()) body[k] = inputs[k].value.trim();
     if (inputs.text.value.trim()) body.text = inputs.text.value;
@@ -360,7 +367,7 @@
     const r = await call("/source", body);
     addBtn.disabled = false;
     clear(addMsg);
-    if (!r.ok) { note(addMsg, r.data.error === "bad_request" ? "Check the fields: kind, rights and title are needed; the URL must start with http." : problem(r)); if (dirty) schedule(); return; }
+    if (!r.ok) { note(addMsg, r.data.error === "evidence_required" ? "How did the author agree? Write it in the Rights note." : r.data.error === "bad_request" ? "Check the fields: kind, rights and title are needed; the URL must start with http." : problem(r)); if (dirty) schedule(); return; }
     note(addMsg, "Added. Another reviewer must approve it.", true);
     for (const k of TYPED_KEYS) { inputs[k].value = ""; inputs[k].dispatchEvent(new Event("input", { bubbles: true })); }
     clearTimeout(timer); draftId = null; dirty = false; unbackup(); clear(restoreBox); draftStatus.textContent = "";

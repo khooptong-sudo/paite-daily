@@ -1,3 +1,4 @@
+import { CC_BY, recordConsent, TERMS } from "./consent";
 import { cap, cleanText, isId } from "./text";
 import { json, type Env } from "./types";
 import { ownBinds, ownSql, type Me } from "./own";
@@ -20,11 +21,14 @@ async function wordExists(env: Env, paite: string, english: string): Promise<boo
 }
 
 // POST /api/word, after the contributor session check. Duplicates answer 200 without inserting.
-export async function submitWord(env: Env, phoneId: string, b: Record<string, unknown>): Promise<Response> {
+export async function submitWord(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now()): Promise<Response> {
   const paite = cleanText(b.paite, 60), english = cleanText(b.english, 120), note = opt(b.note, 200), name = opt(b.name, 60);
   if (!paite || !english || (b.note && !note) || (b.name && !name)) return json({ error: "bad_request" }, 400);
   const dup = await wordExists(env, paite, english);
-  if (!dup) await env.DB.prepare("INSERT INTO word_submissions (paite, english, note, phone_id, contributor_name) VALUES (?1, ?2, ?3, ?4, ?5)").bind(cap(paite), cap(english), note, phoneId, name).run();
+  if (!dup) await env.DB.batch([
+    env.DB.prepare("INSERT INTO word_submissions (paite, english, note, phone_id, contributor_name) VALUES (?1, ?2, ?3, ?4, ?5)").bind(cap(paite), cap(english), note, phoneId, name),
+    recordConsent(env, { kind: "word_submission", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
+  ]);
   return json({ ok: true });
 }
 
@@ -40,15 +44,17 @@ export async function nextWordToTranslate(env: Env, phoneId: string): Promise<{ 
 }
 
 /** POST /api/word/meaning: the meaning the contributor gives to a word the page showed them. */
-export async function submitMeaning(env: Env, phoneId: string, b: Record<string, unknown>): Promise<Response> {
+export async function submitMeaning(env: Env, phoneId: string, b: Record<string, unknown>, now = Date.now()): Promise<Response> {
   const english = cleanText(b.english, 120), note = opt(b.note, 200), name = opt(b.name, 60);
   if (!isId(b.id) || !english || (b.note && !note) || (b.name && !name)) return json({ error: "bad_request" }, 400);
   const word = await env.DB.prepare("SELECT paite FROM glossary WHERE id = ?1 AND hidden = 0").bind(b.id).first<{ paite: string }>();
   if (!word) return json({ error: "not_found" }, 404);
   const paite = cap(word.paite);
   const dup = await wordExists(env, paite, english);
-  if (!dup) await env.DB.prepare("INSERT INTO word_submissions (paite, english, note, phone_id, contributor_name, source) VALUES (?1, ?2, ?3, ?4, ?5, 'meaning')")
-    .bind(paite, cap(english), note, phoneId, name).run();
+  if (!dup) await env.DB.batch([
+    env.DB.prepare("INSERT INTO word_submissions (paite, english, note, phone_id, contributor_name, source) VALUES (?1, ?2, ?3, ?4, ?5, 'meaning')").bind(paite, cap(english), note, phoneId, name),
+    recordConsent(env, { kind: "word_submission", who: "phone:" + phoneId, whoName: name, licence: CC_BY, terms: TERMS.notice, method: "notice", at: now }),
+  ]);
   return json({ ok: true });
 }
 

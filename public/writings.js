@@ -63,7 +63,7 @@
     f.appendChild(el("h3", "Leave a comment"));
     f.appendChild(el("p", "Commenting as " + me.name, { class: "wmeta" }));
     f.appendChild(t);
-    f.appendChild(el("p", "Your name is shown with your comment. Your email is never shown.", { class: "wmeta" }));
+    f.appendChild(el("p", "Your comment is public. Your name is shown with your comment. Your email is never shown.", { class: "wmeta" }));
     f.appendChild(btn); f.appendChild(document.createTextNode(" ")); f.appendChild(msg);
     f.addEventListener("submit", function (e) {
       e.preventDefault(); btn.disabled = true; msg.textContent = "Posting…";

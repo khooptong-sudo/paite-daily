@@ -257,6 +257,7 @@ ${publicWiki ? `<h3 style="margin-top:2rem">Tongdot | Tongsan and the Paite Wiki
 <dt>The code of this site</dt>
 <dd>Free to reuse under the <a href="https://github.com/khooptong-sudo/paite-daily/blob/main/LICENSE-MIT" target="_blank" rel="noopener">MIT licence</a> or the <a href="https://github.com/khooptong-sudo/paite-daily/blob/main/LICENSE-APACHE" target="_blank" rel="noopener">Apache License 2.0</a>, whichever you prefer. The same goes for the scripts on GitHub.</dd>
 </dl>
+<p>We keep a record of every agreement: who agreed, to what, and when.</p>
 <p>You could use the sentences to build a Paite keyboard, a spellchecker, a school workbook or a translation app. For the open parts, you do not need to ask us. Just credit “Paite Open Language Data, Lamka Labs” and link to it, or cite the Zenodo link.</p>
 <p>The sentences do not depend on this website. They are on GitHub, with copies on Hugging Face and Zenodo. The code is public too, so anyone could run the site again. If this project ever stops, the sentences will still be there.</p>
 </section>
