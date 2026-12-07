@@ -8,6 +8,7 @@
   var space = function (c) { return /\s/.test(c); };
   var esc = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); };
   var LINK = /^\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
+  var WIKILINK = /^\[\[(?:(place|clan|person):)?([^\]\n|]{1,100}?)(?:\|([^\]\n]{1,100}))?\]\]/;
   var FNREF = /^\[\^([A-Za-z0-9]{1,12})\](?!:)/;
   var SC = /^\^\^(\S(?:[^^\n]*?\S)?)\^\^/;
   var SUP = /^\^([^\s^]{1,20})\^/;
@@ -22,6 +23,7 @@
       var m = s[i];
       if (m === "[" || m === "^") {
         var rest = s.slice(i), r;
+        if (m === "[" && (r = rest.match(WIKILINK))) { out += wrap("ent", r[3] || r[2]); i += r[0].length; continue; }
         if (m === "[" && (r = rest.match(FNREF))) { out += wrap("fn", r[1]); i += r[0].length; continue; }
         if (m === "[" && (r = rest.match(LINK))) { out += wrap("a", inline(r[1], wrap), r[2]); i += r[0].length; continue; }
         if (m === "^" && (r = rest.match(SC))) { out += wrap("sc", inline(r[1], wrap)); i += r[0].length; continue; }
@@ -46,6 +48,7 @@
   var NOTES = null;
   function html(tag, inner, attr) {
     if (tag === "a") return '<a href="' + attr + '" rel="nofollow noopener" target="_blank">' + inner + "</a>";
+    if (tag === "ent") return inner;
     if (tag === "sc") return '<span class="sc">' + inner + "</span>";
     if (tag === "fn") {
       if (!NOTES) return "";

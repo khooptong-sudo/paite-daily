@@ -11,6 +11,8 @@ const browser = win.Marks!;
 const TABLE: [string, string, string][] = [
   ["", "", ""],
   ["plain text", "<p>plain text</p>", "plain text"],
+  ["[[place:Lamka|our town]]", "<p>our town</p>", "our town"],
+  ["[[<b>]]", "<p>&lt;b&gt;</p>", "&lt;b&gt;"],
   ["*bold*", "<p><strong>bold</strong></p>", "<strong>bold</strong>"],
   ["_it_", "<p><em>it</em></p>", "<em>it</em>"],
   ["~gone~", "<p><s>gone</s></p>", "<s>gone</s>"],

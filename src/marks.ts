@@ -11,6 +11,7 @@ const space = (c: string) => /\s/.test(c);
 type Wrap = (tag: string, inner: string, attr?: string) => string;
 const LINK = /^\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/;
 const FNREF = /^\[\^([A-Za-z0-9]{1,12})\](?!:)/;
+const WIKILINK = /^\[\[(?:(place|clan|person):)?([^\]\n|]{1,100}?)(?:\|([^\]\n]{1,100}))?\]\]/;
 const SC = /^\^\^(\S(?:[^^\n]*?\S)?)\^\^/;
 const SUP = /^\^([^\s^]{1,20})\^/;
 
@@ -26,6 +27,7 @@ function inline(s: string, wrap: Wrap): string {
     if (m === "[" || m === "^") {
       const rest = s.slice(i);
       let r: RegExpMatchArray | null;
+      if (m === "[" && (r = rest.match(WIKILINK))) { out += wrap("ent", r[3] ?? r[2], `${r[1] ?? ""}:${r[2]}`); i += r[0].length; continue; }
       if (m === "[" && (r = rest.match(FNREF))) { out += wrap("fn", r[1]); i += r[0].length; continue; }
       if (m === "[" && (r = rest.match(LINK))) { out += wrap("a", inline(r[1], wrap), r[2]); i += r[0].length; continue; }
       if (m === "^" && (r = rest.match(SC))) { out += wrap("sc", inline(r[1], wrap)); i += r[0].length; continue; }
@@ -49,8 +51,15 @@ function inline(s: string, wrap: Wrap): string {
 
 /** Footnote numbers for the render in progress (renderMarks is synchronous). */
 let NOTES: string[] | null = null;
+/** Entity resolver for the render in progress: (type or null, escaped name) gives a page URL, or null for plain text. */
+export type LinkResolver = (type: string | null, name: string) => string | null;
+let LINKS: LinkResolver | null = null;
 const html: Wrap = (tag, inner, attr) => {
   if (tag === "a") return `<a href="${attr}" rel="nofollow noopener" target="_blank">${inner}</a>`;
+  if (tag === "ent") {
+    const k = attr!.indexOf(":"), url = LINKS?.(k ? attr!.slice(0, k) : null, attr!.slice(k + 1).trim()) ?? null;
+    return url ? `<a href="${url}">${inner}</a>` : inner;
+  }
   if (tag === "sc") return `<span class="sc">${inner}</span>`;
   if (tag === "fn") {
     if (!NOTES) return "";
@@ -152,11 +161,12 @@ function boxed(seg: string): string {
 }
 
 /** HTML for formatted text. Everything is escaped first, so the result is safe to insert as HTML. */
-export function renderMarks(text: string, opts: { block: boolean }): string {
+export function renderMarks(text: string, opts: { block: boolean; links?: LinkResolver }): string {
   let t = esc(text.replace(/\r\n?/g, "\n"));
   const defs = new Map<string, string>();
   if (opts.block) t = t.replace(/^[ \t]*\[\^([A-Za-z0-9]{1,12})\]: +(\S.*)$/gm, (_m, id: string, note: string) => { if (!defs.has(id)) defs.set(id, note); return ""; });
   NOTES = opts.block ? [] : null;
+  LINKS = opts.links ?? null;
   try {
     let out = t.split(new RegExp(FENCE.source)).map((seg, k) => {
       if (k % 2) return opts.block ? `<pre><code>${trimNl(seg)}</code></pre>` : html("code", trimNl(seg));
@@ -170,6 +180,7 @@ export function renderMarks(text: string, opts: { block: boolean }): string {
     return out;
   } finally {
     NOTES = null;
+    LINKS = null;
   }
 }
 
@@ -186,4 +197,9 @@ export function plainMarks(text: string): string {
       return inline(x, plain);
     }).join("\n");
   }).join("");
+}
+
+/** The [[type:name|label]] links in raw (unescaped) text, as { type, name } with the name lower-cased. */
+export function wikiLinks(text: string): { type: string | null; name: string }[] {
+  return [...text.matchAll(new RegExp(WIKILINK.source.slice(1), "g"))].map((m) => ({ type: m[1] ?? null, name: m[2].trim().toLowerCase() }));
 }

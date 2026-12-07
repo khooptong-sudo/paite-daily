@@ -7,7 +7,8 @@ import { FOOTER } from "./footer";
 import { getGlossary } from "./glossary";
 import { bump, buildLexicon, expandTerms, fold, normSpan, paiteSlip, words, type Cited, type Lexicon } from "./kbask";
 import { hybridSearch } from "./kbvec";
-import { plainMarks, renderMarks } from "./marks";
+import { plainMarks, renderMarks, wikiLinks, type LinkResolver } from "./marks";
+import { entityResolver } from "./kbentity";
 import { pwId } from "./pwid";
 import { hideContacts } from "./privacy";
 import { cleanText, isId } from "./text";
@@ -246,6 +247,15 @@ export async function saveArticle(env: Env, b: { id: unknown; blocks: unknown; n
   return { ok: true };
 }
 
+/** The [[…]] links of the published revision, for "What links here" on entity pages. */
+async function recordLinks(env: Env, articleId: number, revId: number | null): Promise<void> {
+  const rev = revId ? await env.WIKI.prepare("SELECT body FROM kb_article_revs WHERE id = ?1").bind(revId).first<{ body: string }>() : null;
+  const seen = new Set<string>();
+  const rows = (rev ? (JSON.parse(rev.body) as Block[]) : []).flatMap((b) => wikiLinks(b.text)).filter((l) => !seen.has(`${l.type}:${l.name}`) && seen.add(`${l.type}:${l.name}`));
+  await env.WIKI.batch([env.WIKI.prepare("DELETE FROM kb_links WHERE article_id = ?1").bind(articleId),
+    ...rows.map((l) => env.WIKI.prepare("INSERT INTO kb_links (article_id, type, name) VALUES (?1, ?2, ?3)").bind(articleId, l.type, l.name))]);
+}
+
 export async function setStatus(env: Env, id: unknown, action: "submit" | "publish" | "return" | "withdraw", who: { email: string; owner: boolean }, now: number): Promise<{ ok: true } | { error: string; message?: string }> {
   if (!isId(id)) return { error: "bad_request" };
   const a = await env.WIKI.prepare("SELECT * FROM kb_articles WHERE id = ?1").bind(id).first<Raw>();
@@ -269,7 +279,10 @@ export async function setStatus(env: Env, id: unknown, action: "submit" | "publi
     sql = `UPDATE kb_articles SET status = '${to}', updated_at = ?2 WHERE id = ?1`;
   }
   await env.WIKI.prepare(sql).bind(...args).run();
-  if (action === "publish") await env.WIKI.prepare("UPDATE kb_article_revs SET published_at = ?2 WHERE id = ?1 AND published_at IS NULL").bind(a.rev_id, now).run();
+  if (action === "publish") {
+    await env.WIKI.prepare("UPDATE kb_article_revs SET published_at = ?2 WHERE id = ?1 AND published_at IS NULL").bind(a.rev_id, now).run();
+    await recordLinks(env, a.id, a.rev_id);
+  }
   return { ok: true };
 }
 
@@ -344,8 +357,8 @@ ${FOOTER}
 }
 
 // Paragraphs come from renderMarks; the citation marks go inside the last paragraph (or after a list or code block).
-function renderTextBlock(text: string, sups: string): string {
-  const h = renderMarks(hideContacts(text), { block: true });
+function renderTextBlock(text: string, sups: string, links: LinkResolver): string {
+  const h = renderMarks(hideContacts(text), { block: true, links });
   return h.endsWith("</p>") ? h.slice(0, -4) + sups + "</p>" : h + (sups ? `<p>${sups}</p>` : "");
 }
 
@@ -390,10 +403,11 @@ async function renderRev(env: Env, art: { id: number; slug: string; title: strin
   const sources = rev.sources;
   const num = new Map(sources.map((s, i) => [s.chunk, i + 1]));
   const sup = (id: number) => num.has(id) ? `<sup><a href="#s-${num.get(id)}">${num.get(id)}</a></sup>` : "";
+  const links = await entityResolver(env);
   const blocks = rev.blocks.map((b) =>
-    b.type === "heading" ? `<h2>${renderMarks(b.text, { block: false })}</h2>`
-    : b.type === "text" ? renderTextBlock(b.text, b.cites.map(sup).join(""))
-    : `<blockquote lang="pck">${renderMarks(hideContacts(b.text), { block: false })}${sup(b.chunk)}</blockquote>`).join("\n");
+    b.type === "heading" ? `<h2>${renderMarks(b.text, { block: false, links })}</h2>`
+    : b.type === "text" ? renderTextBlock(b.text, b.cites.map(sup).join(""), links)
+    : `<blockquote lang="pck">${renderMarks(hideContacts(b.text), { block: false, links })}${sup(b.chunk)}</blockquote>`).join("\n");
   const list = sources.map((s, i) => {
     const t = safeUrl(s.url) ? `<a href="${esc(s.url)}"${s.url.startsWith("/") ? "" : ' rel="noopener"'}>${esc(s.title)}</a>` : esc(s.title);
     return `<li id="s-${i + 1}">${t}${s.locator ? ` · ${esc(s.locator)}` : ""} · <a href="/wiki/source/${pwId("S", s.source)}#p-${s.chunk}">passage ${pwId("P", s.chunk)}</a></li>`;

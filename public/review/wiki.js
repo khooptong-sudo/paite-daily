@@ -654,6 +654,20 @@
     const r = await call("/entities");
     if (!r.ok) { note(entList, problem(r)); return; }
     entProps = r.data.props;
+    if (r.data.pending.length) entList.append(el("p", { class: "eyebrow", text: "Changes waiting for approval" }));
+    for (const c of r.data.pending) {
+      const pm = el("div");
+      const decide = (path, label, cls) => el("button", { type: "button", class: cls || null, text: label, on: { click: async () => {
+        const d = await call("/entities/edit/" + path, { id: c.id });
+        if (d.ok) loadEntities(); else note(pm, d.data.error === "own_submission" ? (d.data.message || "Another reviewer must approve it.") : problem(d));
+      } } });
+      entList.append(el("div", { class: "item" },
+        el("p", null, el("strong", { text: c.name + " (" + ENT_TYPE[c.type] + ")" }), " by " + c.by),
+        el("p", { class: "meta", text: "Now: " + c.name + " · " + (c.altNames.join(", ") || "no other names") + " · " + (c.summary || "no summary") }),
+        el("p", { class: "meta", text: "Change to: " + c.to.name + " · " + (c.to.altNames.join(", ") || "no other names") + " · " + (c.to.summary || "no summary") }),
+        el("div", { class: "row" }, decide("approve", "Approve Change", "go"), decide("discard", "Discard Change")), pm));
+    }
+    if (r.data.ambiguous.length) entList.append(el("p", { class: "meta", text: "Names shared by more than one page (a bare [[name]] stays plain text; write [[place:name]] instead): " + r.data.ambiguous.map((a) => a.name).join(", ") }));
     if (!r.data.entities.length) { entList.append(el("p", { class: "empty", text: "No pages yet." })); return; }
     for (const e of r.data.entities) {
       entList.append(el("div", { class: "item" },
@@ -694,6 +708,18 @@
     entView.append(el("h3", { text: e.name + " · " + ENT_TYPE[e.type] }),
       el("p", { class: "meta", text: [e.pwId, ENT_STATUS[e.status] || e.status, e.living ? "living person, consent record " + e.consentId : "", e.altNames.length ? "Also: " + e.altNames.join(", ") : ""].filter(Boolean).join(" · ") }),
       e.summary ? el("p", { text: e.summary }) : null, buttons, msg);
+    if (e.status !== "withdrawn") {
+      const eName = el("input", { maxlength: "100", value: e.name }), eAlt = el("input", { maxlength: "500", value: e.altNames.join(", ") }), eSum = el("textarea", { rows: "3", maxlength: "1000" });
+      eSum.value = e.summary || "";
+      const eMsg = el("div");
+      entView.append(el("p", { class: "eyebrow", text: "Edit name, other names and summary" }), ...field("Page name", eName), ...field("Page other names", eAlt), ...field("Page summary", eSum),
+        el("p", { class: "help", text: e.status === "published" ? "This page is live. Your change waits until another reviewer approves it." : "Applied at once. The link stays the same; an old name is kept as an other name." }),
+        el("div", { class: "row" }, el("button", { type: "button", text: "Save Changes", on: { click: async () => {
+          const d = await call("/entities/edit", { id, name: eName.value, altNames: eAlt.value.split(",").map((x) => x.trim()).filter(Boolean), summary: eSum.value });
+          if (!d.ok) { note(eMsg, d.data.error === "bad_request" ? "Check the name, other names and summary." : problem(d)); return; }
+          if (d.data.pending) note(eMsg, "Saved. Waiting for another reviewer to approve it."); else again();
+        } } })), eMsg);
+    }
     const props = entProps[e.type] || [];
     const label = (p) => (props.find((x) => x.prop === p) || {}).label || p;
     const valueOf = (f) => (f.value ? f.value.name : f.lat !== null ? f.lat + ", " + f.lng : f.year !== null ? (f.yearEnd && f.yearEnd !== f.year ? f.year + "-" + f.yearEnd : String(f.year)) : f.text);

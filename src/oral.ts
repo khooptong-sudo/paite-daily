@@ -5,6 +5,7 @@ import { dtop } from "./dtop";
 import { toBase64Utf8 } from "./export";
 import { FOOTER } from "./footer";
 import { TRUST, sha256Hex, withdrawSource } from "./kb";
+import { entityResolver } from "./kbentity";
 import { hideContacts } from "./privacy";
 import { pwId } from "./pwid";
 import { cleanText, isId } from "./text";
@@ -334,7 +335,8 @@ export async function renderOralPage(env: Env, id: number): Promise<Response | n
   const segs = await SEGS(env, id);
   const title = titleOf(r);
   const data = JSON.stringify({ segs: segs.map((s) => ({ n: s.n, ms: s.duration_ms, url: `/audio/oral/${id}/${s.n}` })) });
-  const row = (k: string, v: string | null) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : "");
+  const links = env.WIKI_PUBLIC === "1" ? await entityResolver(env) : () => null;
+  const row = (k: string, v: string | null, type?: string) => { const u = v && type ? links(type, esc(v).toLowerCase()) : null; return v ? `<dt>${k}</dt><dd>${u ? `<a href="${u}">${esc(v)}</a>` : esc(v)}</dd>` : ""; };
   const named = !!(r.show_name && r.speaker_name);
   const day = new Date(r.recorded_at).toISOString().slice(0, 10);
   const marks = marksOf(r).filter((m) => m.label !== CONSENT_LABEL || m.ms > 0);
@@ -353,7 +355,7 @@ export async function renderOralPage(env: Env, id: number): Promise<Response | n
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=192">
+<link rel="stylesheet" href="/reader.css?v=193">
 <style>.oral{max-width:42rem;margin:0 auto;padding:16px;display:grid;gap:14px}.oral audio{width:100%}.oral dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.oral dt{color:var(--muted)}.oral dd{margin:0}.oral ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}.oral a.t{display:inline-flex;min-height:44px;align-items:center;gap:10px}.oral blockquote{margin:0;white-space:pre-wrap}</style>
 </head>
 <body class="cp blue books">
@@ -362,7 +364,7 @@ ${dtop("")}
 <main class="oral" id="oral" data-oral="${esc(data)}">
 <audio id="oral-audio" controls preload="none"></audio>
 <p id="oral-where" class="meta" aria-live="polite"></p>
-<dl>${row("Speaker", named ? r.speaker_name : speakerOf(r))}${row("Clan", named ? r.clan : null)}${row("Village", r.village)}${row("Born", named ? r.birth_year : null)}${row("Recorded at", r.place)}${row("Recorded on", day)}${row("Recorded by", r.interviewer)}${row("Language", ({ pck: "Paite", en: "English", mixed: "Paite and English" } as Record<string, string>)[r.language] ?? r.language)}${sid ? row("Wiki ID", sid) : ""}</dl>
+<dl>${row("Speaker", named ? r.speaker_name : speakerOf(r))}${row("Clan", named ? r.clan : null, "clan")}${row("Village", r.village, "place")}${row("Born", named ? r.birth_year : null)}${row("Recorded at", r.place)}${row("Recorded on", day)}${row("Recorded by", r.interviewer)}${row("Language", ({ pck: "Paite", en: "English", mixed: "Paite and English" } as Record<string, string>)[r.language] ?? r.language)}${sid ? row("Wiki ID", sid) : ""}</dl>
 ${r.summary ? `<h2>About this recording</h2><p>${esc(hideContacts(r.summary))}</p>` : ""}
 ${marks.length ? `<h2>Time marks</h2><ol>${marks.map((m) => `<li><a class="t" href="#t=${Math.floor(m.ms / 1000)}" data-t="${Math.floor(m.ms / 1000)}"><b>${fmtTime(m.ms)}</b> ${esc(hideContacts(m.label) || "Time mark")}</a></li>`).join("")}</ol>` : ""}
 ${parts.length ? `<h2>Transcript</h2>${parts.map((p) => `<blockquote lang="pck">${esc(hideContacts(p.text))}</blockquote>`).join("")}` : ""}
