@@ -175,3 +175,60 @@ describe("owner tools", () => {
     expect((await rev("/review/api/applications/decide", { id: "x", decision: "approve" }, OWNER)).status).toBe(400);
   });
 });
+
+describe("owner adds a reviewer by email", () => {
+  const add = (body: unknown, email: string | null = OWNER) => rev("/review/api/reviewers/add", body, email);
+  const invite = (email: string, by: string | null = OWNER) => rev("/review/api/reviewers/invite", { email }, by);
+  const list = async () => (await (await rev("/review/api/reviewers", undefined, OWNER)).json<{ reviewers: { email: string; hasPassword?: boolean; addedAt?: string }[] }>()).reviewers;
+  const tokenOf = (send: ReturnType<typeof bind>, i = 0) => ((send.mock.calls[i][0] as { text: string }).text.match(/#set=([0-9a-f]{64})/) ?? [])[1];
+  const setPw = (token: string) => call("/review/api/password/set", { method: "POST", headers: { "CF-Connecting-IP": "1.1.1.1" }, body: JSON.stringify({ token, password: "correct horse" }) }, as(null));
+
+  it("adds a new email, mails a link that sets a password, and gives no link back", async () => {
+    const send = bind();
+    const r = await add({ email: " New@X.org ", name: "Newbie" });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, emailed: true });
+    expect(await reviewerName(env, "new@x.org")).toBe("Newbie");
+    expect((send.mock.calls[0][0] as { to: string }).to).toBe("new@x.org");
+    expect((await setPw(tokenOf(send))).status).toBe(200);
+    expect((await list()).find((x) => x.email === "new@x.org")).toMatchObject({ hasPassword: true });
+  });
+  it("only the owner may add or invite", async () => {
+    for (const who of ["rev@example.org", "admin@example.org"]) {
+      expect((await add({ email: "n@x.org", name: "N" }, who)).status).toBe(403);
+      expect((await invite("n@x.org", who)).status).toBe(403);
+    }
+    expect(await count("reviewers")).toBe(0);
+  });
+  it("rejects bad input and people who are already reviewers", async () => {
+    await addDb("dee@x.org");
+    for (const b of [{ email: "nope", name: "N" }, { email: "n@x.org", name: "  " }, { email: "n@x.org" }, { email: "n@x.org", name: "x".repeat(81) }]) expect((await add(b)).status).toBe(400);
+    for (const e of ["dee@x.org", "rev@example.org", OWNER]) expect((await add({ email: e, name: "N" })).status, e).toBe(409);
+  });
+  it("re-adding a removed reviewer clears removed_at; a pending application is approved", async () => {
+    bind();
+    await addDb("dee@x.org");
+    await rev("/review/api/reviewers/remove", { email: "dee@x.org" }, OWNER);
+    await env.DB.prepare("INSERT INTO reviewer_applications (name, email) VALUES ('D', 'dee@x.org')").run();
+    expect((await add({ email: "dee@x.org", name: "Dee Two" })).status).toBe(200);
+    expect(await reviewerName(env, "dee@x.org")).toBe("Dee Two");
+    expect((await pending()).results).toHaveLength(0);
+    expect((await env.DB.prepare("SELECT status, decided_by FROM reviewer_applications").first())).toEqual({ status: "approved", decided_by: OWNER });
+  });
+  it("when the mail fails the owner gets a working link", async () => {
+    env.ALERT_EMAIL = { send: vi.fn(async () => { throw new Error("down"); }) } as unknown as SendEmail;
+    const j = await (await add({ email: "n@x.org", name: "N" })).json<{ emailed: boolean; link: string }>();
+    expect(j.emailed).toBe(false);
+    expect((await setPw(j.link.split("#set=")[1])).status).toBe(200);
+  });
+  it("invite: secret reviewer 400, db reviewer gets a new link, list shows hasPassword", async () => {
+    const send = bind();
+    expect((await invite("rev@example.org")).status).toBe(400);
+    expect((await invite("ghost@x.org")).status).toBe(404);
+    await addDb("dee@x.org");
+    expect((await list()).find((x) => x.email === "dee@x.org")).toMatchObject({ hasPassword: false });
+    expect(await (await invite("dee@x.org")).json()).toEqual({ ok: true, emailed: true });
+    expect((await setPw(tokenOf(send))).status).toBe(200);
+    expect((await list()).find((x) => x.email === "dee@x.org")).toMatchObject({ hasPassword: true });
+  });
+});

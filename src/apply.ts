@@ -69,9 +69,16 @@ Open /review once on the phone you use to translate, to get the Endiktu badge.
 A daily email tells you how many answers wait.
 `;
 
+// Mail a fresh 7-day set-password link. The link is returned only when the mail did not go, so the owner can pass it on.
+async function invite(env: Env, to: string, now: number): Promise<Response> {
+  const link = await createPasswordLink(env, to, now, INVITE_MS);
+  const emailed = await mail(env, to, "You are now a Paite Daily reviewer", APPROVED_TEXT(link));
+  return json(emailed ? { ok: true, emailed } : { ok: true, emailed, link });
+}
+
 // Owner-only application and reviewer management. The caller has already checked the reviewer; this checks owner.
 export async function handleOwnerReview(pathname: string, method: string, b: Record<string, unknown>, env: Env, email: string, now: number): Promise<Response | null> {
-  const mine = ["/review/api/applications", "/review/api/applications/decide", "/review/api/reviewers", "/review/api/reviewers/remove"];
+  const mine = ["/review/api/applications", "/review/api/applications/decide", "/review/api/reviewers", "/review/api/reviewers/remove", "/review/api/reviewers/add", "/review/api/reviewers/invite"];
   if (!mine.includes(pathname)) return null;
   if (!isOwner(env, email)) return json({ error: "owner_only" }, 403);
 
@@ -95,7 +102,29 @@ export async function handleOwnerReview(pathname: string, method: string, b: Rec
   }
   if (pathname === "/review/api/reviewers" && method === "GET") {
     const rs = await activeReviewers(env);
-    return json({ reviewers: rs.sort((a, c) => a.name.localeCompare(c.name)) });
+    const { results } = await env.DB.prepare("SELECT r.email, r.added_at, p.email IS NOT NULL AS has_password FROM reviewers r LEFT JOIN reviewer_passwords p ON p.email = lower(r.email) WHERE r.removed_at IS NULL").all<{ email: string; added_at: string; has_password: number }>();
+    const extra = new Map(results.map((x) => [x.email.toLowerCase(), x]));
+    const out = rs.map((r) => { const x = r.source === "db" ? extra.get(r.email) : undefined; return x ? { ...r, hasPassword: !!x.has_password, addedAt: x.added_at } : r; });
+    return json({ reviewers: out.sort((a, c) => a.name.localeCompare(c.name)) });
+  }
+  if (pathname === "/review/api/reviewers/add" && method === "POST") {
+    const to = cleanText(b.email, 120)?.toLowerCase();
+    const name = cleanText(b.name, 80);
+    if (!to || !name || !/^[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"']+$/.test(to)) return json({ error: "bad_request" }, 400);
+    if ((await activeReviewers(env)).some((r) => r.email === to)) return json({ error: "already_reviewer", message: "Already a reviewer." }, 409);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO reviewers (email, name, added_by) VALUES (?1, ?2, ?3) ON CONFLICT (email) DO UPDATE SET name = excluded.name, removed_at = NULL, added_by = excluded.added_by").bind(to, name, email),
+      env.DB.prepare("UPDATE reviewer_applications SET status = 'approved', decided_at = datetime('now'), decided_by = ?2 WHERE lower(email) = ?1 AND status = 'pending'").bind(to, email),
+    ]);
+    return invite(env, to, now);
+  }
+  if (pathname === "/review/api/reviewers/invite" && method === "POST") {
+    if (typeof b.email !== "string" || !b.email.trim()) return json({ error: "bad_request" }, 400);
+    const target = b.email.trim().toLowerCase();
+    const r = (await activeReviewers(env)).find((x) => x.email === target);
+    if (!r) return json({ error: "not_found" }, 404);
+    if (r.source !== "db") return json({ error: "secret_only", message: "Only reviewers added here can be invited again." }, 400);
+    return invite(env, target, now);
   }
   if (pathname === "/review/api/reviewers/remove" && method === "POST") {
     if (typeof b.email !== "string" || !b.email.trim()) return json({ error: "bad_request" }, 400);

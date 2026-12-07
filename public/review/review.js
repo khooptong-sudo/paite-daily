@@ -684,6 +684,21 @@
     } catch {}
   }
 
+  // Owner only: after an invite, say it went, or show the one-time link when the email failed.
+  function showInvite(j, to) {
+    $("addrev-link").hidden = j.emailed;
+    if (j.emailed) status("Added. An email with a sign-in link is on its way to " + to + ".", true);
+    else { status(""); $("addrev-url").value = j.link; }
+  }
+  $("addrev").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = await post("/review/api/reviewers/add", { name: $("addrev-name").value, email: $("addrev-email").value });
+    const j = await d.json().catch(() => ({}));
+    if (!d.ok) { status(j.message || "Could not add. Check the name and email."); return; }
+    showInvite(j, $("addrev-email").value.trim()); $("addrev").reset(); people();
+  });
+  $("addrev-copy").addEventListener("click", () => { $("addrev-url").select(); navigator.clipboard?.writeText($("addrev-url").value).catch(() => {}); });
+
   // Owner only: pending applications and the reviewer list.
   async function people() {
     const row = (title, sub, ...btns) => {
@@ -730,6 +745,14 @@
             const e = document.createElement("span"); e.className = "re"; e.textContent = x.email;
             line.append(e);
             if (x.source === "db") {
+              if (x.hasPassword === false) {
+                const t = document.createElement("span"); t.className = "rt"; t.textContent = "invited, no password yet"; line.append(t);
+                line.append(act("Resend invite", "Resend invite to " + x.email, async () => {
+                  const d = await post("/review/api/reviewers/invite", { email: x.email });
+                  if (!d.ok) { status((await d.json().catch(() => ({}))).message || "Could not send."); return false; }
+                  showInvite(await d.json(), x.email); return false;
+                }));
+              }
               line.append(act("Remove", "Remove " + x.email, async () => {
                 if (!confirm("Remove " + x.name + " (" + x.email + ") as a reviewer?")) return false;
                 const d = await post("/review/api/reviewers/remove", { email: x.email });

@@ -12,10 +12,10 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/review/visitors.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=194" defer></script>
-<link rel="stylesheet" href="/editor.css?v=194">
-<link rel="stylesheet" href="/marks.css?v=194">
-<script src="/marks.js?v=194"></script><script src="/editor.js?v=194"></script>
+<script src="/segmented.js?v=195" defer></script>
+<link rel="stylesheet" href="/editor.css?v=195">
+<link rel="stylesheet" href="/marks.css?v=195">
+<script src="/marks.js?v=195"></script><script src="/editor.js?v=195"></script>
 <style>
   .answer { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: rgba(0,0,0,.035); }
   .answer p { margin: 0; font-size: 1.2rem; }
@@ -91,11 +91,11 @@
     .blue header .rv-nav a { flex: 0 0 auto; padding: 8px 12px; }
   }
 </style>
-<link rel="stylesheet" href="/review/nav.css?v=194">
+<link rel="stylesheet" href="/review/nav.css?v=195">
 </head>
 <body class="blue">
 <main>
-<script src="/review/nav.js?v=194"></script>
+<script src="/review/nav.js?v=195"></script>
   <header class="rv-top">
     <h1>Paite Review</h1>
     <div class="streak" id="who"></div>
@@ -202,7 +202,10 @@
     <p class="meta" id="help" hidden>Shortcuts: J and K (or the arrow keys, or 1 to 9) move between answers. A or Enter accepts the highlighted answer, X rejects it only, E edits it before accepting (Esc to leave the box), V ticks it as a variant. S saves every answer as a variant, N skips this sentence, R rejects all, U undoes your last decision, ? shows or hides this help. On a phone, swipe an answer right to accept it, left to reject it. Each answer also has its own Reject button, which leaves the other answers open. Skip leaves the sentence in the queue for another reviewer and does not show it to you again for two hours.</p>
   </section>
 <section class="card" id="apps-card" aria-labelledby="apps-h" hidden><h2 id="apps-h">Applications</h2><ul id="apps" style="list-style:none;margin:0;padding:0;display:grid;gap:10px"></ul></section>
-<section class="card" id="revs-card" aria-labelledby="revs-h" hidden><h2 id="revs-h">Reviewers</h2><ul id="revs" class="revlist"></ul></section>
+<section class="card" id="revs-card" aria-labelledby="revs-h" hidden><h2 id="revs-h">Reviewers</h2>
+  <form id="addrev" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:10px"><label>Name <input id="addrev-name" required maxlength="80" autocomplete="off"></label><label>Email <input id="addrev-email" type="email" required maxlength="120" autocomplete="off"></label><button type="submit">Add reviewer</button></form>
+  <div id="addrev-link" hidden><p class="meta">The email did not go. Send this link to them yourself; it works once, for 7 days.</p><input id="addrev-url" readonly style="width:100%"> <button type="button" id="addrev-copy">Copy</button></div>
+  <ul id="revs" class="revlist"></ul></section>
 <section class="card" aria-labelledby="newwords-h"><h2 id="newwords-h">New Words</h2><ul id="newwords" style="list-style:none;margin:0;padding:0;display:grid;gap:10px"></ul></section>
 <section class="card"><details class="rv-fold"><summary><h2>Dictionary Corrections <span class="rv-n" id="dictfixes-n"></span></h2></summary><p class="meta">Corrections people suggested on dictionary word pages. Adjust the meanings if needed (one per line; add <code>| noun</code> for the part of speech), then apply or dismiss.</p><ul id="dictfixes" style="list-style:none;margin:0;padding:0;display:grid;gap:12px"></ul></details></section>
 <section class="card"><details class="rv-fold"><summary><h2>Tidy the Dictionary <span class="rv-n" id="dicttidy-n"></span></h2></summary><p class="meta">Entries the dictionary app ran together, such as “Tui, Tuisik v. Tuibuak adj. …”. Write each meaning on its own line (add <code>| noun</code> for the part of speech), then save. Or open any entry by its headword.</p><div id="dicttidy" style="display:grid;gap:10px"></div></details></section>
