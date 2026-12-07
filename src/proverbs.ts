@@ -165,25 +165,27 @@ var val=ta.value.trim();if(!val){ta.focus();return}
 btn.disabled=true;st.className="st";st.textContent=t("sending","Sending\u2026");
 token().then(function(tk){return fetch("/api/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({phoneId:phone(),turnstileToken:tk})})})
 .then(function(r){if(!r.ok)throw new Error("session");return r.json()})
-.then(function(j){var body={id:Number(f.dataset.id),explainer:ex?ex.value.trim():""};body[side]=val;
+.then(function(j){var body={id:Number(f.dataset.id),explainer:ex?ex.value.trim():""};body[side]=val;var who=saved();if(who)body.name=who;
 return fetch("/api/proverb/answer",{method:"POST",headers:{"content-type":"application/json","X-Session":j.session},body:JSON.stringify(body)})})
 .then(function(r){if(r.status===429)throw new Error("slow");if(!r.ok)throw new Error("bad");
         st.className="st ok";st.textContent=t("proverbThanks","Thanks! A reviewer will check it.");ta.value="";if(ex)ex.value="";btn.disabled=false;ask(f)})
 .catch(function(e){btn.disabled=false;st.className="st err";
 st.textContent=e.message==="slow"?t("tooFast","Slow down a little, then try again."):t("offline","Could not send. Check your internet and try again.")})})});
 var ak=document.getElementById("ask-name");
-function named(){try{return !!JSON.parse(localStorage.getItem("pd:name"))||!!JSON.parse(localStorage.getItem("pd:noName"))}catch(e){return false}}
-function ask(el){if(!ak||named())return;
+function saved(){try{return JSON.parse(localStorage.getItem("pd:name"))||""}catch(e){return ""}}
+function ask(el){if(!ak)return;var who=saved();
 var li=el&&el.closest("li");if(li&&li.parentNode&&li.nextSibling!==ak)li.parentNode.insertBefore(ak,li.nextSibling);
+document.getElementById("ask-form").hidden=!!who;document.getElementById("name-thanks").hidden=!who;
+if(who){var a=S.thankYou||{};document.getElementById("thanks-line").textContent=(a.pai?a.pai+", "+who+". ":"")+(a.en||"Thank you")+", "+who+"."}
 ak.hidden=false;ak.scrollIntoView({block:"nearest"})}
 function nameSession(){return token().then(function(tk){return fetch("/api/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({phoneId:phone(),turnstileToken:tk})})}).then(function(r){if(!r.ok)throw new Error("session");return r.json()})}
 if(ak){
-var nm=document.getElementById("name"),sv=document.getElementById("save-name"),nn=document.getElementById("no-name");
-if(sv)sv.addEventListener("click",function(){var v=nm?nm.value.trim().slice(0,60):"";
-if(!v){try{localStorage.setItem("pd:noName","true")}catch(e){}ak.hidden=true;return}
-try{localStorage.setItem("pd:name",JSON.stringify(v))}catch(e){}ak.hidden=true;
+var nm=document.getElementById("name"),sv=document.getElementById("save-name"),nn=document.getElementById("no-name"),ch=document.getElementById("change-name");
+if(sv)sv.addEventListener("click",function(){var v=nm?nm.value.trim().slice(0,60):"";ak.hidden=true;if(!v)return;
+try{localStorage.setItem("pd:name",JSON.stringify(v))}catch(e){}
 nameSession().then(function(j){return fetch("/api/name",{method:"POST",headers:{"content-type":"application/json","X-Session":j.session},body:JSON.stringify({name:v})})}).catch(function(){})});
-if(nn)nn.addEventListener("click",function(){try{localStorage.setItem("pd:noName","true")}catch(e){}ak.hidden=true});}
+if(nn)nn.addEventListener("click",function(){ak.hidden=true});
+if(ch)ch.addEventListener("click",function(){nm.value=saved();document.getElementById("name-thanks").hidden=true;document.getElementById("ask-form").hidden=false;nm.focus()});}
 })();`;
 
 const tag = (k: Kind) =>
@@ -316,9 +318,12 @@ ${waiting ? `<p class="note" id="waiting"><span data-s="waitingNote">English idi
 ${body}
 <a class="cta" href="/"><span>Paite Daily<small data-s="addSentence">Add a Sentence</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
 <div id="ask-name" hidden>
+<div id="ask-form">
 <p id="askName" data-s="askName">Want your name on the Paite contributors list?</p>
 <input id="name" spellcheck="false" aria-labelledby="askName" maxlength="60" autocomplete="nickname" placeholder="Your Name">
-<div class="actions"><button type="button" class="primary" id="save-name" data-s="saveName">Add My Name</button><button type="button" id="no-name" data-s="noThanks">No Thanks</button></div>
+<div class="actions"><button type="button" class="primary" id="save-name" data-s="saveName">Add My Name</button><button type="button" id="no-name" data-s="notNow">Not now</button></div>
+</div>
+<p id="name-thanks" hidden><span id="thanks-line"></span> <button type="button" id="change-name" data-s="changeName">Change</button></p>
 </div>
 ${FOOTER}
 </main>

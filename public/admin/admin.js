@@ -101,6 +101,34 @@
       }));
     } catch {}
   }
+  // ---------- dataset snapshot (owner): makes a draft release only ----------
+  function showProblems(ps) {
+    $("snap-problems").replaceChildren(...ps.map((x) => { const li = document.createElement("li"); li.textContent = `${x.file}${x.line ? ":" + x.line : ""} · ${x.kind} · ${x.detail}`; return li; }));
+  }
+  function showDraft(url) { const a = $("snap-draft"); a.hidden = !url; if (url) a.href = url; }
+  async function loadSnapshot() {
+    try {
+      const r = await fetch("/admin/api/snapshot");
+      if (!r.ok) return;
+      const d = await r.json();
+      $("snap-card").hidden = false;
+      $("snap-state").textContent = `Last release: ${d.latest ? d.latest.tag + (d.latest.date ? " on " + d.latest.date.slice(0, 10) : "") : "none"}. Zenodo: ${d.zenodo ? "version " + d.zenodo.version + ", DOI " + d.zenodo.doi : "not reachable now"}.${d.draft ? " Draft waiting: " + d.draft.tag + "." : ""}`;
+      showDraft(d.draft && /^https:\/\/github\.com\//.test(d.draft.url) ? d.draft.url : "");
+    } catch {}
+  }
+  async function snapRun(btn, path, working) {
+    const out = $("snap-out"); btn.disabled = true; out.textContent = working; showProblems([]);
+    try {
+      const r = await post(path), j = await r.json().catch(() => ({}));
+      if (j.problems && j.problems.length) { out.textContent = `${j.problems.length} problem(s). No draft was made.`; showProblems(j.problems); }
+      else if (!r.ok) out.textContent = `Failed: ${j.detail || j.error || r.status}`;
+      else if (j.draftUrl) { out.textContent = `Draft ${j.tag} is ready. Read it, then press Publish release on GitHub. That sends it to Zenodo and cannot be undone.`; if (/^https:\/\/github\.com\//.test(j.draftUrl)) showDraft(j.draftUrl); }
+      else out.textContent = `Checked ${j.files} files: no problems.`;
+    } catch { out.textContent = "Failed: network error"; }
+    btn.disabled = false;
+  }
+  $("snap-check").addEventListener("click", (e) => snapRun(e.currentTarget, "/admin/api/snapshot/check", "Checking…"));
+  $("snap-prepare").addEventListener("click", (e) => snapRun(e.currentTarget, "/admin/api/snapshot/prepare", "Preparing…").then(loadSnapshot));
   $("consents-form").addEventListener("submit", (e) => { e.preventDefault(); loadConsents(); });
   (async () => {
     const me = await fetch("/admin/api/me");
@@ -109,7 +137,7 @@
     $("who").textContent = `${m.email}${m.superuser ? " · owner" : " · admin"}`;
     $("dash").hidden = false;
     showAI(await (await fetch("/admin/api/ai")).json());
-    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); }
+    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); loadSnapshot(); }
   })();
   $("export-run").addEventListener("click", async (e) => {
     const btn = e.currentTarget, out = $("export-out");

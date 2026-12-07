@@ -76,3 +76,34 @@ describe("POST /api/name", () => {
     expect(await env.DB.prepare("SELECT count(*) AS n FROM answers WHERE contributor_name IS NULL").first()).toEqual({ n: 1 });
   });
 });
+
+describe("POST /api/name backfills every table that carries a contributor name", () => {
+  it("stamps NULL and blank names for this phone on all tables, never overwrites, never touches another phone", async () => {
+    const sids = await addSentences("One.", "Two.", "Three.");
+    await env.DB.prepare("DELETE FROM dictionary_fixes").run();
+    const db = env.DB;
+    for (const [i, sid] of sids.entries()) await db.prepare("INSERT INTO reviews (id, sentence_id, reviewer_email, decision) VALUES (?1, ?2, 'r@x.org', 'accept')").bind(i + 1, sid).run();
+    for (const phone of [PHONE_A, PHONE_B]) {
+      for (const [i, n] of [null, "", "Kept"].entries()) {
+        await db.batch([
+          db.prepare("INSERT INTO proverbs (kind, paite, english, entered_from, status, source, submitted_by, contributor_name) VALUES ('proverb', ?1, ?1, 'pai2en', 'pending', 'contributed', ?2, ?3)").bind(`p-${phone}-${n}`, phone, n),
+          db.prepare("INSERT INTO proverb_answers (proverb_id, paite, phone_id, contributor_name) SELECT id, 'a', ?1, ?2 FROM proverbs LIMIT 1").bind(phone, n),
+          db.prepare("INSERT INTO word_links (paite, other, kind, phone_id, contributor_name) VALUES (?1, 'o', 'same', ?2, ?3)").bind(`w-${n}`, phone, n),
+          db.prepare("INSERT INTO dictionary_fixes (entry, head, suggestion, name, phone_id, created_at) VALUES ('e', 'h', 's', ?1, ?2, 1)").bind(n, phone),
+          db.prepare("INSERT INTO recordings (review_id, sentence_id, paite, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent) VALUES (?5, ?1, 'p', ?2, ?3, ?4, 'audio/webm', 1, 1, 'c')").bind(sids[i], phone, n, `r-${phone}-${n}`, i + 1),
+          db.prepare("INSERT INTO word_recordings (slug, word, phone_id, contributor_name, r2_key, mime, bytes, duration_ms, consent) VALUES ('s', 'w', ?1, ?2, ?3, 'audio/webm', 1, 1, 'c')").bind(phone, n, `wr-${phone}-${n}`),
+        ]);
+      }
+    }
+    const r = await call("/api/name", { method: "POST", session: await session(PHONE_A), body: JSON.stringify({ name: "Ann" }) });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, stamped: 12 });
+    const tables: [string, string, string][] = [["proverbs", "contributor_name", "submitted_by"], ["proverb_answers", "contributor_name", "phone_id"], ["word_links", "contributor_name", "phone_id"], ["dictionary_fixes", "name", "phone_id"], ["recordings", "contributor_name", "phone_id"], ["word_recordings", "contributor_name", "phone_id"]];
+    for (const [t, col, phone] of tables) {
+      const rows = (await db.prepare(`SELECT ${phone} AS p, ${col} AS n FROM ${t} ORDER BY id`).all<{ p: string; n: string | null }>()).results;
+      expect(rows.filter((x) => x.p === PHONE_A).map((x) => x.n), t).toEqual(["Ann", "Ann", "Kept"]);
+      expect(rows.filter((x) => x.p === PHONE_B).map((x) => x.n), t).toEqual([null, "", "Kept"]);
+    }
+    await db.prepare("DELETE FROM dictionary_fixes").run();
+  });
+});

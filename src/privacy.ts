@@ -13,3 +13,8 @@ export function hideContacts(s: string): string {
   });
   return phones.replace(EMAIL, (m) => (/@lamkalabs\.com$/i.test(m) ? m : "[email hidden]"));
 }
+
+/** True when hideContacts would change the text: a phone number or email that was not masked. */
+export function hasContacts(s: string): boolean {
+  return hideContacts(s) !== s;
+}

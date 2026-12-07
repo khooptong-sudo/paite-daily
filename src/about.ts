@@ -99,7 +99,7 @@ const JSONLD = JSON.stringify({
   spatialCoverage: { "@type": "Place", name: "Churachandpur, Manipur, India" },
 });
 
-export function renderAbout(publicWiki = false, aiName: string | null = null): string {
+export function renderAbout(publicWiki = false, aiName: string | null = null, latest: { version: string; doi: string } | null = null): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${TITLE}</title>
@@ -236,7 +236,7 @@ ${publicWiki ? `<h3 style="margin-top:2rem">Tongdot | Tongsan and the Paite Wiki
 <a class="card2" href="https://github.com/khooptong-sudo/paite-open-language-data" target="_blank" rel="noopener"><small>The sentences, on GitHub</small><strong>khooptong-sudo/paite-open-language-data</strong><span>The checked sentences and voice recordings from this site, along with the Paite Bible, the checked word list, corrections and files ready for training translation tools.</span></a>
 <a class="card2" href="https://github.com/khooptong-sudo/paite-daily" target="_blank" rel="noopener"><small>The code, on GitHub</small><strong>khooptong-sudo/paite-daily</strong><span>Everything that runs this site. Free to reuse under the MIT or Apache 2.0 licence, whichever you prefer.</span></a>
 <a class="card2" href="https://huggingface.co/datasets/LamkaLabs/paite-open-language-data" target="_blank" rel="noopener"><small>The same sentences, on Hugging Face</small><strong>LamkaLabs/paite-open-language-data</strong><span>Copied from GitHub every Monday, for people who build AI tools.</span></a>
-<a class="card2" href="https://doi.org/10.5281/zenodo.23349155" target="_blank" rel="noopener"><small>Saved releases on Zenodo</small><strong>doi.org/10.5281/zenodo.23349155</strong><span>A permanent link you can cite. It always points to the newest release (now v1.2.0).</span></a>
+<a class="card2" href="https://doi.org/10.5281/zenodo.23349155" target="_blank" rel="noopener"><small>Saved releases on Zenodo</small><strong>doi.org/10.5281/zenodo.23349155</strong><span>A permanent link you can cite. It always points to the newest release${latest ? ` (now v${latest.version.replace(/^v/, "").replace(/[<>&"']/g, "")}, DOI ${latest.doi.replace(/[<>&"']/g, "")})` : ""}.</span></a>
 </div>
 
 <h3 id="rights" style="margin-top:2rem">What You May Do with Each Part</h3>

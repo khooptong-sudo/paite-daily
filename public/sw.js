@@ -7,7 +7,7 @@
 // later deploy. Do not go back to that order. Raise CACHE when the shell
 // changes, so the old store is dropped on activate.
 
-const CACHE = "paite-daily-v193";
+const CACHE = "paite-daily-v194";
 
 // The whole word list for offline dictionary search (public/dict.js); kept across shell versions.
 const DICT = "paite-dict";

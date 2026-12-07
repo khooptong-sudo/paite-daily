@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=193" defer></script>
+<script src="/segmented.js?v=194" defer></script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="blue">
@@ -96,12 +96,15 @@
       <p class="status" id="status" role="status"></p>
     </form>
     <div id="ask-name" hidden>
-      <p id="askName" data-s="askName"></p>
-      <input id="name" spellcheck="false" aria-labelledby="askName" maxlength="60" autocomplete="nickname" placeholder="Your Name">
-      <div class="actions">
-        <button type="button" class="primary" id="save-name" data-s="saveName">Add My Name</button>
-        <button type="button" id="no-name" data-s="noThanks"></button>
+      <div id="ask-form">
+        <p id="askName" data-s="askName"></p>
+        <input id="name" spellcheck="false" aria-labelledby="askName" maxlength="60" autocomplete="nickname" placeholder="Your Name">
+        <div class="actions">
+          <button type="button" class="primary" id="save-name" data-s="saveName">Add My Name</button>
+          <button type="button" id="no-name" data-s="notNow"></button>
+        </div>
       </div>
+      <p id="name-thanks" hidden><span id="thanks-line"></span> <button type="button" id="change-name" data-s="changeName"></button></p>
     </div>
   </section>
   <section class="card" id="feedback" aria-labelledby="fb-title" hidden>

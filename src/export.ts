@@ -13,6 +13,7 @@ import { runReverse } from "./reverse";
 import { normaliseEnglish } from "./text";
 import type { Env } from "./types";
 import { hideContacts } from "./privacy";
+import { prepareSnapshot } from "./snapshot";
 
 export function toBase64Utf8(s: string): string {
   const bytes = new TextEncoder().encode(s);
@@ -308,7 +309,7 @@ https://paite.lamkalabs.com/review`,
   }
 }
 
-export async function runNightly(env: Env, fetcher: typeof fetch): Promise<void> {
+export async function runNightly(env: Env, fetcher: typeof fetch, now = Date.now()): Promise<void> {
   await logged(env, "export", () => exportVerified(env, fetcher));
   await logged(env, "audio", () => exportRecordings(env, fetcher));
   await logged(env, "oral", () => exportOral(env, fetcher));
@@ -327,6 +328,13 @@ export async function runNightly(env: Env, fetcher: typeof fetch): Promise<void>
   await logged(env, "wiki_backup", () => runWikiBackup(env, Date.now()));
   await logged(env, "wiki_dictionary", () => syncDictionarySources(env, Date.now()));
   await logged(env, "visitors", () => runVisitorRollup(env, Date.now()));
+  // 1 January UTC: prepare the year's DRAFT release (never published here). No row on other days.
+  await logged(env, "snapshot", async () => {
+    if (new Date(now).getUTCMonth() !== 0 || new Date(now).getUTCDate() !== 1) return null;
+    const r = await prepareSnapshot(env, fetcher, "yearly", now);
+    if (!r.ok) throw new Error(`snapshot checks failed: ${r.problems.length} problem(s), first: ${r.problems[0]?.file} ${r.problems[0]?.detail}`);
+    return { version: r.version, commit: r.commit, draft: r.draftUrl };
+  });
   await logged(env, "prune", async () => {
     const j = await env.DB.prepare("DELETE FROM job_runs WHERE created_at < datetime('now', '-90 days')").run();
     const e = await env.DB.prepare("DELETE FROM errors WHERE at < datetime('now', '-30 days')").run();

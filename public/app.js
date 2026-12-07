@@ -153,19 +153,28 @@
     }
   }
 
-  // The name ask appears in the card the contributor is using, right after their first entry
-  // there, and comes back for the next one until they give a name or turn it down. Saving it
-  // stamps the entry that brought the ask up as well, through /api/name.
-  const named = () => store.get("name", "") || store.get("noName", false);
+  // After every entry, while no name is saved, the card in use asks for one ("Not now" skips only this
+  // time). With a name saved it shows a thank-you line instead, with a way to change it. Saving a name
+  // stamps this phone's earlier unnamed entries through /api/name.
+  // ask-name:start
   function askName(from) {
-    if (named()) return;
-    const box = $("ask-name");
+    const box = $("ask-name"), who = store.get("name", "");
     const host = from && from.closest("section.card");
     if (host && host !== box.parentElement) host.append(box);
+    $("ask-form").hidden = !!who;
+    $("name-thanks").hidden = !who;
+    if (who) $("thanks-line").textContent = (S.thankYou.pai ? `${S.thankYou.pai}, ${who}. ` : "") + `${S.thankYou.en}, ${who}.`;
     box.hidden = false;
     // The form is taller than a phone screen, so the ask sits below the fold until brought into view.
     box.scrollIntoView({ block: "nearest" });
   }
+  function changeName() {
+    $("name").value = store.get("name", "");
+    $("name-thanks").hidden = true;
+    $("ask-form").hidden = false;
+    $("name").focus();
+  }
+  // ask-name:end
 
   // Answers typed with no network wait in localStorage and go one by one, oldest first.
   const showOutbox = () => {
@@ -353,12 +362,13 @@
 
   $("save-name").addEventListener("click", async () => {
     const v = $("name").value.trim().slice(0, 60);
-    if (!v) { store.set("noName", true); $("ask-name").hidden = true; return; }
-    store.set("name", v);
     $("ask-name").hidden = true;
+    if (!v) return;
+    store.set("name", v);
     try { await api("/api/name", { method: "POST", body: JSON.stringify({ name: v }) }); } catch {}
   });
-  $("no-name").addEventListener("click", () => { store.set("noName", true); $("ask-name").hidden = true; });
+  $("no-name").addEventListener("click", () => { $("ask-name").hidden = true; });
+  $("change-name").addEventListener("click", changeName);
 
   async function feedback() {
     try {

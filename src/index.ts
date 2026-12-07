@@ -1,4 +1,5 @@
 import { renderAbout } from "./about";
+import { zenodoLatest } from "./snapshot";
 import { aiProviderName } from "./ai";
 import { verifyReviewer } from "./login";
 import { logged, runNightly } from "./export";
@@ -70,7 +71,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/rules.json") { const r = rulesJson(await getRules(env, deps.now())); r.headers.set("cache-control", "public, max-age=300"); return r; }
       if (pathname === "/words.tsv" || pathname === "/paite-wordlist.xml" || pathname === "/paite-gboard.zip") return (await keyboardFile(env, pathname, deps.now()))!;
       if (pathname === "/places") return new Response(renderPlaces(await getPlaces(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-      if (pathname === "/about") return new Response(renderAbout(env.WIKI_PUBLIC === "1", await aiProviderName(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
+      if (pathname === "/about") return new Response(renderAbout(env.WIKI_PUBLIC === "1", await aiProviderName(env), await zenodoLatest(deps.fetch ?? fetch)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
       if (pathname.startsWith("/audio/oral/") && req.method === "GET") return await publicOralAudio(req, env, pathname);
       if (pathname.startsWith("/oral/") && req.method === "GET" && /^\/oral\/\d{1,10}$/.test(pathname)) { const page = await renderOralPage(env, Number(pathname.slice(6))); if (page) return page; }
       if (pathname.startsWith("/audio/w/") && req.method === "GET") return await publicWordAudio(env, pathname);

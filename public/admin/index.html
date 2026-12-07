@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/admin/admin.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=193" defer></script>
-<link rel="stylesheet" href="/editor.css?v=193">
-<link rel="stylesheet" href="/marks.css?v=193">
-<script src="/marks.js?v=193"></script><script src="/editor.js?v=193"></script>
+<script src="/segmented.js?v=194" defer></script>
+<link rel="stylesheet" href="/editor.css?v=194">
+<link rel="stylesheet" href="/marks.css?v=194">
+<script src="/marks.js?v=194"></script><script src="/editor.js?v=194"></script>
 </head>
 <body class="blue cp">
 <header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Paite Daily</a><a class="back" href="/admin/wiki">Paite Wiki</a><button type="button" class="link-btn" id="sign-out">Sign out</button></div><h1>Admin<small id="who">Signing inâ€¦</small></h1></header>
@@ -54,6 +54,15 @@
     <h2 id="errors-h">Site Errors<small>What Broke in the Last 7 Days</small></h2>
     <p class="adm-note">Each line is an error a page or the server hit, with where it happened, how often, and when last. An empty list means nothing broke.</p>
     <ul class="adm-list" id="errors"></ul>
+  </section>
+  <section class="card" aria-labelledby="snap-h" id="snap-card" hidden>
+    <h2 id="snap-h">Dataset Snapshot<small>A Release for Zenodo, with a DOI</small></h2>
+    <p class="adm-note">A draft is prepared on 1 January each year, or here any time. The checks look for phone numbers and e-mails, withdrawn consents and stray files. This page only makes a draft. Read it, then press Publish release on GitHub. That sends it to Zenodo and cannot be undone.</p>
+    <p id="snap-state" role="status"></p>
+    <div class="actions"><button type="button" id="snap-check">Check now</button> <button type="button" id="snap-prepare" class="primary">Prepare draft release</button></div>
+    <p id="snap-out" role="status"></p>
+    <ul class="adm-list" id="snap-problems"></ul>
+    <p><a id="snap-draft" href="#" target="_blank" rel="noopener" hidden>Open the draft on GitHub</a></p>
   </section>
   <section class="card" aria-labelledby="consents-h" id="consents-card" hidden>
     <h2 id="consents-h">Consent Records<small>Who Agreed, to What, and When</small></h2>

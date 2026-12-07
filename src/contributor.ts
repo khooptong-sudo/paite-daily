@@ -39,9 +39,16 @@ async function setName(env: Env, phoneId: string, b: Record<string, unknown>): P
   const name = cleanText(b.name, 60);
   if (!name) return json({ error: "bad_request" }, 400);
   let stamped = 0;
-  for (const table of ["answers", "word_submissions"]) {
+  // [table, name column, phone column]. Only NULL or blank names are stamped, never an existing one.
+  const targets: [string, string, string][] = [
+    ["answers", "contributor_name", "phone_id"], ["word_submissions", "contributor_name", "phone_id"],
+    ["proverb_answers", "contributor_name", "phone_id"], ["proverbs", "contributor_name", "submitted_by"],
+    ["word_links", "contributor_name", "phone_id"], ["dictionary_fixes", "name", "phone_id"],
+    ["recordings", "contributor_name", "phone_id"], ["word_recordings", "contributor_name", "phone_id"],
+  ];
+  for (const [table, col, phone] of targets) {
     const r = await env.DB.prepare(
-      `UPDATE ${table} SET contributor_name = ?1 WHERE phone_id = ?2 AND (contributor_name IS NULL OR contributor_name = '')`,
+      `UPDATE ${table} SET ${col} = ?1 WHERE ${phone} = ?2 AND TRIM(COALESCE(${col}, '')) = ''`,
     ).bind(name, phoneId).run();
     stamped += r.meta.changes ?? 0;
   }

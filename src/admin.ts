@@ -6,6 +6,7 @@ import { hashIp, mail } from "./apply";
 import { hex, ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
 import { handleWikiApi } from "./kbapi";
 import { recentErrors } from "./observability";
+import { checkDataset, prepareSnapshot, snapshotState, zenodoLatest } from "./snapshot";
 import { json, type Deps, type Env } from "./types";
 
 /**
@@ -188,6 +189,26 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
     if (r) return r;
   }
 
+  // Dataset snapshots (plans/036): owner only. Only ever prepares a DRAFT release; publishing is the owner's button on GitHub.
+  if (pathname.startsWith("/admin/api/snapshot")) {
+    if (!owner) return json({ error: "owner_only" }, 403);
+    const f = deps.fetch ?? fetch;
+    try {
+      if (pathname === "/admin/api/snapshot" && req.method === "GET") {
+        const last = await env.DB.prepare("SELECT ok, detail, created_at FROM job_runs WHERE job = 'snapshot' ORDER BY id DESC LIMIT 1").first();
+        return json({ ...(await snapshotState(env, f)), zenodo: await zenodoLatest(f), lastRun: last });
+      }
+      if (pathname === "/admin/api/snapshot/check" && req.method === "POST") return json(await checkDataset(env, f));
+      if (pathname === "/admin/api/snapshot/prepare" && req.method === "POST") {
+        const r = await prepareSnapshot(env, f, "minor", now);
+        await env.DB.prepare("INSERT INTO job_runs (job, ok, detail) VALUES ('snapshot', ?1, ?2)").bind(r.ok ? 1 : 0, r.ok ? JSON.stringify({ version: r.version, draft: r.draftUrl }) : `checks failed: ${r.problems.length} problem(s)`).run();
+        return json(r, r.ok ? 200 : 422);
+      }
+    } catch (e) {
+      await env.DB.prepare("INSERT INTO job_runs (job, ok, detail) VALUES ('snapshot', 0, ?1)").bind(String(e)).run();
+      return json({ error: "snapshot_failed", detail: String(e) }, 502);
+    }
+  }
   if (pathname === "/admin/api/consents" && req.method === "GET") {
     if (!owner) return json({ error: "owner_only" }, 403);
     return json({ consents: await listConsents(env, (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 100)) });

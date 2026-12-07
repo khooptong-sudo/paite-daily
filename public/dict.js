@@ -263,6 +263,43 @@ const dictSend = (() => {
 })();
 const dictName = () => { try { return JSON.parse(localStorage.getItem("pd:name") || '""') || ""; } catch { return ""; } };
 
+// After a successful send: ask for a name while none is saved ("Not now" skips only this time), or thank the saved one
+// with a way to change it. The front page has this card already (app.js, window.paiteAskName); the dictionary pages
+// get the same card built here, with the same ids, so public/style.css styles both.
+const dictAsk = (from) => {
+  if (window.paiteAskName) return window.paiteAskName(from);
+  const two = (pai, en) => (pai ? pai + " · " + en : en), who = dictName();
+  let box = document.getElementById("ask-name");
+  if (!box) {
+    const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+    const text = two("Na min i tuang sak diam contributors list ah?", "Want your name on the Paite contributors list?");
+    const input = el("input", { id: "name", maxLength: 60, autocomplete: "nickname", spellcheck: false, placeholder: "Your Name" });
+    input.setAttribute("aria-label", text);
+    const form = el("div", { id: "ask-form" }, el("p", { textContent: text }), input, el("div", { className: "actions" },
+      el("button", { type: "button", className: "primary", id: "save-name", textContent: "Add My Name" }),
+      el("button", { type: "button", id: "no-name", textContent: "Not now" })));
+    const thanks = el("p", { id: "name-thanks", hidden: true }, el("span", { id: "thanks-line" }), " ", el("button", { type: "button", id: "change-name", textContent: "Change" }));
+    box = el("div", { id: "ask-name", hidden: true }, form, thanks);
+    box.querySelector("#save-name").addEventListener("click", async () => {
+      const v = input.value.trim().slice(0, 60);
+      box.hidden = true;
+      if (!v) return;
+      try { localStorage.setItem("pd:name", JSON.stringify(v)); } catch { /* storage blocked */ }
+      try { await dictSend("/api/name", { name: v }); } catch { /* the name is kept on this phone and goes with the next send */ }
+    });
+    box.querySelector("#no-name").addEventListener("click", () => { box.hidden = true; });
+    box.querySelector("#change-name").addEventListener("click", () => { input.value = dictName(); thanks.hidden = true; form.hidden = false; input.focus(); });
+  }
+  const host = from && from.closest("form, .dict-say");
+  if (host && host.nextSibling !== box) host.after(box);
+  else if (!box.isConnected) document.querySelector("main").append(box);
+  box.querySelector("#ask-form").hidden = !!who;
+  box.querySelector("#name-thanks").hidden = !who;
+  if (who) box.querySelector("#thanks-line").textContent = "Kipak, " + who + ". Thank you, " + who + ".";
+  box.hidden = false;
+  box.scrollIntoView({ block: "nearest" });
+};
+
 // Suggesting a correction to an entry on a word page: a reviewer applies it, or not (POST /api/dictionary/fix).
 document.querySelectorAll("form.dict-fixform").forEach((f) => {
   f.addEventListener("submit", async (e) => {
@@ -274,7 +311,7 @@ document.querySelectorAll("form.dict-fixform").forEach((f) => {
     try {
       const r = await dictSend("/api/dictionary/fix", { entry: f.dataset.entry, suggestion, note: String(d.get("note") || "").trim(), name: dictName() });
       say.textContent = r.ok ? "Thank you. A reviewer will look at it." : r.status === 429 ? "That is a lot for one day. Try again tomorrow." : "It could not be sent. Try again.";
-      if (r.ok) btn.hidden = true;
+      if (r.ok) { btn.hidden = true; dictAsk(f); }
     } catch { say.textContent = "No connection. Try again."; }
     btn.disabled = false;
   });
@@ -290,7 +327,7 @@ document.querySelectorAll("form.dict-add").forEach((add) => {
     btn.disabled = true; say.textContent = "Sending…";
     try {
       const r = await dictSend("/api/word", { paite, english, note: String(f.get("note") || "").trim(), name: dictName() });
-      if (r.ok) { say.textContent = "Thank you. A reviewer will check it, then it joins the word list."; add.reset(); }
+      if (r.ok) { say.textContent = "Thank you. A reviewer will check it, then it joins the word list."; add.reset(); dictAsk(add); }
       else say.textContent = r.status === 429 ? "Too many at once. Try again in a little while." : "It could not be sent. Try again.";
     } catch { say.textContent = "No connection. Try again."; }
     btn.disabled = false;
@@ -330,7 +367,7 @@ document.querySelectorAll(".dict-say").forEach((root) => {
     $("send").disabled = true; say("Sending…");
     try {
       const r = await dictSend(`/api/word-recordings?slug=${encodeURIComponent(root.dataset.slug)}&word=${encodeURIComponent(root.dataset.word)}`, blob, false, { "content-type": blob.type, "X-Consent": CONSENT, "X-Duration": String(ms) });
-      if (r.ok) { blob = null; show("ready"); $("rec").hidden = true; say("Thank you — a reviewer will listen before it goes live."); return; }
+      if (r.ok) { blob = null; show("ready"); $("rec").hidden = true; say("Thank you — a reviewer will listen before it goes live."); dictAsk(root); return; }
       say(r.status === 429 ? "Slow down a little, then send again." : "Could not send this clip. Record it again.");
     } catch { say("Could not send. Check your connection."); }
     $("send").disabled = false;
