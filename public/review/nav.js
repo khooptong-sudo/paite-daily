@@ -12,6 +12,7 @@
     ["/review/wiki", "Paite Wiki"],
     ["/review/writings", "Laikung Pa'n"],
     ["/review/songs", "Songs"],
+    ["/review/mine", "My reviews"],
   ];
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const items = links.map(([href, label]) =>

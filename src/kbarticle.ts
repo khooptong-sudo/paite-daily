@@ -342,9 +342,9 @@ export function shell(title: string, desc: string, canon: string, body: string):
 <meta name="twitter:image" content="https://paite.lamkalabs.com/wiki-og.png?v=3">
 <meta name="twitter:image:alt" content="Paite Wiki: articles written from reviewed sources about the Paite language, sayings, culture and history.">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/wiki/favicon.ico?v=209" sizes="32x32">
-<link rel="icon" href="/icons/wiki/favicon.svg?v=209" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icons/wiki/apple-touch-icon.png?v=209">
+<link rel="icon" href="/icons/wiki/favicon.ico?v=210" sizes="32x32">
+<link rel="icon" href="/icons/wiki/favicon.svg?v=210" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/wiki/apple-touch-icon.png?v=210">
 <script>document.documentElement.className="js"</script>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
@@ -548,7 +548,7 @@ ${items.map((a) => `<li><a href="/wiki/${esc(a.slug)}">${renderMarks(a.title, { 
   const lists = `<p><a href="/wiki/places">Places</a> · <a href="/wiki/clans">Clans</a> · <a href="/wiki/people">People</a></p>`;
   const samples = items.length ? "" : `<div class="wtry"><h3>Try One</h3><div class="chips">${WIKI_SAMPLES.map((x) => `<button type="button" class="chip" data-sample="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
   const desc = "Articles written from reviewed sources about the Paite language, sayings, culture and history.";
-  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Back</a></div><h1 class="wlogo"><img src="/icons/wiki/logo-horizontal-light.svg?v=209" alt="Paite Wiki" width="440" height="100"></h1><p>${desc}</p><p><a href="/wiki/how">How the Paite Wiki works &rarr;</a></p></header>
+  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Back</a></div><h1 class="wlogo"><img src="/icons/wiki/logo-horizontal-light.svg?v=210" alt="Paite Wiki" width="440" height="100"></h1><p>${desc}</p><p><a href="/wiki/how">How the Paite Wiki works &rarr;</a></p></header>
 <main class="gl wiki">
 <section class="waskbox">
 <h2>Ask About Paite</h2>

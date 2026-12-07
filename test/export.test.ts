@@ -117,6 +117,39 @@ describe("export", () => {
     expect(run!.ok).toBe(0);
   });
 
+  it("a reopened range whose file differs is written again with the file's sha", async () => {
+    await verified("I am well.", "Ka dam e.");
+    const files = new Map<string, string>();
+    const puts: { sha?: string; content: string }[] = [];
+    const fetcher = (async (u: RequestInfo, init?: RequestInit) => {
+      const path = String(u).split("/contents/")[1]?.split("?")[0];
+      if (init?.method === "PUT") {
+        if (path === "CONTRIBUTORS.md") return new Response("{}", { status: 201 });
+        const body = JSON.parse(init.body as string);
+        if (files.has(path) && !body.sha) return new Response("{}", { status: 422 });
+        puts.push({ sha: body.sha, content: body.content });
+        files.set(path, body.content);
+        return new Response("{}", { status: 201 });
+      }
+      if (files.has(path)) return Response.json({ sha: "abc123", content: files.get(path)!.replace(/(.{60})/g, "$1\n") });
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+    await exportVerified(env, fetcher);
+    expect(puts).toHaveLength(1);
+    // the same content again: read back, nothing rewritten
+    await env.DB.prepare("UPDATE exports SET done = 0").run();
+    await exportVerified(env, fetcher);
+    expect(puts).toHaveLength(1);
+    // a corrected line (as /review/mine does): rewritten with the sha
+    await env.DB.prepare("UPDATE reviews SET final_paite = 'Ka dam hi.'").run();
+    await env.DB.prepare("UPDATE exports SET done = 0").run();
+    await exportVerified(env, fetcher);
+    expect(puts).toHaveLength(2);
+    expect(puts[1].sha).toBe("abc123");
+    expect(decode(puts[1].content)).toContain("Ka dam hi.");
+    expect((await env.DB.prepare("SELECT done FROM exports").first<{ done: number }>())!.done).toBe(1);
+  });
+
   it("skips undone reviews", async () => {
     const id = await verified("I am well.", "Ka dam e.");
     await env.DB.prepare("UPDATE reviews SET undone_at = datetime('now') WHERE sentence_id = ?1").bind(id).run();

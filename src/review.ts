@@ -50,6 +50,7 @@ import { handleWikiApi } from "./kbapi";
 import { ask, flagAnswer } from "./kbask";
 import { handleWritingsReview } from "./writings";
 import { handleSongsReview } from "./songs";
+import { handleMyReviews } from "./myreviews";
 import { handleDictionaryReview } from "./dictionaryedits";
 import { json, type Deps, type Env } from "./types";
 
@@ -79,6 +80,10 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   }
   if (pathname === "/review/api/songs" || pathname.startsWith("/review/api/songs/")) {
     const r = await handleSongsReview(env, email.toLowerCase(), req.method, pathname.slice("/review/api/songs".length), b, deps.now());
+    if (r) return r;
+  }
+  if (pathname === "/review/api/mine" || pathname.startsWith("/review/api/mine/")) {
+    const r = await handleMyReviews(env, email, isOwner(env, email.toLowerCase()), req.method, pathname.slice("/review/api/mine".length), new URL(req.url).searchParams, b);
     if (r) return r;
   }
   const owned = await handleOwnerReview(pathname, req.method, b, env, email, deps.now());

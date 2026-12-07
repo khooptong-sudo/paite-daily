@@ -3,7 +3,7 @@
 // in through textContent only.
 (function () {
   "use strict";
-  var MSG = "Sign in to send. Your name goes on the contributors list.";
+  var MSG = "Sign in to send.";
 
   function here() { return location.pathname + location.search; }
 

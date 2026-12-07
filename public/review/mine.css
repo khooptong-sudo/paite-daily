@@ -1,0 +1,22 @@
+/* My Reviews (/review/mine) */
+.mr { border-radius: 16px; padding: 14px 16px; margin: 0 0 14px; background: var(--card, rgba(255,255,255,.06)); border: 1px solid rgba(127,127,127,.25); }
+.mr.undone { opacity: .55; }
+.mr-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .85rem; opacity: .8; margin-bottom: 6px; }
+.mr-tag { padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+.mr-tag.good { color: #2e9d5b; } .mr-tag.bad { color: #c0563c; } .mr-tag.mid { color: #b88a1d; }
+.mr-kind { font-weight: 600; }
+.mr-acts a { align-self: center; font-size: .9rem; }
+.mr-en { font-weight: 600; margin: 4px 0; }
+.mr-pai { margin: 4px 0; font-size: 1.05rem; }
+.mr-orig { font-size: .85rem; opacity: .7; margin: 2px 0; }
+.mr-note { font-size: .9rem; margin: 6px 0; font-style: italic; }
+.mr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.mr-acts button, .mr form button { padding: 7px 14px; border-radius: 12px; }
+.mr form { display: grid; gap: 8px; margin-top: 10px; }
+.mr form label { display: grid; gap: 4px; font-size: .85rem; }
+.mr textarea, .mr select { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border-radius: 10px; }
+.mr-notes { margin-top: 10px; display: grid; gap: 6px; }
+.mr-n { font-size: .9rem; padding: 8px 10px; border-radius: 10px; background: rgba(127,127,127,.12); white-space: pre-wrap; }
+.mr-n small { display: block; opacity: .65; margin-top: 4px; }
+.mr-n button { font-size: .75rem; padding: 2px 8px; margin-left: 6px; border-radius: 8px; }
+.mr-msg { font-size: .85rem; margin-top: 6px; min-height: 1em; }

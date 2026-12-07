@@ -140,7 +140,7 @@ export function renderSameOpposite(data: SameOpposite, siteKey = ""): string {
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
-<link rel="stylesheet" href="/contributors.css?v=209">
+<link rel="stylesheet" href="/contributors.css?v=210">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body class="cp blue">

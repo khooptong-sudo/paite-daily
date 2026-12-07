@@ -84,21 +84,32 @@ async function putRange(env: Env, fetcher: typeof fetch, exportId: number, first
   }));
 
   const url = `https://api.github.com/repos/${env.CORPUS_REPO}/contents/${path}`;
-  const res = await fetcher(url, {
+  const content = toBase64Utf8(lines.join("\n") + "\n");
+  const put = (sha?: string) => fetcher(url, {
     method: "PUT",
     headers: { ...ghHeaders(env), "content-type": "application/json" },
     body: JSON.stringify({
-      message: `community: ${results.length} verified sentences (reviews ${first}-${last})`,
-      content: toBase64Utf8(lines.join("\n") + "\n"),
+      message: sha
+        ? `community: corrected reviews ${first}-${last}`
+        : `community: ${results.length} verified sentences (reviews ${first}-${last})`,
+      content,
       branch: env.CORPUS_BRANCH,
+      ...(sha ? { sha } : {}),
     }),
     signal: AbortSignal.timeout(15_000),
   });
+  const res = await put();
   if (!res.ok) {
-    // 422 can mean "file exists" (an earlier run saved it). Trust it only if the file can be read back.
+    // 422 can mean "file exists": an earlier run saved it, or a reviewer corrected a published line
+    // (/review/mine reopens the range). Trust it only if the file can be read back; rewrite it when it differs.
     if (res.status !== 422) throw new Error(`GitHub PUT ${res.status}`);
     const check = await fetcher(`${url}?ref=${encodeURIComponent(env.CORPUS_BRANCH)}`, { headers: ghHeaders(env), signal: AbortSignal.timeout(15_000) });
     if (check.status !== 200) throw new Error("GitHub PUT 422");
+    const held = await check.json().catch(() => null) as { sha?: string; content?: string } | null;
+    if (held?.sha && typeof held.content === "string" && held.content.replace(/\s/g, "") !== content) {
+      const again = await put(held.sha);
+      if (!again.ok) throw new Error(`GitHub PUT ${again.status}`);
+    }
   }
   await env.DB.prepare("UPDATE exports SET done = 1 WHERE id = ?1").bind(exportId).run();
   return { n: results.length, path };

@@ -477,7 +477,8 @@ describe("the sign-in pages", () => {
     expect(bar(signinHtml)).toContain('<a class="dtop-cta" href="/signin">Sign in</a>');
     for (const html of [privacyHtml, deleteHtml]) expect(bar(html)).toBe(bar(signinHtml));
     expect(wrangler).toMatch(/"run_worker_first":[^\]]*"\/auth\/\*"/);
-    expect(signinHtml).toContain("Your name goes on the contributors list. We never post anything for you.");
+    expect(signinHtml).not.toContain("contributors list");
+    expect(signinHtml).not.toContain("One account for writing");
     expect(signinHtml).toContain('href="/privacy"');
   });
   it("write with textContent, never innerHTML, and never put a secret in wrangler.jsonc", () => {

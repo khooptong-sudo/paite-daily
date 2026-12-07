@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>My Reviews · Paite Review</title>
+<link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/review/pages.css?v=210">
+<link rel="stylesheet" href="/review/nav.css?v=210">
+<link rel="stylesheet" href="/review/mine.css?v=210">
+</head>
+<body class="blue rv">
+<main>
+<script src="/review/nav.js?v=210"></script>
+  <div class="top">
+    <h1>My Reviews</h1>
+  </div>
+  <p class="help">Everything you reviewed, newest first: sentences, Pau Upa, words, recordings, oral histories, wiki sources, writings, songs and dictionary fixes. Change your review note, correct a sentence you accepted, undo where the section allows it, or keep notes for yourself. Your notes are seen only by you. A correction to a sentence already in the dataset goes into it at the next nightly export.</p>
+  <p><label>Show <select id="kind">
+    <option value="">Everything</option><option value="sentence">Sentences</option><option value="saying">Pau Upa</option>
+    <option value="word">Words</option><option value="link">Word links</option><option value="recording">Recordings</option>
+    <option value="wordrec">Word recordings</option><option value="oral">Oral histories</option><option value="wiki">Wiki sources</option>
+    <option value="writing">Laikung Pa'n</option><option value="song">Song lines</option><option value="dictfix">Dictionary fixes</option>
+  </select></label></p>
+  <p class="count" id="count">Loading.</p>
+  <div id="list"></div>
+  <p><button type="button" id="more" hidden>Show older reviews</button></p>
+</main>
+<script src="/review/mine.js?v=210"></script>
+</body>
+</html>
