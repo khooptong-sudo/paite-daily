@@ -14,7 +14,7 @@ export const VOICES_PER_LINE = 3;
 export const TYPES = ["audio/webm", "audio/ogg", "audio/mp4"];
 
 // The verified Paite of a reviewed pair: the reviewer's final line, or the prompt when the pair ran Paite to English.
-const VERIFIED = `SELECT r.id AS reviewId, s.id AS sentenceId,
+export const VERIFIED = `SELECT r.id AS reviewId, s.id AS sentenceId,
     CASE WHEN s.direction = 'pai2en' THEN s.paite_prompt ELSE r.final_paite END AS paite,
     CASE WHEN s.direction = 'pai2en' THEN r.final_paite ELSE s.english END AS english
   FROM reviews r JOIN sentences s ON s.id = r.sentence_id

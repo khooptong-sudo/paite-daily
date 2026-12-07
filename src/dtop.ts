@@ -3,7 +3,7 @@
     wordmark and a Menu button that opens `.dtop-sheet`, the list of every section (theme.js opens and
     closes it). public/index.html carries the same markup for "today" (test/dtop.test.ts keeps the two
     identical); 404.html and 500.html carry it with nothing current. */
-export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "";
+export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "";
 
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
@@ -15,6 +15,7 @@ const LINKS: [DtopPage, string, string][] = [
     sit in the bar from 1200px; below that they show here instead (.dtop-narrow, desktop.css). */
 const NARROW = ["/books/submit", "/write/"];
 const MORE: [DtopPage | "x", string, string, string][] = [
+  ["learn", "/learn", "Learn", "3 minutes of Paite a day"],
   ["proverbs", "/proverbs", "Pau Upa", "Proverbs and idioms"],
   ["wiki", "/wiki", "Paite Wiki", "Paite life and history"],
   ["chat", "/#chat", "Zozam AI", "Chat in Paite and English"],
@@ -25,11 +26,12 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["x", "/write/", "Write for Paite Wiki", "Articles, poems and notes"],
   ["x", "/paite-daily.apk", "Get the Android app", "Download the app (APK file)"],
 ];
-const NEW: DtopPage[] = ["books"];
+const NEW: DtopPage[] = ["books", "learn"];
 
 /** The phone menu: every section, Paite name first and the English under it. */
 const SHEET: [DtopPage | "x", string, string, string][] = [
   ["today", "/", "Today", "Today's sentences"],
+  ["learn", "/learn", "Learn", "3 minutes of Paite a day"],
   ["dictionary", "/dictionary", "Dictionary", "Paite–English, both ways"],
   ["books", "/books", "Laibu", "Books to read online"],
   ["writings", "/writings", "Laikung Pa'n", "Articles, poems and notes"],
