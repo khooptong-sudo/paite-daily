@@ -195,14 +195,14 @@ export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="
 <meta property="og:url" content="https://paite.lamkalabs.com/contributors">
 <meta property="og:title" content="Contributors of Paite Daily">
 <meta property="og:description" content="The people writing Paite into the future. See this week's contributors and reviewers, and add a sentence.">
-<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=2">
+<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Paite Daily: a Paite–English corpus, verified by native speakers.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Contributors of Paite Daily">
 <meta name="twitter:description" content="The people writing Paite into the future. See this week's contributors and reviewers, and add a sentence.">
-<meta name="twitter:image" content="https://paite.lamkalabs.com/og.png?v=2">
+<meta name="twitter:image" content="https://paite.lamkalabs.com/og.png?v=3">
 <meta name="twitter:image:alt" content="Paite Daily: a Paite–English corpus, verified by native speakers.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">

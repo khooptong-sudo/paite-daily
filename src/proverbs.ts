@@ -282,14 +282,14 @@ export function renderProverbs(xs: Proverb[], siteKey = "", sid = 0): string {
 <meta property="og:url" content="${esc(pUrl)}">
 <meta property="og:title" content="${esc(pTitle)}">
 <meta property="og:description" content="${hit ? esc(pDescCut) : "Paite proverbs and idioms with an explainer for each, and English proverbs and idioms waiting for their Paite version."}">
-<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=2">
+<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Paite Daily: a Paite–English corpus, verified by native speakers.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(pTitle)}">
 <meta name="twitter:description" content="${hit ? esc(pDescCut) : "Paite proverbs and idioms, each with an explainer."}">
-<meta name="twitter:image" content="https://paite.lamkalabs.com/og.png?v=2">
+<meta name="twitter:image" content="https://paite.lamkalabs.com/og.png?v=3">
 <meta name="twitter:image:alt" content="Paite Daily: a Paite–English corpus, verified by native speakers.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">

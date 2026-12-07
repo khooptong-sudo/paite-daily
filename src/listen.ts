@@ -28,7 +28,7 @@ export function renderListen(clips: Clip[]): string {
 <meta property="og:url" content="https://paite.lamkalabs.com/listen">
 <meta property="og:title" content="Listen · Paite Daily">
 <meta property="og:description" content="Checked Paite lines, read aloud by the people who wrote and checked them.">
-<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=2">
+<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=3">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
