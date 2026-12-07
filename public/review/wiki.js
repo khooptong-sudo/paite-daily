@@ -630,6 +630,136 @@
     ].filter(Boolean));
   }
 
+  // ---- 6b. Places, clans, people
+  const secEnt = $("sec-entities");
+  const ENT_TYPE = { place: "Place", clan: "Clan", person: "Person" };
+  const ENT_STATUS = { draft: "draft", pending: "waiting for another reviewer", published: "published", withdrawn: "withdrawn" };
+  let entProps = {};
+  const entType = pick(Object.entries(ENT_TYPE));
+  const entName = el("input", { maxlength: "100" });
+  const entAlt = el("input", { maxlength: "500", placeholder: "Separate with commas" });
+  const entSummary = el("textarea", { rows: "3", maxlength: "1000" });
+  const entLiving = pick([["no", "No, has died"], ["yes", "Yes, living"]]);
+  const entConsentId = el("input", { inputmode: "numeric", placeholder: "Consent record number (optional)" });
+  const entHow = el("input", { maxlength: "500", placeholder: "For example: WhatsApp from the person, 3 Dec 2026" });
+  const livingBox = el("div", null, ...field("Is the person living?", entLiving), ...field("Consent record number", entConsentId), ...field("How did the person agree?", entHow));
+  const entCreateBtn = el("button", { class: "go", type: "button", text: "Create Page" });
+  const entMsg = el("div"), entList = el("div"), entView = el("div");
+  secEnt.append(el("p", { class: "eyebrow", text: "New page" }), ...field("Type", entType), ...field("Name", entName), ...field("Other names", entAlt), ...field("Summary", entSummary), livingBox, el("div", { class: "row" }, entCreateBtn), entMsg, entList, entView);
+  const showLiving = () => { livingBox.hidden = entType.value !== "person"; };
+  entType.addEventListener("change", showLiving); showLiving();
+
+  async function loadEntities() {
+    clear(entList);
+    const r = await call("/entities");
+    if (!r.ok) { note(entList, problem(r)); return; }
+    entProps = r.data.props;
+    if (!r.data.entities.length) { entList.append(el("p", { class: "empty", text: "No pages yet." })); return; }
+    for (const e of r.data.entities) {
+      entList.append(el("div", { class: "item" },
+        el("button", { class: "title", type: "button", text: e.name, on: { click: () => openEntity(e.id) } }),
+        el("p", { class: "meta" }, el("span", { class: "tag", text: ENT_TYPE[e.type] }), el("span", { class: "tag", text: ENT_STATUS[e.status] || e.status }), el("span", { text: date(e.updatedAt) }))));
+    }
+  }
+  entCreateBtn.addEventListener("click", async () => {
+    clear(entMsg);
+    const person = entType.value === "person";
+    const body = { type: entType.value, name: entName.value, altNames: entAlt.value.split(",").map((x) => x.trim()).filter(Boolean), summary: entSummary.value };
+    if (person) {
+      body.living = entLiving.value === "yes";
+      if (body.living) { if (entConsentId.value.trim()) body.consentId = Number(entConsentId.value); else body.consentEvidence = entHow.value; }
+    }
+    const r = await call("/entities/create", body);
+    if (!r.ok) { note(entMsg, r.data.error === "consent_required" ? (r.data.message || "A living person needs a consent record.") : r.data.error === "bad_request" ? "Check the name, other names and summary." : problem(r)); return; }
+    entName.value = ""; entAlt.value = ""; entSummary.value = ""; entHow.value = ""; entConsentId.value = "";
+    await loadEntities(); openEntity(r.data.id);
+  });
+
+  async function openEntity(id) {
+    clear(entView);
+    const r = await call("/entity?id=" + id);
+    if (!r.ok) { note(entView, problem(r)); return; }
+    const e = r.data.entity;
+    const msg = el("div");
+    const again = async () => { await loadEntities(); await openEntity(id); };
+    const act = (path, label, cls) => el("button", { type: "button", class: cls || null, text: label, on: { click: async () => {
+      const d = await call("/entities/" + path, { id });
+      if (d.ok) again(); else note(msg, problem(d));
+    } } });
+    const buttons = el("div", { class: "row" });
+    if (e.status === "draft") buttons.append(act("submit", "Submit for Review", "go"));
+    if (e.status === "pending") buttons.append(act("publish", "Approve and Publish", "go"), act("return", "Return to Draft"));
+    if (e.status === "published") buttons.append(act("return", "Return to Draft"));
+    if (e.status !== "withdrawn") buttons.append(act("withdraw", "Withdraw"));
+    entView.append(el("h3", { text: e.name + " · " + ENT_TYPE[e.type] }),
+      el("p", { class: "meta", text: [e.pwId, ENT_STATUS[e.status] || e.status, e.living ? "living person, consent record " + e.consentId : "", e.altNames.length ? "Also: " + e.altNames.join(", ") : ""].filter(Boolean).join(" · ") }),
+      e.summary ? el("p", { text: e.summary }) : null, buttons, msg);
+    const props = entProps[e.type] || [];
+    const label = (p) => (props.find((x) => x.prop === p) || {}).label || p;
+    const valueOf = (f) => (f.value ? f.value.name : f.lat !== null ? f.lat + ", " + f.lng : f.year !== null ? (f.yearEnd && f.yearEnd !== f.year ? f.year + "-" + f.yearEnd : String(f.year)) : f.text);
+    for (const f of e.facts) {
+      const row = el("div", { class: "item" }, el("p", null, el("strong", { text: label(f.prop) + ": " }), el("span", { text: valueOf(f) })),
+        el("p", { class: "meta", text: "Source: " + f.sourceTitle + (f.locator ? " · " + f.locator : "") + " · " + f.addedBy }));
+      if (f.removedAt) row.append(el("p", { class: "meta", text: "Removed (" + f.removedReason + ") by " + f.removedBy }));
+      else if (e.status !== "withdrawn") {
+        const why = el("input", { maxlength: "300", placeholder: "Why remove it?", "aria-label": "Reason for removing" });
+        row.append(el("div", { class: "row" }, why, el("button", { type: "button", text: "Remove Fact", on: { click: async () => {
+          const d = await call("/entities/fact/remove", { id: f.id, reason: why.value });
+          if (d.ok) openEntity(id); else note(row, d.data.error === "bad_request" ? "Say why in the box." : problem(d));
+        } } })));
+      }
+      entView.append(row);
+    }
+    if (e.status === "withdrawn") return;
+    // Add a fact: property, value, then the source passage.
+    const prop = pick(props.map((p) => [p.prop, p.label]));
+    const valueBox = el("div");
+    let chosen = null, passage = null;
+    const vText = el("input", { maxlength: "300", "aria-label": "Value" });
+    const vYear = el("input", { inputmode: "numeric", "aria-label": "Year" }), vEnd = el("input", { inputmode: "numeric", "aria-label": "Last year (optional)" });
+    const vLat = el("input", { inputmode: "decimal", "aria-label": "Latitude" }), vLng = el("input", { inputmode: "decimal", "aria-label": "Longitude" });
+    const vFind = el("input", { "aria-label": "Search pages by name" }), vResults = el("div"), vPicked = el("p", { class: "meta" });
+    const kindOf = () => props.find((p) => p.prop === prop.value);
+    const drawValue = () => {
+      clear(valueBox); chosen = null; vPicked.textContent = "";
+      const k = kindOf();
+      if (!k) return;
+      if (k.kind === "text") valueBox.append(...field("Value", vText));
+      else if (k.kind === "year") valueBox.append(...field("Year", vYear), ...field("Last year (if a range)", vEnd));
+      else if (k.kind === "coords") valueBox.append(...field("Latitude", vLat), ...field("Longitude", vLng), el("p", { class: "help", text: "Cite a map source (add an OpenStreetMap page under Add a Source)." }));
+      else {
+        valueBox.append(...field("Search pages by name", vFind), el("div", { class: "row" }, el("button", { type: "button", text: "Find", on: { click: async () => {
+          clear(vResults);
+          const d = await call("/entities/find?q=" + encodeURIComponent(vFind.value) + "&types=" + k.ref.join(","));
+          if (!d.ok || !d.data.entities.length) { vResults.append(el("p", { class: "empty", text: "No page with that name. Create it above as a draft, then search again." })); return; }
+          for (const x of d.data.entities) vResults.append(el("button", { type: "button", text: x.name + " (" + ENT_TYPE[x.type] + ", " + (ENT_STATUS[x.status] || x.status) + ")", on: { click: () => { chosen = x.id; vPicked.textContent = "Chosen: " + x.name; } } }));
+        } } })), vResults, vPicked);
+      }
+    };
+    prop.addEventListener("change", drawValue); drawValue();
+    const sFind = el("input", { "aria-label": "Search sources", placeholder: "Words from the passage" }), sResults = el("div"), sPicked = el("p", { class: "meta" });
+    const sBtn = el("button", { type: "button", text: "Search Sources", on: { click: async () => {
+      clear(sResults);
+      const d = await call("/entities/passages?q=" + encodeURIComponent(sFind.value));
+      if (!d.ok || !d.data.passages.length) { sResults.append(el("p", { class: "empty", text: "No approved passage matches." })); return; }
+      for (const p of d.data.passages) sResults.append(el("div", { class: "item" }, el("p", { class: "meta", text: p.title + (p.locator ? " · " + p.locator : "") }), p.text ? el("p", { text: p.text }) : null,
+        el("button", { type: "button", text: "Use This Source", on: { click: () => { passage = p.chunkId; sPicked.textContent = "Source: " + p.title + (p.locator ? " · " + p.locator : ""); } } })));
+    } } });
+    const addBtn = el("button", { class: "go", type: "button", text: "Add Fact", on: { click: async () => {
+      const k = kindOf();
+      const body = { entityId: id, prop: prop.value, chunkId: passage };
+      if (k.kind === "text") body.text = vText.value;
+      else if (k.kind === "year") { body.year = Number(vYear.value); if (vEnd.value.trim()) body.yearEnd = Number(vEnd.value); }
+      else if (k.kind === "coords") { body.lat = Number(vLat.value); body.lng = Number(vLng.value); }
+      else body.valueEntityId = chosen;
+      const d = await call("/entities/fact", body);
+      if (d.ok) { openEntity(id); return; }
+      note(msg2, d.data.error === "source_required" ? "Pick the source passage first." : d.data.error === "bad_value" ? "That value does not fit this property." : d.data.error === "bad_property" ? "This property cannot be used here." : problem(d));
+    } } });
+    const msg2 = el("div");
+    entView.append(el("p", { class: "eyebrow", text: "Add a fact" }), ...field("Property", prop), valueBox, ...field("Source passage", sFind), el("div", { class: "row" }, sBtn), sResults, sPicked, el("div", { class: "row" }, addBtn), msg2);
+  }
+
   // ---- 7. Test questions
   const secTests = $("sec-tests");
   const tAddMsg = el("div");
@@ -743,6 +873,7 @@
   loadTests();
   loadRuns();
   loadArticles();
+  if (secEnt) loadEntities();
   loadSources();
   loadFlagged();
   loadOpen();

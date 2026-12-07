@@ -3,6 +3,7 @@ import { allEntryKeys, entryByKey, slugOf } from "./dictionary";
 import { applyEdits, loadEdits } from "./dictionaryedits";
 import { getGlossary } from "./glossary";
 import { sha256Hex } from "./kb";
+import { entityItems } from "./kbentity";
 import type { Env } from "./types";
 
 export type SiteItem = { siteKey: string; title: string; url: string | null; text: string };
@@ -18,7 +19,7 @@ function lines(rows: [string, string | null | undefined][]): string {
   return text.slice(0, cut > 0 ? cut : MAX_TEXT);
 }
 
-/** What the wiki should hold from the site's own reviewed data. Reads env.DB only. */
+/** What the wiki should hold from the site's own reviewed data (env.DB), plus published places, clans and people (env.WIKI). */
 export async function siteItems(env: Env): Promise<SiteItem[]> {
   const items: SiteItem[] = [];
   const { results: sayings } = await env.DB.prepare(
@@ -43,6 +44,7 @@ export async function siteItems(env: Env): Promise<SiteItem[]> {
     seen.add(siteKey);
     items.push({ siteKey, title: `Sentence: ${clean(p.english)}`, url: null, text: lines([["English", p.english], ["Paite", p.paite]]) });
   }
+  items.push(...(await entityItems(env)));
   return items;
 }
 
@@ -107,6 +109,8 @@ export async function syncSiteSources(env: Env, now: number): Promise<{ added: n
     return {
       "proverb:": read("proverb:") === (await count("SELECT COUNT(*) AS n FROM proverbs WHERE status = 'live'")),
       "glossary:": read("glossary:") === (await count("SELECT COUNT(*) AS n FROM glossary WHERE hidden = 0")),
+      // The entity read is one small query; it is repeated and compared, so a short read never prunes.
+      "entity:": read("entity:") === (await entityItems(env)).length,
       "pair:": read("pair:") > 0 || !have.some((h) => h.site_key.startsWith("pair:")),
     };
   });

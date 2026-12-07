@@ -305,7 +305,7 @@ const STYLE = `<style>
 .wiki dd{margin:0}
 </style>`;
 
-function shell(title: string, desc: string, canon: string, body: string): string {
+export function shell(title: string, desc: string, canon: string, body: string): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -349,10 +349,10 @@ function renderTextBlock(text: string, sups: string): string {
   return h.endsWith("</p>") ? h.slice(0, -4) + sups + "</p>" : h + (sups ? `<p>${sups}</p>` : "");
 }
 
-const SITE = "https://paite.lamkalabs.com";
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const longDate = (t: number) => { const d = new Date(t); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; };
-const bibEsc = (s: string) => s.replace(/[{}\\&%$#_]/g, (c) => "\\" + c);
+export const SITE = "https://paite.lamkalabs.com";
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const longDate = (t: number) => { const d = new Date(t); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; };
+export const bibEsc = (s: string) => s.replace(/[{}\\&%$#_]/g, (c) => "\\" + c);
 
 function citeBox(art: { id: number; title: string }, revId: number, publishedAt: number, now: number, authors: string[]): string {
   const id = pwId("A", art.id);
@@ -437,7 +437,11 @@ export async function renderVersionPage(env: Env, revId: number, now = Date.now(
 }
 
 /** Where a PW-… id lives, or null when it does not exist or is not public. */
-export async function resolvePwId(env: Env, kind: "A" | "S" | "P", n: number): Promise<string | null> {
+export async function resolvePwId(env: Env, kind: "A" | "S" | "P" | "E", n: number): Promise<string | null> {
+  if (kind === "E") {
+    const e = await env.WIKI.prepare("SELECT type, slug FROM kb_entities WHERE id = ?1 AND status = 'published'").bind(n).first<{ type: string; slug: string }>();
+    return e ? `/wiki/${e.type}/${e.slug}` : null;
+  }
   if (kind === "A") {
     const a = await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE id = ?1 AND status = 'published'").bind(n).first<{ slug: string }>();
     return a ? `/wiki/${a.slug}` : null;
@@ -524,6 +528,7 @@ export async function renderWikiIndex(env: Env): Promise<string> {
   const list = items.length ? `<ul>
 ${items.map((a) => `<li><a href="/wiki/${esc(a.slug)}">${renderMarks(a.title, { block: false })}</a></li>`).join("\n")}
 </ul>` : "<p>Articles will appear here once reviewers publish them.</p>";
+  const lists = `<p><a href="/wiki/places">Places</a> · <a href="/wiki/clans">Clans</a> · <a href="/wiki/people">People</a></p>`;
   const samples = items.length ? "" : `<div class="wtry"><h3>Try One</h3><div class="chips">${WIKI_SAMPLES.map((x) => `<button type="button" class="chip" data-sample="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
   const desc = "Articles written from reviewed sources about the Paite language, sayings, culture and history.";
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Back</a></div><h1>Paite Wiki</h1><p>${desc}</p><p><a href="/wiki/how">How the Paite Wiki works &rarr;</a></p></header>
@@ -535,6 +540,7 @@ ${items.map((a) => `<li><a href="/wiki/${esc(a.slug)}">${renderMarks(a.title, { 
 <div id="wans" aria-live="polite"></div>
 ${samples}
 </section>
+${lists}
 ${list}
 </main>
 ${WIKI_ASK_JS}`;

@@ -26,6 +26,7 @@ import { handleReview } from "./review";
 import { handleAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
 import { renderArticlePage, renderSourcePage, renderVersionPage, renderWikiHow, renderWikiIndex, resolvePwId } from "./kbarticle";
+import { renderEntityList, renderEntityPage } from "./kbentity";
 import { parsePwId, pwId } from "./pwid";
 import { verifyTurnstile } from "./turnstile";
 import { handleWriter } from "./writer";
@@ -91,6 +92,11 @@ export function createApp(deps: Deps) {
           const page = id?.kind === "S" && pwId("S", id.n) === arg ? await renderSourcePage(env, id.n, new URL(req.url).searchParams.get("p")) : null;
           if (page !== null) return new Response(page, { headers: html });
         }
+      }
+      const ep = env.WIKI_PUBLIC === "1" && req.method === "GET" ? /^\/wiki\/(?:(place|clan|person)\/([a-z0-9-]{1,80})|(places|clans|people))$/.exec(pathname) : null;
+      if (ep) {
+        const page = ep[3] ? await renderEntityList(env, ep[3]) : await renderEntityPage(env, ep[1], ep[2], deps.now());
+        if (page !== null) return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
       }
       if (env.WIKI_PUBLIC === "1" && req.method === "GET" && (pathname === "/wiki" || /^\/wiki\/[a-z0-9-]{1,80}$/.test(pathname))) {
         const page = pathname === "/wiki" ? await renderWikiIndex(env) : pathname === "/wiki/how" ? renderWikiHow() : await renderArticlePage(env, pathname.slice(6));

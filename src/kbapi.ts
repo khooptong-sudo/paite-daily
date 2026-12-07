@@ -1,6 +1,7 @@
 import { publicReviewerNames } from "./access";
 import { addChunks, addSource, chunkText, decideSource, getSource, listSources, readChunks, readNewSource, sha256Hex, STATUSES, withdrawSource, type SourceStatus } from "./kb";
 import { draftArticle, getArticle, listArticles, saveArticle, setStatus, SIGN_STATEMENT, signArticle, unsignArticle } from "./kbarticle";
+import { handleEntityApi } from "./kbentity";
 import { dismissQuestion, listFlagged, listOpen } from "./kbask";
 import { syncSiteSources } from "./kbsite";
 import { addTests, autoTests, lastRuns, listTests, runReport, seedAttacks, setActive, startRun, stepRun } from "./kbtest";
@@ -37,6 +38,8 @@ export async function handleWikiApi(
 ): Promise<Response | null> {
   if (!b || typeof b !== "object") b = {};
   // Who added, decided, wrote or published something goes out as the person's name, never their email.
+  const entity = await handleEntityApi(env, method, sub, q, b, who, now);
+  if (entity) return entity;
   if (sub === "/sources" && method === "GET") {
     const status = q.get("status") ?? "pending";
     if (!STATUSES.includes(status as SourceStatus)) return json({ error: "bad_request" }, 400);
