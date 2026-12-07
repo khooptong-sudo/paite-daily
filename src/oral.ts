@@ -188,6 +188,8 @@ export async function withdrawOral(env: Env, id: number, by: string, reason: str
   const r = await env.DB.prepare("UPDATE oral_recordings SET status = 'withdrawn' WHERE id = ?1 AND status != 'withdrawn' RETURNING wiki_source_id").bind(id).first<{ wiki_source_id: number | null }>();
   if (!r) return false;
   await withdrawConsent(env, "oral_recording", id, reason, now).run();
+  // Already in a language archive: the owner must tell them to take it down (listed in /admin and the owner's daily mail).
+  await env.DB.prepare("UPDATE oral_deposits SET takedown_needed_at = ?2 WHERE recording_id = ?1 AND takedown_needed_at IS NULL").bind(id, now).run();
   if (r.wiki_source_id) await withdrawSource(env, r.wiki_source_id, { email: by }, reason, now);
   return true;
 }
@@ -355,7 +357,7 @@ export async function renderOralPage(env: Env, id: number): Promise<Response | n
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=195">
+<link rel="stylesheet" href="/reader.css?v=196">
 <style>.oral{max-width:42rem;margin:0 auto;padding:16px;display:grid;gap:14px}.oral audio{width:100%}.oral dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.oral dt{color:var(--muted)}.oral dd{margin:0}.oral ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}.oral a.t{display:inline-flex;min-height:44px;align-items:center;gap:10px}.oral blockquote{margin:0;white-space:pre-wrap}</style>
 </head>
 <body class="cp blue books">

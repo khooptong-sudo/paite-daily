@@ -145,7 +145,7 @@ it("runNightly logs both jobs, even when one fails", async () => {
   const failing = (async () => { throw new Error("network down"); }) as typeof fetch;
   await runNightly(env, failing);
   const runs = await env.DB.prepare("SELECT job, ok FROM job_runs ORDER BY id").all();
-  expect(runs.results).toEqual([{ job: "export", ok: 1 }, { job: "collections", ok: 0 }, { job: "retire_owner", ok: 0 }, { job: "glossary", ok: 0 }, { job: "backup", ok: 1 }, { job: "wiki_backup", ok: 1 }, { job: "wiki_dictionary", ok: 1 }]);
+  expect(runs.results).toEqual([{ job: "export", ok: 1 }, { job: "collections", ok: 0 }, { job: "retire_owner", ok: 0 }, { job: "glossary", ok: 0 }, { job: "backup", ok: 1 }, { job: "wiki_backup", ok: 1 }, { job: "wiki_dictionary", ok: 1 }, { job: "swh", ok: 0 }]);
 });
 
 describe("export verified_by", () => {

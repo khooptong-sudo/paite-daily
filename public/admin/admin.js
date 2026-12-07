@@ -114,6 +114,10 @@
       $("snap-card").hidden = false;
       $("snap-state").textContent = `Last release: ${d.latest ? d.latest.tag + (d.latest.date ? " on " + d.latest.date.slice(0, 10) : "") : "none"}. Zenodo: ${d.zenodo ? "version " + d.zenodo.version + ", DOI " + d.zenodo.doi : "not reachable now"}.${d.draft ? " Draft waiting: " + d.draft.tag + "." : ""}`;
       showDraft(d.draft && /^https:\/\/github\.com\//.test(d.draft.url) ? d.draft.url : "");
+      const ia = $("snap-ia");
+      if (!d.latest) ia.textContent = "";
+      else if (d.ia && /^https:\/\/archive\.org\//.test(d.ia.url)) { ia.textContent = "Internet Archive: "; const l = document.createElement("a"); l.href = d.ia.url; l.target = "_blank"; l.rel = "noopener"; l.textContent = d.ia.id; ia.append(l); }
+      else ia.textContent = "Internet Archive: not there yet.";
     } catch {}
   }
   async function snapRun(btn, path, working) {
@@ -129,6 +133,39 @@
   }
   $("snap-check").addEventListener("click", (e) => snapRun(e.currentTarget, "/admin/api/snapshot/check", "Checking…"));
   $("snap-prepare").addEventListener("click", (e) => snapRun(e.currentTarget, "/admin/api/snapshot/prepare", "Preparing…").then(loadSnapshot));
+  // ---------- archive copies (owner) ----------
+  const li = (...kids) => { const x = document.createElement("li"); x.append(...kids); return x; };
+  const link = (href, text, dl) => { const x = document.createElement("a"); x.href = href; x.textContent = text; if (dl) x.download = ""; else { x.target = "_blank"; x.rel = "noopener"; } return x; };
+  const btn = (text, fn) => { const x = document.createElement("button"); x.type = "button"; x.textContent = text; x.addEventListener("click", fn); return x; };
+  async function loadArchive() {
+    try {
+      const r = await fetch("/admin/api/archive");
+      if (!r.ok) return;
+      const d = await r.json();
+      $("arch-card").hidden = false;
+      $("arch-swh").replaceChildren(...d.swh.map((s) => li(`${s.repo.replace("https://github.com/", "")}: ${s.lastArchived ? "last archived " + s.lastArchived.slice(0, 10) : s.status ? "requested, " + s.status : "not asked yet"} · `, link(s.browse, "Software Heritage"))));
+      $("arch-oral").textContent = `${d.eligible.length} recording(s) ready to deposit, ${d.deposited} already deposited. Only recordings whose speaker agreed to the words naming PARADISEC are listed.`;
+      $("arch-pkg").hidden = !d.eligible.length;
+      $("arch-items").replaceChildren(...d.eligible.map((x) => li(`${x.item} · ${x.title} · ${x.choice} · `, ...x.files.map((f) => link("/admin/api/archive/audio/" + f.path, f.name, true)), " ", btn("Mark as deposited", async () => {
+        const item = prompt("The archive's item id for " + x.item, x.item);
+        if (!item) return;
+        const r2 = await post("/admin/api/archive/deposit", { id: x.id, item });
+        if (!r2.ok) alert("Could not mark it: " + ((await r2.json().catch(() => ({}))).error || r2.status));
+        loadArchive();
+      }))));
+      $("arch-takedowns").replaceChildren(...(d.takedowns.length ? d.takedowns.map((t) => li(`Tell PARADISEC to remove ${t.item || "recording " + t.id} (withdrawn ${when(t.neededAt)}) `, btn("Done", async () => { await post("/admin/api/archive/takedown", { id: t.id }); loadArchive(); }))) : [li("None.")]));
+    } catch {}
+  }
+  $("arch-wf").addEventListener("click", async (e) => {
+    const b = e.currentTarget, out = $("arch-wf-out"); b.disabled = true; out.textContent = "Working…";
+    try {
+      const j = await (await post("/admin/api/archive/workflow")).json();
+      if (j.ok) { out.textContent = "Done. The workflow file is in the dataset repo."; $("arch-wf-manual").hidden = true; }
+      else { out.textContent = "GitHub refused it."; $("arch-wf-yaml").value = j.yaml; if (/^https:\/\/github\.com\//.test(j.url)) $("arch-wf-link").href = j.url; $("arch-wf-manual").hidden = false; }
+    } catch { out.textContent = "Failed: network error"; }
+    b.disabled = false;
+  });
+  $("arch-wf-copy").addEventListener("click", () => { $("arch-wf-yaml").select(); navigator.clipboard && navigator.clipboard.writeText($("arch-wf-yaml").value); });
   $("consents-form").addEventListener("submit", (e) => { e.preventDefault(); loadConsents(); });
   (async () => {
     const me = await fetch("/admin/api/me");
@@ -137,7 +174,7 @@
     $("who").textContent = `${m.email}${m.superuser ? " · owner" : " · admin"}`;
     $("dash").hidden = false;
     showAI(await (await fetch("/admin/api/ai")).json());
-    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); loadSnapshot(); }
+    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); loadSnapshot(); loadArchive(); }
   })();
   $("export-run").addEventListener("click", async (e) => {
     const btn = e.currentTarget, out = $("export-out");

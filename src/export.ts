@@ -3,6 +3,7 @@ import { audioPath, bytesToBase64, manifestText, PUBLISHED_CLIPS, type Clip } fr
 import { runBackup, runWikiBackup } from "./backup";
 import { exportCollections } from "./collections";
 import { runDigest } from "./digest";
+import { runSwh } from "./archives";
 import { exportOral } from "./oral";
 import { exportEntities } from "./kbentity";
 import { syncDictionarySources } from "./kbsite";
@@ -328,6 +329,7 @@ export async function runNightly(env: Env, fetcher: typeof fetch, now = Date.now
   await logged(env, "wiki_backup", () => runWikiBackup(env, Date.now()));
   await logged(env, "wiki_dictionary", () => syncDictionarySources(env, Date.now()));
   await logged(env, "visitors", () => runVisitorRollup(env, Date.now()));
+  await logged(env, "swh", () => runSwh(env, fetcher, now));
   // 1 January UTC: prepare the year's DRAFT release (never published here). No row on other days.
   await logged(env, "snapshot", async () => {
     if (new Date(now).getUTCMonth() !== 0 || new Date(now).getUTCDate() !== 1) return null;

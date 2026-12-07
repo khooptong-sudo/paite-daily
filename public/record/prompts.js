@@ -1,5 +1,5 @@
 // The words on the recording page, in ONE place. The owner edits this file to correct the Paite.
-// Every Paite line here is a DRAFT. Each line has the English under it on the page.
+// Every Paite line here is a DRAFT. The Paite for the open and archive choices (PARADISEC wording, 7 Dec 2026) is still to be added by the owner. Each line has the English under it on the page.
 
 // Question prompts: the big buttons. Tapping one adds a time mark with this label.
 export const PROMPTS = [
@@ -18,9 +18,9 @@ export const PROMPTS = [
 // The three consent choices. `en` must match TERMS.oralOpen / oralWiki / oralArchive in src/consent.ts
 // (test/oral.test.ts checks it). The interviewer reads the chosen words aloud at the start of the recording.
 export const CHOICES = [
-  { value: "open", pck: "Hiai thu tangtawn te'n ngaihtheih dingin leh datasets ah CC BY 4.0 in zangtheih dingin ka phal.", en: "I agree this recording may be heard by anyone on Paite Daily and the Paite Wiki, and its details, time marks and transcript shared in the open dataset under CC BY 4.0." },
+  { value: "open", pck: "", en: "I agree this recording may be heard by anyone on Paite Daily and the Paite Wiki, and its details, time marks and transcript shared in the open dataset under CC BY 4.0. A copy is also kept at PARADISEC, a language archive, where anyone may listen." },
   { value: "wiki", pck: "Hiai thu Paite Wiki ah bek ngaihtheih dingin ka phal. Datasets ah koih ding hi lo.", en: "I agree this recording may be heard on the Paite Wiki only. It is not put in any dataset." },
-  { value: "archive", pck: "Hiai thu archive ah bek kep dingin ka phal. Tangtawn ding hi lo.", en: "I agree this recording is kept in the archive only. It is not public." },
+  { value: "archive", pck: "", en: "I agree this recording is kept in the Paite Daily archive and at PARADISEC, a language archive, closed to the public." },
 ];
 
 // Said by the interviewer to the elder before the recording starts, and heard at 0:00.

@@ -1,4 +1,4 @@
-import { activeReviewers } from "./access";
+import { activeReviewers, isOwner } from "./access";
 import type { Me } from "./own";
 import { NOT_OWN_SENTENCE } from "./reviewdb";
 import type { Env } from "./types";
@@ -23,19 +23,27 @@ export async function runDigest(env: Env): Promise<{ sent: number } | null> {
   if (!env.ALERT_EMAIL) return null;
   const { answers, sentences } = await waitingCounts(env.DB);
   const words = (await env.DB.prepare("SELECT count(*) AS n FROM word_submissions WHERE status = 'pending'").first<{ n: number }>())?.n ?? 0;
-  if (answers === 0 && words === 0) return null;
+  // Oral recordings withdrawn after they went to a language archive: only the owner is told, until the owner presses Done in /admin.
+  const takedowns = (await env.DB.prepare("SELECT count(*) AS n FROM oral_deposits WHERE takedown_needed_at IS NOT NULL AND takedown_done_at IS NULL").first<{ n: number }>())?.n ?? 0;
+  if (answers === 0 && words === 0 && takedowns === 0) return null;
   const what = [answers && `${answers} answers`, words && `${words} new words`].filter(Boolean).join(" and ");
+  const owners = takedowns ? (env.OWNER_EMAIL ?? "").split(",").map((o) => o.trim().toLowerCase()).filter(Boolean) : [];
   const to = (await activeReviewers(env)).filter((r) => r.listed).map((r) => r.email);
+  for (const o of owners) if (!to.some((t) => t.toLowerCase() === o)) to.push(o);
   let sent = 0, failed = 0;
   for (const addr of to) {
+    const td = takedowns && isOwner(env, addr.toLowerCase()) ? `${takedowns} oral recording${takedowns > 1 ? "s" : ""} to take down at PARADISEC` : "";
+    const mine = [what, td].filter(Boolean).join(" and ");
+    if (!mine) continue;
     try {
       await env.ALERT_EMAIL.send({
         from: "alerts@alerts.lamkalabs.com",
         to: addr,
-        subject: `Paite Daily: ${what} waiting`,
-        text: `${what} waiting for review${answers ? `, on ${sentences} sentences` : ""}.
-
-https://paite.lamkalabs.com/review`,
+        subject: `Paite Daily: ${mine} waiting`,
+        text: [
+          what && `${what} waiting for review${answers ? `, on ${sentences} sentences` : ""}.\n\nhttps://paite.lamkalabs.com/review`,
+          td && `${td}. Tell PARADISEC to remove them, then press Done:\n\nhttps://paite.lamkalabs.com/admin/`,
+        ].filter(Boolean).join("\n\n"),
       });
       sent++;
     } catch (e) {

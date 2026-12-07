@@ -39,7 +39,7 @@ async function gitBlobSha(bytes: Uint8Array): Promise<string> {
 }
 const headers = (env: Env, raw = false) => ({ authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "user-agent": "paite-daily", "content-type": "application/json" });
 const api = (env: Env, p: string) => `https://api.github.com/repos/${env.CORPUS_REPO}${p}`;
-async function ghJson<T>(env: Env, fetcher: typeof fetch, p: string, init: RequestInit = {}): Promise<T> {
+export async function ghJson<T>(env: Env, fetcher: typeof fetch, p: string, init: RequestInit = {}): Promise<T> {
   const res = await fetcher(api(env, p), { ...init, headers: headers(env), signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`GitHub ${init.method ?? "GET"} ${p} ${res.status}`);
   return (await res.json()) as T;

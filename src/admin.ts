@@ -6,6 +6,7 @@ import { hashIp, mail } from "./apply";
 import { hex, ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
 import { handleWikiApi } from "./kbapi";
 import { recentErrors } from "./observability";
+import { archiveAudio, archiveState, installIaWorkflow, iaItem, markDeposited, oralPackage, takedownDone, zipStore } from "./archives";
 import { checkDataset, prepareSnapshot, snapshotState, zenodoLatest } from "./snapshot";
 import { json, type Deps, type Env } from "./types";
 
@@ -196,7 +197,8 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
     try {
       if (pathname === "/admin/api/snapshot" && req.method === "GET") {
         const last = await env.DB.prepare("SELECT ok, detail, created_at FROM job_runs WHERE job = 'snapshot' ORDER BY id DESC LIMIT 1").first();
-        return json({ ...(await snapshotState(env, f)), zenodo: await zenodoLatest(f), lastRun: last });
+        const state = await snapshotState(env, f);
+        return json({ ...state, zenodo: await zenodoLatest(f), lastRun: last, ia: state.latest ? await iaItem(f, state.latest.tag) : null });
       }
       if (pathname === "/admin/api/snapshot/check" && req.method === "POST") return json(await checkDataset(env, f));
       if (pathname === "/admin/api/snapshot/prepare" && req.method === "POST") {
@@ -207,6 +209,32 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
     } catch (e) {
       await env.DB.prepare("INSERT INTO job_runs (job, ok, detail) VALUES ('snapshot', 0, ?1)").bind(String(e)).run();
       return json({ error: "snapshot_failed", detail: String(e) }, 502);
+    }
+  }
+  // Archive deposits (plans/037): owner only. The site prepares things; the owner uploads to the language archive and marks it done.
+  if (pathname.startsWith("/admin/api/archive")) {
+    if (!owner) return json({ error: "owner_only" }, 403);
+    try {
+      if (pathname === "/admin/api/archive" && req.method === "GET") return json(await archiveState(env));
+      if (pathname === "/admin/api/archive/package" && req.method === "GET") {
+        const { count, files } = await oralPackage(env);
+        if (!count) return json({ error: "nothing_to_deposit" }, 404);
+        return new Response(zipStore(files), { headers: { "content-type": "application/zip", "content-disposition": 'attachment; filename="paradisec-package.zip"', "cache-control": "no-store" } });
+      }
+      const au = /^\/admin\/api\/archive\/audio\/(oral\/\d{1,10}\/\d{1,3}\.(?:webm|ogg|mp4))$/.exec(pathname);
+      if (au && req.method === "GET") return (await archiveAudio(req, env, au[1])) ?? json({ error: "not_found" }, 404);
+      if (pathname === "/admin/api/archive/workflow" && req.method === "POST") return json(await installIaWorkflow(env, deps.fetch ?? fetch));
+      if (pathname === "/admin/api/archive/deposit" && req.method === "POST") {
+        const item = str("item", 80);
+        if (!Number.isInteger(b.id) || !/^[\w.:/ -]{1,80}$/.test(item)) return json({ error: "bad_request" }, 400);
+        return (await markDeposited(env, b.id as number, item, now)) ? json({ ok: true }) : json({ error: "not_eligible" }, 409);
+      }
+      if (pathname === "/admin/api/archive/takedown" && req.method === "POST") {
+        if (!Number.isInteger(b.id)) return json({ error: "bad_request" }, 400);
+        return (await takedownDone(env, b.id as number, now)) ? json({ ok: true }) : json({ error: "not_found" }, 404);
+      }
+    } catch (e) {
+      return json({ error: "archive_failed", detail: String(e) }, 502);
     }
   }
   if (pathname === "/admin/api/consents" && req.method === "GET") {
