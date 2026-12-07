@@ -91,10 +91,32 @@ async function coverWebp(doc, spreads, printed = 1) {
   if (spreads) { out = document.createElement("canvas"); out.width = Math.round(c.width / 2); out.height = c.height; out.getContext("2d").drawImage(c, printed % 2 ? 0 : c.width - out.width, 0, out.width, out.height, 0, 0, out.width, out.height); }
   return await new Promise((r) => out.toBlob(r, "image/webp", 0.82));
 }
+/** A cover picture the reviewer chose (JPEG, PNG, WebP…), made into a 480-pixel-wide WebP under 1 MB as the server wants. */
+async function imageWebp(f) {
+  const img = await createImageBitmap(f);
+  const w = Math.min(480, img.width), h = Math.round(img.height * (w / img.width));
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+  g.drawImage(img, 0, 0, w, h);
+  img.close();
+  let blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.82));
+  if (blob && blob.size > 900 * 1024) blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.6));
+  return blob && blob.type === "image/webp" ? blob : null;
+}
 
 function panel() {
   const box = el("section", { class: "card bookup", "aria-labelledby": "bookup-h" });
   const file = el("input", { type: "file", accept: "application/pdf,.pdf", "aria-label": "Book PDF" });
+  const coverFile = el("input", { type: "file", accept: "image/*", "aria-label": "Cover picture" });
+  const coverPreview = el("img", { class: "bookup-cover", alt: "", hidden: true });
+  coverFile.addEventListener("change", () => {
+    const f = coverFile.files && coverFile.files[0];
+    if (coverPreview.src) URL.revokeObjectURL(coverPreview.src);
+    coverPreview.hidden = !f;
+    if (f) coverPreview.src = URL.createObjectURL(f); else coverPreview.removeAttribute("src");
+  });
   const title = el("input", { maxlength: "200", "aria-label": "Title" });
   const author = el("input", { maxlength: "120", "aria-label": "Author" });
   const year = el("input", { maxlength: "20", "aria-label": "Year" });
@@ -149,7 +171,19 @@ function panel() {
     }
     const fin = await api("/finish", { id, parts });
     if (!fin.ok) { status.textContent = `Upload could not finish: ${say(fin)}`; return; }
-    try { const cover = await coverWebp(doc, probe.spreads); if (cover) await api(`/cover?id=${id}`, undefined, cover); } catch { /* the shelf shows the title instead */ }
+    // The chosen cover picture if there is one, otherwise the PDF's first printed page.
+    let coverNote = "";
+    const chosen = coverFile.files && coverFile.files[0];
+    if (chosen) {
+      try {
+        const pic = await imageWebp(chosen);
+        const cr = pic ? await api(`/cover?id=${id}`, undefined, pic) : { ok: false, data: {} };
+        if (!cr.ok) coverNote = "The cover picture could not be saved; the PDF's first page is used. Use Upload cover in Books Added to try again.";
+        else coverNote = "ok";
+      } catch { coverNote = "The cover picture could not be read; the PDF's first page is used."; }
+    }
+    if (coverNote !== "ok") { try { const cover = await coverWebp(doc, probe.spreads); if (cover) await api(`/cover?id=${id}`, undefined, cover); } catch { /* the shelf shows the title instead */ } }
+    if (coverNote && coverNote !== "ok") window.alert(coverNote);
     // The reader shows these pictures, so a page opens at once instead of being drawn from the PDF.
     if (readable.checked) await makePictures(id, doc, status, null);
     // A scanned book's upload is done here: its own bar is full, and the AI reading below has a bar of its own.
@@ -166,6 +200,7 @@ function panel() {
   box.append(el("h2", { id: "bookup-h", text: "Add a Book (PDF)" }),
     el("p", { class: "meta", text: "A book the author shared with us. Its text becomes a wiki source that a second reviewer approves; if the author agreed, people can then read the real pages at Laibu (/books)." }),
     lab("PDF file", file), facts,
+    lab("Cover picture (optional: if left empty, the PDF's first page is the cover)", coverFile), coverPreview,
     el("div", { class: "row" }, lab("Title", title), lab("Author", author)),
     el("div", { class: "row" }, lab("Year", year), lab("Language", lang)),
     lab("How did the author agree?", how),
@@ -330,7 +365,22 @@ function card(b) {
       if (res.ok) { b.downloadable = on ? 1 : 0; dlBtn.textContent = on ? "Turn off download" : "Allow download"; showDl(); } else window.alert(say(res));
       dlBtn.disabled = false;
     });
-    actions.append(coverBtn, dlBtn);
+    // Or a cover picture from the computer or phone (a photo or scan of the real cover).
+    const pick = el("input", { type: "file", accept: "image/*", hidden: true });
+    const upBtn = btn("Upload cover", () => pick.click());
+    pick.addEventListener("change", async () => {
+      const f = pick.files && pick.files[0];
+      if (!f) return;
+      upBtn.disabled = true; upBtn.textContent = "Saving…";
+      try {
+        const c = await imageWebp(f);
+        const res = c ? await api(`/cover?id=${b.id}`, undefined, c) : { ok: false, data: {} };
+        if (res.ok) { cover.replaceChildren(el("img", { src: `/books/${b.slug}/cover?t=${Date.now()}`, alt: "" })); upBtn.textContent = "Upload cover"; }
+        else upBtn.textContent = "Could not save";
+      } catch { upBtn.textContent = "Could not read"; }
+      upBtn.disabled = false; pick.value = "";
+    });
+    actions.append(coverBtn, upBtn, pick, dlBtn);
     if (b.scanned && b.pagesDone < b.pages && (b.sourceStatus === "pending" || b.sourceStatus === "approved")) {
       const ai = btn("Continue AI reading", () => { ai.remove(); aiReader(body, b.id, null, b.slug); });
       actions.append(ai);
