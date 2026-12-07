@@ -280,14 +280,6 @@ ${dtop("")}
 <input id="q" type="search" placeholder="Search" aria-label="Search">
 ${rail}${body}
 <a class="cta" href="/"><span>Paite Daily<small data-s="addSentence">Add a Sentence</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
-<a class="pan" href="/paite-daily.apk" download>
-<span><b data-s="getApp">Get the Android app</b><small data-s="getAppNote">Download the APK file.</small></span>
-<span class="go" aria-hidden="true">&darr;</span>
-</a>
-<button type="button" class="pan" id="install-app" hidden>
-<span><b data-s="installApp">Install on this device</b><small data-s="installAppNote">Add Paite Daily to your home screen. No download.</small></span>
-<span class="go" aria-hidden="true">&darr;</span>
-</button>
 <p class="licence">Words that mean the same or the opposite: <a href="/same-opposite">Same &amp; Opposite</a>.</p>
 <p class="licence">Paite words for your phone keyboard, most used first, from verified sentences: <a href="/paite-gboard.zip" download>Gboard</a> (Settings, Dictionary, Personal dictionary, Import), <a href="/paite-wordlist.xml" download>AnySoftKeyboard</a>, or a <a href="/words.tsv" download>plain list</a>.</p>
 ${FOOTER}

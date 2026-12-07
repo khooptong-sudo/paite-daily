@@ -167,11 +167,11 @@ export function renderPage(d: Contributors, css = '<link rel="stylesheet" href="
     return `<ol class="podium">${podium}</ol>${rest ? `<ol class="rows" start="4">${rest}</ol>` : ""}${folded}`;
   };
   const reviewers = (xs: Row[]) => xs.length
-    ? `<h3 data-s="reviewers">Reviewers</h3><ol class="rows">${xs.map((x, i) => `<li style="--i:${i}">${SEAL}<span class="nm">${esc(x.name)}</span></li>`).join("")}</ol>`
+    ? `<h3 data-s="reviewers">Reviewers</h3><ul class="revs">${xs.map((x) => `<li>${SEAL}<span class="nm">${esc(x.name)}</span></li>`).join("")}</ul>`
     : "";
   const view = (k: "thisWeek" | "allTime") => `<section class="view" data-view="${k}" aria-labelledby="h-${k}"><h2 id="h-${k}" data-s="${k}">${k === "thisWeek" ? "This Week" : "All Time"}</h2>${contributors(d[k].contributors, k === "thisWeek" ? "emptyWeek" : "emptyAll")}${reviewers(d[k].reviewers)}</section>`;
   const wall = names.length
-    ? `<section class="wall-sec" id="wall" aria-labelledby="h-wall"><p class="wk">Kipahthu Aw &middot; With Thanks</p><h2 id="h-wall">The People Who Wove This</h2><p class="ws"><b>${names.length}</b> ${names.length === 1 ? "person has" : "people have"} given their Paite to this site. Every name, A&nbsp;to&nbsp;Z.</p><p class="wall">${names.map((n) => `<span>${esc(n)}</span>`).join(" ")}</p></section>`
+    ? `<section class="wall-sec" id="wall" aria-labelledby="h-wall"><p class="wk">Kipaklua Aw &middot; With Thanks</p><h2 id="h-wall">The People Who Wove This</h2><p class="ws"><b>${names.length}</b> ${names.length === 1 ? "person has" : "people have"} given their Paite to this site. Every name, A&nbsp;to&nbsp;Z.</p><p class="wall">${names.map((n) => `<span>${esc(n)}</span>`).join(" ")}</p></section>`
     : "";
   const start = d.thisWeek.contributors.length ? "thisWeek" : "allTime";
   // Kept whole so the invitation can come back with one flag, but not shown for now.
@@ -227,14 +227,6 @@ ${view("thisWeek")}
 ${view("allTime")}
 ${wall}
 <a class="cta glass-btn" id="invite" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(INVITE_EN + " https://paite.lamkalabs.com/?via=wa")}"><span data-s="invite">Send to a friend</span><span class="go" aria-hidden="true">&rarr;</span></a>
-<a class="pan" href="/paite-daily.apk" download>
-<span><b data-s="getApp">Get the Android app</b><small data-s="getAppNote">Download the APK file.</small></span>
-<span class="go" aria-hidden="true">&darr;</span>
-</a>
-<button type="button" class="pan" id="install-app" hidden>
-<span><b data-s="installApp">Install on this device</b><small data-s="installAppNote">Add Paite Daily to your home screen. No download.</small></span>
-<span class="go" aria-hidden="true">&darr;</span>
-</button>
 ${APPLY_OPEN ? applyCard : ""}
 ${FOOTER}
 </main>
