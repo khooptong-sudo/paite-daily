@@ -5,7 +5,7 @@ import reviewHtml from "../public/review/wiki.html?raw";
 import adminHtml from "../public/admin/wiki.html?raw";
 import { createApp } from "../src/index";
 import { sha256Hex } from "../src/kb";
-import { ART, checkBlocks, draftArticle, getArticle, listArticles, saveArticle, setStatus, slugify } from "../src/kbarticle";
+import { ART, checkBlocks, draftArticle, getArticle, listArticles, saveArticle, setStatus, signArticle, slugify } from "../src/kbarticle";
 import { buildLexicon } from "../src/kbask";
 import { syncSiteSources } from "../src/kbsite";
 import { call, fakeDeps, NOW } from "./helpers";
@@ -42,9 +42,14 @@ async function drafted(title = TITLE, who = WHO) {
 async function published(title = TITLE) {
   const d = await drafted(title);
   await setStatus(env, d.id, "submit", { ...WHO, owner: false }, NOW);
+  await sign(d.id);
   expect(await setStatus(env, d.id, "publish", { email: "rev@example.org", owner: false }, NOW)).toEqual({ ok: true });
   return d;
 }
+const sign = async (id: number, email = "rev@example.org") => {
+  const revId = (await env.WIKI.prepare("SELECT rev_id FROM kb_articles WHERE id = ?1").bind(id).first<{ rev_id: number }>())!.rev_id;
+  expect(await signArticle(env, { id, revId }, { email }, NOW)).toEqual({ ok: true });
+};
 const page = (path: string, e: any = env) => createApp(fakeDeps())(new Request(`https://paite.lamkalabs.com${path}`), e);
 
 describe("articles", () => {
@@ -148,11 +153,13 @@ describe("articles", () => {
     await saveArticle(env, { id, blocks: a!.blocks, note: null }, { email: "editor@example.org" }, NOW);
     await setStatus(env, id, "submit", me("editor@example.org"), NOW);
     expect(await setStatus(env, id, "publish", me("editor@example.org"), NOW)).toMatchObject({ error: "own_submission" });
+    await sign(id, "third@example.org");
     expect(await setStatus(env, id, "publish", me("third@example.org"), NOW)).toEqual({ ok: true });
     // The owner may publish their own work.
     const mine = await draftArticle(keyed, model(blocksFor(await chunkOf(SAY))), { title: "Owner article", topic: TOPIC }, { email: "owner@example.org" }, NOW);
     const oid = (mine as { id: number }).id;
     await setStatus(env, oid, "submit", me("owner@example.org", true), NOW);
+    await sign(oid, "owner@example.org");
     expect(await setStatus(env, oid, "publish", me("owner@example.org", true), NOW)).toEqual({ ok: true });
     expect(await setStatus(env, oid, "publish", me("x@example.org"), NOW)).toEqual({ error: "wrong_status" });
   });

@@ -1,4 +1,6 @@
+import { publicReviewerNames } from "./access";
 import { aiConfig, askJSON } from "./ai";
+import { CC_BY, recordConsent, withdrawConsent } from "./consent";
 import { verifiedPairs } from "./chat";
 import { esc } from "./contributors";
 import { FOOTER } from "./footer";
@@ -125,16 +127,68 @@ async function sourcesFor(env: Env, cited: [number, string][]): Promise<CitedSrc
   return cited.map(([c]) => byId.get(c)).filter((x): x is CitedSrc => !!x);
 }
 
-export async function getArticle(env: Env, id: number): Promise<(ArticleRow & { blocks: Block[]; sources: CitedSrc[]; revs: { id: number; author: string; note: string | null; at: number }[] }) | null> {
+export async function getArticle(env: Env, id: number): Promise<(ArticleRow & { blocks: Block[]; sources: CitedSrc[]; revs: { id: number; author: string; note: string | null; at: number }[]; signs: Sign[] }) | null> {
   const a = await env.WIKI.prepare("SELECT * FROM kb_articles WHERE id = ?1").bind(id).first<Raw>();
   if (!a) return null;
   const rev = await currentRev(env, a);
   const cited: [number, string][] = rev ? JSON.parse(rev.cited) : [];
   const revs = await env.WIKI.prepare("SELECT id, author, note, created_at AS at FROM kb_article_revs WHERE article_id = ?1 ORDER BY id DESC").bind(id).all<{ id: number; author: string; note: string | null; at: number }>();
-  return { ...(await row(env, a, rev)), blocks: rev ? JSON.parse(rev.body) : [], sources: await sourcesFor(env, cited), revs: revs.results };
+  return { ...(await row(env, a, rev)), blocks: rev ? JSON.parse(rev.body) : [], sources: await sourcesFor(env, cited), revs: revs.results, signs: (await env.WIKI.prepare("SELECT id, rev_id AS revId, email, name, role, signed_at AS at FROM kb_article_signs WHERE article_id = ?1 AND removed_at IS NULL ORDER BY id").bind(id).all<Sign>()).results };
 }
 
 type Fail = { error: string; reason?: string };
+
+// The words a signer agrees to. One constant, so a Paite version can be added later.
+export const SIGN_STATEMENT = "I wrote or checked every sentence of this version against its sources, and I stand behind it under my name.";
+export type Sign = { id: number; revId: number; email: string; name: string; role: "author" | "checker"; at: number };
+
+/** A reviewer signs the current version. Role: author if they saved any revision of this article, else checker. */
+export async function signArticle(env: Env, b: { id: unknown; revId: unknown }, who: { email: string }, now: number): Promise<{ ok: true } | Fail> {
+  if (!isId(b.id) || !isId(b.revId)) return { error: "bad_request" };
+  const email = who.email.trim().toLowerCase();
+  if (!email || email.startsWith("ai:")) return { error: "forbidden" };
+  const a = await env.WIKI.prepare("SELECT * FROM kb_articles WHERE id = ?1").bind(b.id).first<Raw>();
+  if (!a) return { error: "not_found" };
+  if (a.status !== "draft" && a.status !== "pending") return { error: "wrong_status" };
+  if (a.rev_id !== b.revId) return { error: "stale" };
+  if (await env.WIKI.prepare("SELECT 1 AS x FROM kb_article_signs WHERE rev_id = ?1 AND email = ?2 AND removed_at IS NULL").bind(b.revId, email).first()) return { ok: true };
+  const wrote = await env.WIKI.prepare("SELECT 1 AS x FROM kb_article_revs WHERE article_id = ?1 AND lower(author) = ?2").bind(a.id, email).first();
+  const name = (await publicReviewerNames(env))(email) ?? "a reviewer";
+  const r = await env.WIKI.prepare("INSERT INTO kb_article_signs (article_id, rev_id, email, name, role, statement, signed_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id")
+    .bind(a.id, b.revId, email, name, wrote ? "author" : "checker", SIGN_STATEMENT, now).first<{ id: number }>();
+  await recordConsent(env, { kind: "article_sign", itemId: r!.id, who: email, whoName: name, licence: CC_BY, terms: SIGN_STATEMENT, method: "checkbox", at: now }).run();
+  return { ok: true };
+}
+
+/** The signer takes their name off a version, until it is published. */
+export async function unsignArticle(env: Env, b: { id: unknown; revId: unknown }, who: { email: string }, now: number): Promise<{ ok: true } | Fail> {
+  if (!isId(b.id) || !isId(b.revId)) return { error: "bad_request" };
+  const a = await env.WIKI.prepare("SELECT * FROM kb_articles WHERE id = ?1").bind(b.id).first<Raw>();
+  if (!a) return { error: "not_found" };
+  if (a.status === "published") return { error: "wrong_status" };
+  const s = await env.WIKI.prepare("UPDATE kb_article_signs SET removed_at = ?3 WHERE article_id = ?1 AND rev_id = ?2 AND email = ?4 AND removed_at IS NULL RETURNING id")
+    .bind(a.id, b.revId, now, who.email.trim().toLowerCase()).first<{ id: number }>();
+  if (!s) return { error: "not_found" };
+  await withdrawConsent(env, "article_sign", s.id, "unsigned", now).run();
+  return { ok: true };
+}
+
+type Signer = { name: string; role: string; slug: string | null };
+/** Live signers of the given versions, in signing order, with the writer-profile slug when the email has a writer account. */
+async function signersOf(env: Env, revIds: number[]): Promise<Map<number, Signer[]>> {
+  const out = new Map<number, Signer[]>();
+  if (!revIds.length) return out;
+  const { results } = await env.WIKI.prepare(`SELECT rev_id, email, name, role FROM kb_article_signs WHERE removed_at IS NULL AND rev_id IN (${marks(revIds)}) ORDER BY id`).bind(...revIds).all<{ rev_id: number; email: string; name: string; role: string }>();
+  const slugs = new Map<string, string>();
+  const emails = [...new Set(results.map((r) => r.email))];
+  if (emails.length) {
+    const { results: ws } = await env.DB.prepare(`SELECT email, slug FROM writers WHERE blocked_at IS NULL AND email IN (${marks(emails)})`).bind(...emails).all<{ email: string; slug: string }>();
+    for (const w of ws) slugs.set(w.email.toLowerCase(), w.slug);
+  }
+  for (const r of results) out.set(r.rev_id, [...(out.get(r.rev_id) ?? []), { name: r.name, role: r.role, slug: slugs.get(r.email) ?? null }]);
+  return out;
+}
+const signerLink = (s: Signer) => s.slug ? `<a href="/writings/by/${esc(s.slug)}">${esc(s.name)}</a>` : esc(s.name);
 
 export async function draftArticle(env: Env, fetcher: typeof fetch, b: { title: unknown; topic: unknown }, who: { email: string }, now: number): Promise<{ id: number } | Fail> {
   const title = typeof b.title === "string" ? b.title.trim() : "";
@@ -207,6 +261,7 @@ export async function setStatus(env: Env, id: unknown, action: "submit" | "publi
       return { error: "own_submission", message: "You wrote or last edited this article. Another reviewer must publish it." };
     }
     if (!rev || !(await citedValid(env, JSON.parse(rev.cited)))) return { error: "stale" };
+    if (!(await env.WIKI.prepare("SELECT 1 AS x FROM kb_article_signs WHERE rev_id = ?1 AND removed_at IS NULL").bind(rev.id).first())) return { error: "unsigned", message: "Someone must sign this version before it is published." };
     sql = "UPDATE kb_articles SET status = 'published', published_by = ?3, published_at = ?2, updated_at = ?2 WHERE id = ?1";
     args = [id, now, who.email];
   } else {
@@ -299,14 +354,16 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const longDate = (t: number) => { const d = new Date(t); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; };
 const bibEsc = (s: string) => s.replace(/[{}\\&%$#_]/g, (c) => "\\" + c);
 
-function citeBox(art: { id: number; title: string }, revId: number, publishedAt: number, now: number): string {
+function citeBox(art: { id: number; title: string }, revId: number, publishedAt: number, now: number, authors: string[]): string {
   const id = pwId("A", art.id);
   const v = `${SITE}/wiki/v/${revId}`;
   const title = plainMarks(art.title);
   const pub = new Date(publishedAt);
-  const apa = `Paite Wiki contributors. (${pub.getUTCFullYear()}, ${MONTHS[pub.getUTCMonth()]} ${pub.getUTCDate()}). ${title}. Paite Wiki. Retrieved ${longDate(now)}, from ${v}`;
-  const chi = `Paite Wiki contributors. "${title}." Paite Wiki. Published ${longDate(publishedAt)}. Accessed ${longDate(now)}. ${v}.`;
-  const bib = `@misc{paitewiki-a${id.slice(5)}-v${revId}, author = {{Paite Wiki contributors}}, title = {${bibEsc(title)}}, howpublished = {Paite Wiki}, year = {${pub.getUTCFullYear()}}, month = {${MONTHS[pub.getUTCMonth()].slice(0, 3).toLowerCase()}}, note = {${id}, version ${revId}. Accessed ${new Date(now).toISOString().slice(0, 10)}}, url = {${v}}}`;
+  const who = authors.length ? authors.join(", ") : "Paite Wiki contributors";
+  const dot = (t: string) => t.endsWith(".") ? t : t + ".";
+  const apa = `${dot(who)} (${pub.getUTCFullYear()}, ${MONTHS[pub.getUTCMonth()]} ${pub.getUTCDate()}). ${title}. Paite Wiki. Retrieved ${longDate(now)}, from ${v}`;
+  const chi = `${dot(who)} "${title}." Paite Wiki. Published ${longDate(publishedAt)}. Accessed ${longDate(now)}. ${v}.`;
+  const bib = `@misc{paitewiki-a${id.slice(5)}-v${revId}, author = {${authors.length ? authors.map(bibEsc).join(" and ") : "{Paite Wiki contributors}"}}, title = {${bibEsc(title)}}, howpublished = {Paite Wiki}, year = {${pub.getUTCFullYear()}}, month = {${MONTHS[pub.getUTCMonth()].slice(0, 3).toLowerCase()}}, note = {${id}, version ${revId}. Accessed ${new Date(now).toISOString().slice(0, 10)}}, url = {${v}}}`;
   const pre = (label: string, t: string) => `<h3>${label}</h3><pre>${esc(t)}</pre><button type="button" class="copy">Copy</button>`;
   return `<details class="cite"><summary>Cite this page</summary>
 <dl><dt>Permanent ID</dt><dd>${id}</dd><dt>Permanent link</dt><dd><a href="/wiki/id/${id}">${SITE}/wiki/id/${id}</a></dd><dt>This version</dt><dd><a href="/wiki/v/${revId}">${v}</a></dd><dt>Published</dt><dd>${longDate(publishedAt)}</dd></dl>
@@ -320,9 +377,11 @@ ${pre("BibTeX", bib)}
 async function versionsBox(env: Env, articleId: number, currentId: number | null): Promise<string> {
   const { results } = await env.WIKI.prepare("SELECT id, published_at AS at FROM kb_article_revs WHERE article_id = ?1 AND published_at IS NOT NULL ORDER BY id DESC").bind(articleId).all<{ id: number; at: number }>();
   if (!results.length) return "";
+  const signers = await signersOf(env, results.map((r) => r.id));
+  const by = (id: number) => { const l = signers.get(id) ?? []; return l.length ? ` · signed by ${l.map(signerLink).join(", ")}` : ""; };
   return `<details class="cite"><summary>Versions</summary>
 <ul>
-${results.map((r) => `<li><a href="/wiki/v/${r.id}">${longDate(r.at)}</a>${r.id === currentId ? " (current)" : ""}</li>`).join("\n")}
+${results.map((r) => `<li><a href="/wiki/v/${r.id}">${longDate(r.at)}</a>${r.id === currentId ? " (current)" : ""}${by(r.id)}</li>`).join("\n")}
 </ul>
 </details>`;
 }
@@ -339,9 +398,12 @@ async function renderRev(env: Env, art: { id: number; slug: string; title: strin
     const t = safeUrl(s.url) ? `<a href="${esc(s.url)}"${s.url.startsWith("/") ? "" : ' rel="noopener"'}>${esc(s.title)}</a>` : esc(s.title);
     return `<li id="s-${i + 1}">${t}${s.locator ? ` · ${esc(s.locator)}` : ""} · <a href="/wiki/source/${pwId("S", s.source)}#p-${s.chunk}">passage ${pwId("P", s.chunk)}</a></li>`;
   }).join("\n");
+  const signers = (await signersOf(env, [rev.id])).get(rev.id) ?? [];
+  const line = (role: string, label: string) => { const l = signers.filter((x) => x.role === role); return l.length ? `<p class="byline">${label} ${l.map(signerLink).join(", ")}</p>` : ""; };
+  const byline = line("author", "By") + line("checker", "Checked by");
   const old = rev.id !== currentId;
   const banner = old ? `<p class="oldver">This is an older version of this page, published ${longDate(rev.publishedAt)}. <a href="/wiki/${esc(art.slug)}">See the current version</a>.</p>\n` : "";
-  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/wiki"><span aria-hidden="true">&larr;</span> Paite Wiki</a></div><p class="kicker">Paite Wiki</p><h1>${renderMarks(art.title, { block: false })}</h1></header>
+  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/wiki"><span aria-hidden="true">&larr;</span> Paite Wiki</a></div><p class="kicker">Paite Wiki</p><h1>${renderMarks(art.title, { block: false })}</h1>${byline}</header>
 <main class="gl wiki">
 ${banner}${blocks}
 ${sources.length ? `<h2>Sources</h2>
@@ -349,7 +411,7 @@ ${sources.length ? `<h2>Sources</h2>
 ${list}
 </ol>
 ` : ""}<p class="note">${sources.length ? "" : "Reviewed and Approved by Paite Wiki. "}This article is available under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>. <a href="/wiki/how">How the Paite Wiki works</a></p>
-${citeBox(art, rev.id, rev.publishedAt, now)}
+${citeBox(art, rev.id, rev.publishedAt, now, signers.filter((x) => x.role === "author").map((x) => x.name))}
 ${await versionsBox(env, art.id, currentId)}
 </main>`;
   const page = shell(`${art.title} · Paite Wiki`, `${art.title}: an article from the Paite Wiki.`, `${SITE}/wiki/${art.slug}`, body);

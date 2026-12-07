@@ -1,6 +1,6 @@
 import { publicReviewerNames } from "./access";
 import { addChunks, addSource, chunkText, decideSource, getSource, listSources, readChunks, readNewSource, sha256Hex, STATUSES, withdrawSource, type SourceStatus } from "./kb";
-import { draftArticle, getArticle, listArticles, saveArticle, setStatus } from "./kbarticle";
+import { draftArticle, getArticle, listArticles, saveArticle, setStatus, SIGN_STATEMENT, signArticle, unsignArticle } from "./kbarticle";
 import { dismissQuestion, listFlagged, listOpen } from "./kbask";
 import { syncSiteSources } from "./kbsite";
 import { addTests, autoTests, lastRuns, listTests, runReport, seedAttacks, setActive, startRun, stepRun } from "./kbtest";
@@ -15,7 +15,7 @@ const FILE_TYPES = new Set([
 ]);
 const OWN_MESSAGE = "This is your own submission. Another reviewer will check it.";
 const STATUS_OF: Record<string, number> = { not_found: 404, not_pending: 409, own_submission: 409, no_text: 409, already_withdrawn: 409, bad_request: 400 };
-const ART_STATUS: Record<string, number> = { bad_request: 400, limited: 429, no_passages: 409, no_ai: 503, draft_failed: 422, not_found: 404, not_editable: 409, check_failed: 422, wrong_status: 409, own_submission: 409, stale: 409 };
+const ART_STATUS: Record<string, number> = { bad_request: 400, limited: 429, no_passages: 409, no_ai: 503, draft_failed: 422, not_found: 404, not_editable: 409, check_failed: 422, wrong_status: 409, own_submission: 409, stale: 409, unsigned: 409, forbidden: 403 };
 function fail(error: string): Response {
   return json(error === "own_submission" ? { error, message: OWN_MESSAGE } : { error }, STATUS_OF[error] ?? 400);
 }
@@ -132,7 +132,7 @@ export async function handleWikiApi(
     const article = isId(id) ? await getArticle(env, id) : null;
     if (!article) return json({ error: "not_found" }, 404);
     const name = await publicReviewerNames(env);
-    return json({ article: { ...article, createdBy: name(article.createdBy), publishedBy: name(article.publishedBy), revs: article.revs.map((v) => ({ ...v, author: name(v.author) })) } });
+    return json({ article: { ...article, createdBy: name(article.createdBy), publishedBy: name(article.publishedBy), revs: article.revs.map((v) => ({ ...v, author: name(v.author) })), signStatement: SIGN_STATEMENT, signs: article.signs.map(({ email, ...s }) => ({ ...s, mine: email.toLowerCase() === who.email.toLowerCase() })) } });
   }
   if (sub === "/articles/draft" && method === "POST") {
     const r = await draftArticle(env, fetcher, { title: b.title, topic: b.topic }, who, now);
@@ -140,6 +140,10 @@ export async function handleWikiApi(
   }
   if (sub === "/articles/save" && method === "POST") {
     const r = await saveArticle(env, { id: b.id, blocks: b.blocks, note: b.note }, who, now);
+    return "ok" in r ? json({ ok: true }) : json(r, ART_STATUS[r.error] ?? 400);
+  }
+  if ((sub === "/articles/sign" || sub === "/articles/unsign") && method === "POST") {
+    const r = await (sub === "/articles/sign" ? signArticle : unsignArticle)(env, { id: b.id, revId: b.revId }, who, now);
     return "ok" in r ? json({ ok: true }) : json(r, ART_STATUS[r.error] ?? 400);
   }
   const act = /^\/articles\/(submit|publish|return|withdraw)$/.exec(sub);

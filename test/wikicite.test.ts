@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
 import { sha256Hex } from "../src/kb";
-import { draftArticle, saveArticle, setStatus } from "../src/kbarticle";
+import { draftArticle, saveArticle, setStatus, signArticle } from "../src/kbarticle";
 import { parsePwId, pwId } from "../src/pwid";
 import { hideContacts } from "../src/privacy";
 import { syncSiteSources } from "../src/kbsite";
@@ -23,11 +23,16 @@ async function seed() {
   const c = (await env.WIKI.prepare("SELECT c.id AS chunk, c.source_id AS src FROM kb_chunks c WHERE c.text LIKE ?1").bind(`%${SAY}%`).first<{ chunk: number; src: number }>())!;
   return c;
 }
+const sign = async (id: number) => {
+  const revId = (await env.WIKI.prepare("SELECT rev_id FROM kb_articles WHERE id = ?1").bind(id).first<{ rev_id: number }>())!.rev_id;
+  await signArticle(env, { id, revId }, REV, NOW);
+};
 const blocksFor = (chunk: number) => [{ type: "heading", text: "Overview" }, { type: "text", text: "Sharing brings strength.", cites: [chunk] }, { type: "quote", chunk, text: SAY }];
 async function published() {
   const { chunk, src } = await seed();
   const id = ((await draftArticle(keyed, model({ blocks: blocksFor(chunk) }), { title: "What brings strength", topic: "strength" }, WHO, NOW)) as { id: number }).id;
   await setStatus(env, id, "submit", { ...WHO, owner: false }, NOW);
+  await sign(id);
   await setStatus(env, id, "publish", REV, NOW);
   const rev = async () => (await env.WIKI.prepare("SELECT rev_id FROM kb_articles WHERE id = ?1").bind(id).first<{ rev_id: number }>())!.rev_id;
   return { id, chunk, src, rev };
@@ -83,6 +88,7 @@ describe("wiki citations and ids", () => {
     const draftRev = await rev();
     await setStatus(env, id, "submit", { ...WHO, owner: false }, NOW);
     expect((await page(`/wiki/v/${draftRev}`)).status).toBe(404);
+    await sign(id);
     await setStatus(env, id, "publish", REV, NOW + 86_400_000);
     const old = await page(`/wiki/v/${first}`);
     expect(old.status).toBe(200);

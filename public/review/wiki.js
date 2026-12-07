@@ -574,6 +574,7 @@
     const act = async (path, body, okText) => {
       clear(msg);
       // Unsaved edits are saved first, so a status change never throws them away.
+      if (dirty && path.endsWith("sign")) { note(msg, "Save your edits first, then sign the saved version."); return; }
       if (editable && dirty && path !== "/articles/save") {
         const s = await call("/articles/save", { id, blocks, note: noteBox.value.trim() || undefined });
         if (!s.ok) { note(msg, "Save first: " + (s.data.error === "check_failed" ? "the edit did not pass the checks (" + (s.data.reason || "unknown") + ")." : problem(s))); return; }
@@ -581,7 +582,7 @@
       const r2 = await call(path, body);
       if (r2.ok) { await loadArticles(); if (okText) { await openArticle(id); note(artView, okText, true); } else await openArticle(id); return; }
       const e = r2.data.error;
-      note(msg, e === "check_failed" ? "The edit did not pass the checks (" + (r2.data.reason || "unknown") + ")." : e === "stale" ? "A source this article cites has changed or been withdrawn." : problem(r2));
+      note(msg, e === "check_failed" ? "The edit did not pass the checks (" + (r2.data.reason || "unknown") + ")." : e === "stale" ? "A source this article cites has changed or been withdrawn, or the text changed. Reload and try again." : e === "unsigned" ? "Someone must sign this version before it is published." : problem(r2));
     };
     const btn = (text, fn, cls) => el("button", { class: cls || null, type: "button", text, on: { click: fn } });
     const actions = el("div", { class: "row" });
@@ -590,11 +591,30 @@
     }
     actions.append(btn("Preview", () => { clear(preview); preview.append(previewBlocks(blocks, a.sources)); }));
     if (a.status === "draft") actions.append(btn("Submit for review", () => act("/articles/submit", { id }, "Submitted. Another reviewer must publish it.")));
-    if (a.status === "pending") actions.append(btn("Publish", () => act("/articles/publish", { id }, "Published."), "go"), btn("Return to draft", () => act("/articles/return", { id })));
+    const curRev = a.revs.length ? a.revs[0].id : 0;
+    const here = (a.signs || []).filter((x) => x.revId === curRev);
+    const earlier = (a.signs || []).some((x) => x.revId !== curRev);
+    const mine = here.find((x) => x.mine);
+    if (a.status === "pending") {
+      const pub = btn("Publish", () => act("/articles/publish", { id }, "Published."), "go");
+      if (!here.length) { pub.disabled = true; pub.title = "Someone must sign this version first."; }
+      actions.append(pub, btn("Return to draft", () => act("/articles/return", { id })));
+    }
     if (a.status === "published") {
       actions.append(btn("Return to draft", () => act("/articles/return", { id })));
     }
     if (a.status !== "withdrawn") actions.append(btn("Withdraw", () => act("/articles/withdraw", { id }), "danger"));
+    // Signing: one signature covers one version; any change means signing again.
+    const signBox = el("div");
+    if (editable) {
+      signBox.append(el("p", { class: "eyebrow", text: "Sign this version" }), el("p", { text: a.signStatement || "" }));
+      if (!here.length && earlier) signBox.append(el("p", { class: "meta", text: "Changed since it was signed. Sign again." }));
+      signBox.append(el("p", { class: "meta", text: "If you saved a version of this article you sign as an author; otherwise as a checker. Save any edits first." }));
+      signBox.append(mine
+        ? btn("Remove my signature", () => act("/articles/unsign", { id, revId: curRev }))
+        : btn("I agree and sign", () => act("/articles/sign", { id, revId: curRev }, "Signed."), "go"));
+    }
+    if (here.length) signBox.append(el("p", { class: "meta", text: "Signed by: " + here.map((x) => x.name + " (" + (x.role === "author" ? "author" : "checker") + ")").join(", ") }));
     const revs = el("div");
     for (const v of a.revs) revs.append(el("p", { class: "meta", text: date(v.at) + " · " + v.author + (v.note ? " · " + v.note : "") }));
     // Native append() would print a skipped (null) piece as the text "null", so drop those first.
@@ -603,7 +623,7 @@
       el("p", { class: "meta" }, el("span", { class: "tag", text: STATUS_TEXT[a.status] || a.status }), a.stale ? el("span", { class: "tag", text: "sources changed" }) : null),
       rows,
       editable ? el("div", null, ...field("Note about this change (optional)", noteBox)) : null,
-      actions, msg,
+      actions, msg, signBox,
       a.status === "published" ? el("p", { class: "meta" }, el("a", { href: "/wiki/" + a.slug, text: "Open public page" }), " (works only after launch)") : null,
       preview,
       el("p", { class: "eyebrow", text: "Revisions" }), revs,
