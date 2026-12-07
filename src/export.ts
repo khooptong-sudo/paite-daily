@@ -3,6 +3,7 @@ import { audioPath, bytesToBase64, manifestText, PUBLISHED_CLIPS, type Clip } fr
 import { runBackup, runWikiBackup } from "./backup";
 import { exportCollections } from "./collections";
 import { runDigest } from "./digest";
+import { syncDictionarySources } from "./kbsite";
 import { runVisitorRollup } from "./visitors";
 import { getContributors, renderMarkdown } from "./contributors";
 import { glossaryJson, getGlossary, runGlossary } from "./glossary";
@@ -320,6 +321,7 @@ export async function runNightly(env: Env, fetcher: typeof fetch): Promise<void>
   await logged(env, "digest", () => runDigest(env));
   await logged(env, "backup", () => runBackup(env, Date.now()));
   await logged(env, "wiki_backup", () => runWikiBackup(env, Date.now()));
+  await logged(env, "wiki_dictionary", () => syncDictionarySources(env, Date.now()));
   await logged(env, "visitors", () => runVisitorRollup(env, Date.now()));
   await logged(env, "prune", async () => {
     const j = await env.DB.prepare("DELETE FROM job_runs WHERE created_at < datetime('now', '-90 days')").run();

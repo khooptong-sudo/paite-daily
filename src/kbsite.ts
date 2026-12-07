@@ -1,4 +1,6 @@
 import { verifiedPairs } from "./chat";
+import { allEntryKeys, entryByKey, slugOf } from "./dictionary";
+import { applyEdits, loadEdits } from "./dictionaryedits";
 import { getGlossary } from "./glossary";
 import { sha256Hex } from "./kb";
 import type { Env } from "./types";
@@ -44,23 +46,22 @@ export async function siteItems(env: Env): Promise<SiteItem[]> {
   return items;
 }
 
-/** Make the wiki's site sources match the site's data. Null when nothing changed. */
-export async function syncSiteSources(env: Env, now: number): Promise<{ added: number; changed: number; removed: number; total: number } | null> {
-  const wanted = await siteItems(env);
+type Synced = { added: number; changed: number; removed: number; total: number; left: number };
+type Rights = { rights: string; note: string | null };
+const OPEN: Rights = { rights: "open", note: null };
+const DICT_RIGHTS: Rights = { rights: "permission", note: "Paite English Dictionary app, used with its author's permission" };
+const DICT_PREFIX = "dict:";
+const DICT_CAP = 5000;
+
+/** Make the kb_sources of one family of site keys (dict: or everything else) match `wanted`. Null when nothing changed. */
+async function reconcile(env: Env, now: number, wanted: SiteItem[], dict: boolean, rights: Rights, complete: (have: { site_key: string }[]) => Promise<Record<string, boolean>>, cap = Infinity): Promise<Synced | null> {
   const hashes = await Promise.all(wanted.map((w) => sha256Hex(w.text)));
   const { results: have } = await env.WIKI.prepare(
-    "SELECT s.id, s.site_key, s.title, s.url, c.id AS chunk_id, c.sha256 FROM kb_sources s LEFT JOIN kb_chunks c ON c.source_id = s.id AND c.ordinal = 1 WHERE s.kind = 'site'",
-  ).all<{ id: number; site_key: string; title: string; url: string | null; chunk_id: number | null; sha256: string | null }>();
+    `SELECT s.id, s.site_key, s.title, s.url, c.id AS chunk_id, c.sha256 FROM kb_sources s LEFT JOIN kb_chunks c ON c.source_id = s.id AND c.ordinal = 1 WHERE s.kind = 'site' AND (substr(s.site_key, 1, 5) = 'dict:') = ?1`,
+  ).bind(dict ? 1 : 0).all<{ id: number; site_key: string; title: string; url: string | null; chunk_id: number | null; sha256: string | null }>();
   // A failed read must never wipe the index.
   if (wanted.length === 0 && have.length > 50) throw new Error("site sync: no site data read, refusing to empty the wiki");
-  // A category is only pruned when its read matches a fresh count; a short read must not delete what it did not read.
-  const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())?.n ?? -1;
-  const read = (prefix: string) => wanted.filter((w) => w.siteKey.startsWith(prefix)).length;
-  const complete: Record<string, boolean> = {
-    "proverb:": read("proverb:") === (await count("SELECT COUNT(*) AS n FROM proverbs WHERE status = 'live'")),
-    "glossary:": read("glossary:") === (await count("SELECT COUNT(*) AS n FROM glossary WHERE hidden = 0")),
-    "pair:": read("pair:") > 0 || !have.some((h) => h.site_key.startsWith("pair:")),
-  };
+  const done = await complete(have);
   const byKey = new Map(have.map((h) => [h.site_key, h]));
   const keys = new Set(wanted.map((w) => w.siteKey));
   // Each group keeps a source insert next to its chunk insert (the chunk finds the source by site_key).
@@ -70,13 +71,14 @@ export async function syncSiteSources(env: Env, now: number): Promise<{ added: n
     if (cur.length + size > BATCH) { groups.push(cur); cur = []; }
     cur.push(...st);
   };
-  let added = 0, changed = 0, removed = 0;
+  let added = 0, changed = 0, removed = 0, left = 0;
   wanted.forEach((w, i) => {
     const h = byKey.get(w.siteKey);
     if (!h) {
+      if (added >= cap) { left++; return; }
       added++;
       push(2,
-        env.WIKI.prepare("INSERT INTO kb_sources (kind, site_key, title, url, language, rights, exportable, trust, status, added_by, decided_by, decided_at, created_at, updated_at) VALUES ('site', ?1, ?2, ?3, 'mixed', 'open', 0, 1, 'approved', 'site', 'site', ?4, ?4, ?4)").bind(w.siteKey, w.title, w.url, now),
+        env.WIKI.prepare("INSERT INTO kb_sources (kind, site_key, title, url, language, rights, rights_note, exportable, trust, status, added_by, decided_by, decided_at, created_at, updated_at) VALUES ('site', ?1, ?2, ?3, 'mixed', ?5, ?6, 0, 1, 'approved', 'site', 'site', ?4, ?4, ?4)").bind(w.siteKey, w.title, w.url, now, rights.rights, rights.note),
         env.WIKI.prepare("INSERT INTO kb_chunks (source_id, ordinal, locator, text, sha256) VALUES ((SELECT id FROM kb_sources WHERE site_key = ?1), 1, NULL, ?2, ?3)").bind(w.siteKey, w.text, hashes[i]));
     } else if (h.sha256 !== hashes[i] || h.title !== w.title || h.url !== w.url) {
       changed++;
@@ -86,11 +88,59 @@ export async function syncSiteSources(env: Env, now: number): Promise<{ added: n
     }
   });
   for (const h of have) {
-    if (keys.has(h.site_key) || complete[h.site_key.slice(0, h.site_key.indexOf(":") + 1)] === false) continue;
+    if (keys.has(h.site_key) || done[h.site_key.slice(0, h.site_key.indexOf(":") + 1)] === false) continue;
     removed++;
     push(2, env.WIKI.prepare("DELETE FROM kb_chunks WHERE source_id = ?1").bind(h.id), env.WIKI.prepare("DELETE FROM kb_sources WHERE id = ?1").bind(h.id));
   }
   if (cur.length) groups.push(cur);
   for (const g of groups) await env.WIKI.batch(g);
-  return added + changed + removed === 0 ? null : { added, changed, removed, total: wanted.length };
+  return added + changed + removed === 0 ? null : { added, changed, removed, total: wanted.length, left };
+}
+
+/** Make the wiki's site sources match the site's data (the dictionary has its own nightly sync). Null when nothing changed. */
+export async function syncSiteSources(env: Env, now: number): Promise<{ added: number; changed: number; removed: number; total: number } | null> {
+  const wanted = await siteItems(env);
+  const r = await reconcile(env, now, wanted, false, OPEN, async (have) => {
+    // A category is only pruned when its read matches a fresh count; a short read must not delete what it did not read.
+    const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())?.n ?? -1;
+    const read = (prefix: string) => wanted.filter((w) => w.siteKey.startsWith(prefix)).length;
+    return {
+      "proverb:": read("proverb:") === (await count("SELECT COUNT(*) AS n FROM proverbs WHERE status = 'live'")),
+      "glossary:": read("glossary:") === (await count("SELECT COUNT(*) AS n FROM glossary WHERE hidden = 0")),
+      "pair:": read("pair:") > 0 || !have.some((h) => h.site_key.startsWith("pair:")),
+    };
+  });
+  if (!r) return null;
+  const { left: _left, ...out } = r;
+  return out;
+}
+
+/** One wiki item per dictionary headword (side + word), with reviewers' corrections laid over the bundled entry. */
+export async function dictionaryItems(env: Env, now = Date.now()): Promise<SiteItem[]> {
+  const edits = await loadEdits(env, now);
+  const words = applyEdits(allEntryKeys().map((k) => entryByKey(k)!), edits);
+  const items: SiteItem[] = [], seen = new Set<string>();
+  for (const w of words) {
+    const slug = slugOf(w.head), siteKey = `${DICT_PREFIX}${w.lang}:${slug}`;
+    if (!slug || seen.has(siteKey)) continue;
+    seen.add(siteKey);
+    const paite = w.lang === "pck";
+    items.push({
+      siteKey, title: `${clean(w.head)} — Paite–English Dictionary`, url: `/dictionary/${slug}`,
+      text: lines([
+        [paite ? "Paite word" : "English word", w.head],
+        ...w.senses.map((s): [string, string] => [paite ? "Meaning" : "In Paite", s.type ? `${clean(s.text)} (${clean(s.type)})` : s.text]),
+        ["Source", DICT_RIGHTS.note],
+      ]),
+    });
+  }
+  return items;
+}
+
+/** Nightly: the dictionary's wiki sources, at most `cap` new ones a run (`left` says how many wait). */
+export async function syncDictionarySources(env: Env, now: number, cap = DICT_CAP): Promise<Synced | null> {
+  const wanted = await dictionaryItems(env, now);
+  // The bundled list is fixed: a read far below its size is a failure, and must not prune.
+  const ok = wanted.length >= allEntryKeys().length * 0.9;
+  return reconcile(env, now, wanted, true, DICT_RIGHTS, async () => ({ [DICT_PREFIX]: ok }), cap);
 }
