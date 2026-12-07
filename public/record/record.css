@@ -1,0 +1,27 @@
+/* The recording page: big touch targets, used one-handed in a room with an elder. Colours come from /style.css. */
+body.rec main { max-width: 36rem; padding-inline: 16px; display: grid; gap: 14px; }
+body.rec [hidden] { display: none !important; }
+body.rec .en { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; font-family: inherit; }
+body.rec h1 .en, body.rec h2 .en { font-size: .9rem; }
+body.rec .meta { color: var(--muted); font-size: .88rem; margin: 0; }
+body.rec .back { color: var(--muted); font-size: .9rem; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+body.rec .status.err { color: var(--blue); }
+body.rec form, body.rec .card { display: grid; gap: 12px; }
+body.rec label { display: grid; gap: 4px; }
+body.rec input, body.rec select { min-height: 44px; font-size: 1rem; }
+body.rec fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+body.rec .check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; }
+body.rec input[type=checkbox], body.rec input[type=radio] { width: 22px; height: 22px; min-height: 0; flex: none; }
+body.rec .row { display: flex; gap: 10px; flex-wrap: wrap; }
+body.rec .row input { flex: 1; min-width: 0; }
+body.rec button, body.rec .btn { min-height: 52px; padding: 10px 18px; font-size: 1rem; }
+body.rec button.big { flex: 1; min-height: 60px; font-size: 1.1rem; }
+body.rec button.danger { color: var(--blue); }
+body.rec blockquote { margin: 0; padding: 8px 0 8px 12px; border-left: 3px solid var(--blue); display: grid; gap: 6px; font-size: 1.15rem; }
+body.rec .timer { font: 400 3.4rem/1.1 var(--display); font-variant-numeric: tabular-nums; margin: 0; text-align: center; }
+body.rec .prompts { display: grid; gap: 8px; }
+body.rec .prompts button { text-align: left; display: grid; gap: 2px; min-height: 64px; }
+body.rec .prompts button .en { font-size: .8rem; }
+body.rec .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+body.rec .list li { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { body.rec * { transition: none !important; animation: none !important; } }

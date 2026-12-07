@@ -8,6 +8,7 @@
     ["/review/proverbs", "Pau Upa"],
     ["/rules", "Spelling Danbu"],
     ["/review/audio", "Recordings"],
+    ["/review/oral", "Oral histories"],
     ["/review/wiki", "Paite Wiki"],
     ["/review/writings", "Laikung Pa'n"],
   ];

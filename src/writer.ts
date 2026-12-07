@@ -2,6 +2,7 @@ import { hashIp, mail } from "./apply";
 import { recordConsent, TERMS, withdrawConsent } from "./consent";
 import { ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, SESSION_MS, hex, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
 import { uploadImage } from "./images";
+import { handleOralWriter } from "./oral";
 import { readSession } from "./session";
 import { cleanText } from "./text";
 import { json, type Deps, type Env } from "./types";
@@ -107,7 +108,7 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
   const { pathname, origin, searchParams } = new URL(req.url);
   const sub = pathname.slice("/write/api".length);
   const from = req.headers.get("Origin");
-  if (req.method === "POST" && from !== null && from !== origin) return json({ error: "cross_site" }, 403);
+  if ((req.method === "POST" || req.method === "PUT") && from !== null && from !== origin) return json({ error: "cross_site" }, 403);
   let b: Record<string, unknown> = {};
   // The picture upload is raw bytes, read below; every other POST is JSON.
   if (req.method === "POST" && sub !== "/avatar" && sub !== "/img") { try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {} }
@@ -245,6 +246,8 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
     await removeAvatar(env, w.id, "Removed by the writer", now);
     return json({ ok: true });
   }
+  const oral = await handleOralWriter(req, env, w, sub, b, now);
+  if (oral) return oral;
   const r = await handleWriterPieces(env, deps, w, req.method, sub, searchParams, b);
   return r ?? json({ error: "not_found" }, 404);
 }

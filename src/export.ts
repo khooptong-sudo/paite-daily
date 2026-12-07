@@ -3,6 +3,7 @@ import { audioPath, bytesToBase64, manifestText, PUBLISHED_CLIPS, type Clip } fr
 import { runBackup, runWikiBackup } from "./backup";
 import { exportCollections } from "./collections";
 import { runDigest } from "./digest";
+import { exportOral } from "./oral";
 import { syncDictionarySources } from "./kbsite";
 import { runVisitorRollup } from "./visitors";
 import { getContributors, renderMarkdown } from "./contributors";
@@ -309,6 +310,7 @@ https://paite.lamkalabs.com/review`,
 export async function runNightly(env: Env, fetcher: typeof fetch): Promise<void> {
   await logged(env, "export", () => exportVerified(env, fetcher));
   await logged(env, "audio", () => exportRecordings(env, fetcher));
+  await logged(env, "oral", () => exportOral(env, fetcher));
   // wiki/ and books/: exportable sources only, rebuilt each night, committed only when a file changed
   await logged(env, "collections", () => exportCollections(env, fetcher));
   await logged(env, "retire_owner", () => retireOwnerTranslations(env, fetcher));

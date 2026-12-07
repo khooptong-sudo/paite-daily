@@ -12,7 +12,7 @@
     rate_limited: "Too many tries. Please wait a little and try again.",
     blocked: "This account cannot be used.",
   };
-  let me = null, pieces = [], tab = "draft";
+  let me = null, pieces = [], oral = [], tab = "draft";
 
   const el = (tag, props, ...kids) => {
     const n = document.createElement(tag);
@@ -149,7 +149,30 @@
     if (r.status === 401) { me = null; return viewAuth("in"); }
     if (!r.ok) return say(problem(r), true);
     pieces = Array.isArray(r.data) ? r.data : r.data.pieces || [];
+    const o = await call("oral");
+    oral = o.ok && Array.isArray(o.data.items) ? o.data.items : [];
     drawList();
+  }
+  const ORAL_STATUS = { uploading: "Sending", pending: "In Review", accepted: "Accepted", rejected: "Not Accepted", withdrawn: "Withdrawn" };
+  function oralCard() {
+    const list = el("ul", { class: "list" });
+    if (!oral.length) list.append(el("li", { class: "muted", text: "No recordings yet." }));
+    for (const o of oral) {
+      const meta = [when(o.recordedAt), o.status === "uploading" && o.expected ? o.have + " of " + o.expected + " parts sent" : null, o.note].filter(Boolean).join(" · ");
+      list.append(el("li", { class: "item" }, el("h3", { text: o.speaker + (o.village ? ", " + o.village : "") }),
+        el("div", null, el("span", { class: "tag", text: ORAL_STATUS[o.status] || o.status })), el("p", { class: "meta", text: meta }),
+        el("div", { class: "actions" },
+          o.url ? el("a", { class: "back", href: o.url, text: "Listen" }) : null,
+          o.status !== "withdrawn" ? el("button", { type: "button", class: "danger", text: "Withdraw", on: { click: async () => {
+            if (!confirm("Hide this recording? The elder's agreement is marked withdrawn. The audio stays in the archive copy.")) return;
+            const r = await call("oral/" + o.id + "/withdraw", {});
+            if (!r.ok) return say(problem(r), true);
+            viewList();
+          } } }) : null)));
+    }
+    return el("section", { class: "card" },
+      el("div", { class: "bar" }, el("h2", { text: "Oral Recordings" }), el("a", { class: "btn primary", href: "/record/", text: "Record an Elder" })),
+      el("p", { class: "meta", text: "Record an elder telling their story. A reviewer listens before anything is public." }), list);
   }
   function drawList() {
     const list = el("ul", { class: "list" });
@@ -174,7 +197,7 @@
     }));
     shell(el("section", { class: "card" },
       el("div", { class: "bar" }, el("h2", { text: "My Writing" }), el("button", { type: "button", class: "primary", text: "New Piece", on: { click: () => viewEditor(null) } })),
-      tabBar, list));
+      tabBar, list), oralCard());
   }
   async function openPiece(id) {
     const r = await call("piece?id=" + encodeURIComponent(id));

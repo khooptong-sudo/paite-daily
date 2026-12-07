@@ -11,6 +11,7 @@ import { hideContacts } from "./privacy";
 import { cleanText, isId } from "./text";
 import type { Env } from "./types";
 import { dtop } from "./dtop";
+import { parseTime } from "../public/record/oralcore.js";
 
 // Same rule as the ask flow: the model writes English only. Paite appears only as a quote that the
 // server found, character for character, in an approved passage; every text block cites its passages.
@@ -387,8 +388,8 @@ export async function resolvePwId(env: Env, kind: "A" | "S" | "P", n: number): P
 const RIGHTS: Record<string, string> = { open: "Open to share", permission: "Used with permission", "quote-only": "Short quotes only", "index-only": "Listed only" };
 
 export async function renderSourcePage(env: Env, id: number, p: string | null): Promise<string | null> {
-  const s = await env.WIKI.prepare("SELECT id, kind, title, author, publisher, year, url, language, rights FROM kb_sources WHERE id = ?1 AND status = 'approved'").bind(id)
-    .first<{ id: number; kind: string; title: string; author: string | null; publisher: string | null; year: string | null; url: string | null; language: string; rights: string }>();
+  const s = await env.WIKI.prepare("SELECT id, kind, title, author, publisher, year, url, language, rights, media FROM kb_sources WHERE id = ?1 AND status = 'approved'").bind(id)
+    .first<{ id: number; media: string | null; kind: string; title: string; author: string | null; publisher: string | null; year: string | null; url: string | null; language: string; rights: string }>();
   if (!s) return null;
   const { results: arts } = await env.WIKI.prepare("SELECT a.slug, a.title, r.cited FROM kb_articles a JOIN kb_article_revs r ON r.id = a.rev_id WHERE a.status = 'published'").all<{ slug: string; title: string; cited: string }>();
   const by = new Map<number, { slug: string; title: string }[]>();
@@ -407,7 +408,7 @@ export async function renderSourcePage(env: Env, id: number, p: string | null): 
   const showText = s.rights === "open" || s.rights === "permission";
   const li = rows.map((c) => {
     const cit = (by.get(c.id) ?? []).map((a) => `<a href="/wiki/${esc(a.slug)}">${renderMarks(a.title, { block: false })}</a>`).join(", ");
-    return `<li id="p-${c.id}">${c.locator ? `${esc(c.locator)} · ` : ""}${pwId("P", c.id)}${cit ? ` · cited in ${cit}` : ""}${showText ? `<blockquote>${renderMarks(hideContacts(c.text), { block: false })}</blockquote>` : ""}</li>`;
+    return `<li id="p-${c.id}">${c.locator ? `${s.media === "audio" && s.url && parseTime(c.locator) !== null ? `<a href="${esc(s.url)}#t=${parseTime(c.locator)}">${esc(c.locator)}</a>` : esc(c.locator)} · ` : ""}${pwId("P", c.id)}${cit ? ` · cited in ${cit}` : ""}${showText ? `<blockquote>${renderMarks(hideContacts(c.text), { block: false })}</blockquote>` : ""}</li>`;
   }).join("\n");
   const sid = pwId("S", s.id);
   const row = (k: string, v: string | null) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Record an Elder · Paite Daily</title>
+<meta name="theme-color" content="#f5f1e8">
+<link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/record/record.css">
+</head>
+<body class="blue rec">
+<main>
+  <header>
+    <h1>Record an Elder<span class="en">Upa thu la (draft Paite)</span></h1>
+    <a class="back" href="/write/">&larr; Back to Write</a>
+  </header>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section id="gate" class="card" hidden>
+    <p>Please sign in first. You need a Paite Daily writer account to record.<span class="en">Hong lut masa in. Writer account na neih ding ahi.</span></p>
+    <p><a class="btn primary" href="/write/">Sign in or create an account</a></p>
+  </section>
+
+  <section id="resume" class="card" hidden>
+    <h2>Not finished sending<span class="en">Hon sawn zoh lo</span></h2>
+    <p class="meta">These recordings are still on this phone. Keep this page open with a connection until every part is sent. Nothing is removed from the phone until the site has confirmed it.</p>
+    <ul id="resume-list" class="list"></ul>
+  </section>
+
+  <form id="form" class="card" hidden>
+    <h2>About the recording<span class="en">Hiai thu kawm</span></h2>
+    <label>Elder's name (optional)<span class="en">A min (na deih leh)</span><input id="speakerName" maxlength="80" autocomplete="off"></label>
+    <label>Clan<span class="en">Innkuan</span><input id="clan" maxlength="60" autocomplete="off"></label>
+    <label>Village<span class="en">Khua</span><input id="village" maxlength="80" autocomplete="off"></label>
+    <label>Born about (year)<span class="en">Kum</span><input id="birthYear" maxlength="20" inputmode="numeric" autocomplete="off"></label>
+    <label>Where it is recorded<span class="en">Mun</span><input id="place" maxlength="120" autocomplete="off"></label>
+    <label>Language<span class="en">Pau</span>
+      <select id="language"><option value="pck">Paite</option><option value="en">English</option><option value="mixed">Paite and English</option></select></label>
+    <fieldset><legend>What the elder agrees to<span class="en">Upa in a phalna</span></legend><div id="choices"></div></fieldset>
+    <fieldset><legend>Name<span class="en">Min</span></legend>
+      <label class="check"><input type="radio" name="name" value="show"><span id="name-show"></span></label>
+      <label class="check"><input type="radio" name="name" value="hide" checked><span id="name-hide"></span></label>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="agree"><span>I read the consent words to the elder and they agreed.<span class="en">Phalna thu hi Upa kiang ka sim in a pom hi.</span></span></label>
+    <button type="submit" class="primary big">Next: the consent words</button>
+  </form>
+
+  <section id="consent" class="card" hidden>
+    <h2>Read this aloud<span class="en">Hiai sim in</span></h2>
+    <p id="consent-intro" class="meta"></p>
+    <blockquote id="consent-words"></blockquote>
+    <p class="meta">Press Start, then read the words to the elder and let them answer. This agreement is the first thing in the recording (0:00).</p>
+    <div class="row"><button type="button" id="back" class="big">Back</button><button type="button" id="start" class="primary big">Start recording</button></div>
+  </section>
+
+  <section id="live" hidden>
+    <p id="timer" class="timer" aria-live="off">0:00</p>
+    <p id="state" class="meta"></p>
+    <div class="row"><button type="button" id="pause" class="big">Pause</button><button type="button" id="stop" class="danger big">Stop</button></div>
+    <h2>Questions to ask<span class="en">Dotna te</span></h2>
+    <p class="meta">Tap a question when you ask it. It marks that minute so people can find it later.</p>
+    <div id="prompts" class="prompts"></div>
+    <div class="row"><input id="mark-text" maxlength="120" placeholder="A note for this minute (optional)"><button type="button" id="mark" class="big">Mark</button></div>
+    <ul id="marks" class="list"></ul>
+    <p id="sending" class="meta"></p>
+  </section>
+
+  <section id="done" class="card" hidden>
+    <h2>Thank you<span class="en">Lungdam</span></h2>
+    <p id="done-text"></p>
+    <p><a class="btn" href="/write/">Back to Write</a></p>
+  </section>
+  <noscript><p>This page needs JavaScript.</p></noscript>
+</main>
+<script type="module" src="/record/record.js"></script>
+</body>
+</html>

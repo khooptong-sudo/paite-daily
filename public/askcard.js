@@ -73,7 +73,15 @@
     sources.forEach((s) => {
       const li = el("li");
       li.append(link(s.title, s.url));
-      if (s.locator) li.append(document.createTextNode(" · " + s.locator));
+      if (s.locator) {
+        // A recording's time mark ("12:30") opens the recording at that minute.
+        const t = /^(?:(\d{1,2}):)?(\d{1,3}):(\d\d)$/.exec(s.locator);
+        if (t && /^\/oral\/\d+$/.test(s.url || "")) {
+          const a = el("a", "", s.locator);
+          a.href = s.url + "#t=" + (Number(t[1] || 0) * 3600 + Number(t[2]) * 60 + Number(t[3]));
+          li.append(document.createTextNode(" · "), a);
+        } else li.append(document.createTextNode(" · " + s.locator));
+      }
       if (s.audio) {
         const b = el("button", "play");
         b.type = "button";

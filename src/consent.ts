@@ -16,6 +16,10 @@ export const TERMS = {
   comment: "Your comment is public.",
   avatar: "This photo is of me, or I may share it, and it can be shown on my writer page.",
   pieceImage: "Only add pictures you took, or may share with this piece.",
+  // The elder's three choices on the recording page (public/record/prompts.js carries the same English).
+  oralOpen: "I agree this recording may be heard by anyone on Paite Daily and the Paite Wiki, and its details, time marks and transcript shared in the open dataset under CC BY 4.0.",
+  oralWiki: "I agree this recording may be heard on the Paite Wiki only. It is not put in any dataset.",
+  oralArchive: "I agree this recording is kept in the archive only. It is not public.",
 } as const;
 export const CC_BY = "CC-BY-4.0";
 export const EVIDENCE_LABEL = "How did the author agree?";
