@@ -7,6 +7,7 @@ export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "c
 
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
+  ["learn", "/learn", "Learn"],
   ["dictionary", "/dictionary", "Dictionary"],
   ["writings", "/writings", "Laikung Pa'n"],
   ["books", "/books", "Laibu"],
@@ -15,7 +16,6 @@ const LINKS: [DtopPage, string, string][] = [
     sit in the bar from 1200px; below that they show here instead (.dtop-narrow, desktop.css). */
 const NARROW = ["/books/submit", "/write/"];
 const MORE: [DtopPage | "x", string, string, string][] = [
-  ["learn", "/learn", "Learn", "3 minutes of Paite a day"],
   ["proverbs", "/proverbs", "Pau Upa", "Proverbs and idioms"],
   ["wiki", "/wiki", "Paite Wiki", "Paite life and history"],
   ["chat", "/#chat", "Zozam AI", "Chat in Paite and English"],

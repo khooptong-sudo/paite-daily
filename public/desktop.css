@@ -234,3 +234,4 @@ body.blue:not(.cp):has(> .dtop) > main:not(:has(.tcard)) { display: block; max-w
 .dt-rail > #chat .hello { font-size: 2rem; line-height: 1.05; margin: 6px 0 4px; }
 .dt-rail > #chat .hello-en { font-size: 1rem; }
 .dt-rail > #chat .chat-chev { width: 22px; height: 22px; margin-top: 8px; }
+.ph-only { display: none !important; }

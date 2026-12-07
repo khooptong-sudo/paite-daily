@@ -2,7 +2,7 @@
 // normalise, oneOff, graceStreak and levelFor mirror src/learn.ts.
 (() => {
   const root = document.getElementById("learn");
-  if (!root) return;
+  if (!root || !root.getClientRects().length) return; // hidden (the home card on desktop)
   const KEY = "pd-learn";
   const load = () => { try { return Object.assign({ lessons: 0, days: [], pick: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { lessons: 0, days: [], pick: 0 }; } };
   const save = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* private mode */ } };
@@ -41,13 +41,14 @@
   const st = load();
   const auto = levelFor(st.lessons);
   const level = st.pick >= 1 && st.pick <= auto ? st.pick : auto;
+  let started = false;
   let data, idx = 0, steps = [], si = 0, tried = 0, right = 0;
 
   const screen = (title, ...nodes) => {
     root.textContent = "";
     const h = el("h2", "", title); h.tabIndex = -1;
     root.append(h, ...nodes);
-    h.focus({ preventScroll: false });
+    if (started) h.focus({ preventScroll: false }); // only after Start, so the home page does not jump
     return h;
   };
   const feedback = () => { const f = el("p", "ln-fb"); f.setAttribute("role", "status"); return f; };
@@ -157,6 +158,7 @@
   const STEP = { hear, mean, build, write, say };
   const step = () => STEP[steps[si]](data.items[idx]);
   const start = () => {
+    started = true;
     if (idx >= data.items.length) return finish();
     const it = data.items[idx];
     steps = [];

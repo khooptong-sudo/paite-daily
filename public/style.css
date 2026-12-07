@@ -1191,3 +1191,7 @@ html, body { overflow-x: clip; }
 .dict-play-sm.playing { background: var(--fg); color: var(--bg, #fff); border-color: var(--fg); }
 .dict-item.has-play { display: flex; align-items: flex-start; gap: 4px; }
 .dict-item.has-play .dict-word { flex: 1 1 auto; min-width: 0; }
+
+/* Phones: today's lesson runs inside its own card on the home page (desktop has Learn in the top bar). */
+.learn-home .ln { padding-top: 0; max-width: none; margin: 0; }
+.learn-full { display: inline-block; margin-top: 4px; color: var(--muted); font-size: .9rem; }

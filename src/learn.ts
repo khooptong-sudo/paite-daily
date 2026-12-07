@@ -98,27 +98,6 @@ export async function learnToday(req: Request, env: Env, now: number): Promise<R
   return json({ date, level, items: buildLesson(pairs, date, level) }, 200, "public, max-age=300");
 }
 
-const STYLE = `<style>
-.ln{max-width:640px;margin:0 auto;padding:8px 0 24px}
-.ln h2{font:400 1.4rem/1.2 var(--display);margin:0 0 12px;outline:0}
-.ln .ln-bar{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--muted);font-size:.9rem;margin-bottom:10px}
-.ln button.ln-b,.ln a.ln-b{display:block;width:100%;min-height:52px;margin:8px 0;padding:12px 16px;text-align:left;font:600 1rem/1.3 var(--body);color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:14px;text-decoration:none;cursor:pointer}
-.ln button.ln-go,.ln a.ln-go{background:var(--blue,#0b4bff);color:#fff;text-align:center}
-.ln button.ln-b[aria-disabled=true]{opacity:.6}
-.ln .ln-b.ln-ok,.ln .ln-ok{border-color:#1a7f37;background:rgba(26,127,55,.12)}
-.ln .ln-b.ln-no,.ln .ln-no{border-color:#b45309;background:rgba(180,83,9,.1)}
-.ln .ln-p{font:400 1.5rem/1.3 var(--display);margin:8px 0 12px}
-.ln .ln-tiles{display:flex;flex-wrap:wrap;gap:8px;min-height:56px;padding:8px;margin:8px 0;border:1px dashed var(--line);border-radius:14px}
-.ln .ln-tiles button{min-width:48px;min-height:48px;padding:8px 12px;font:600 1rem var(--body);border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit}
-.ln input[type=text]{width:100%;min-height:52px;padding:10px 14px;font:1.1rem var(--body);border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;box-sizing:border-box}
-.ln .ln-fb{min-height:1.4em;margin:8px 0;font-weight:600}
-.ln .ln-sel{margin:12px 0;color:var(--muted);font-size:.9rem}
-.ln .ln-sel select{min-height:44px;font:inherit;margin-left:6px}
-.ln ul.ln-l{list-style:none;margin:12px 0;padding:0}
-.ln ul.ln-l li{padding:10px 0;border-top:1px solid var(--line)}
-.ln .play{margin-left:0}
-@media (prefers-reduced-motion:reduce){.ln *{animation:none!important;transition:none!important}}
-</style>`;
 
 export function renderLearn(): string {
   const desc = "A 3-minute Paite lesson every day, made from sentences people have checked. No sign-in.";
@@ -149,7 +128,7 @@ export function renderLearn(): string {
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
-${STYLE}
+<link rel="stylesheet" href="/learn.css">
 </head>
 <body class="cp blue">
 ${dtop("learn")}
