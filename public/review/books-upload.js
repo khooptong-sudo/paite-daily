@@ -19,8 +19,8 @@ const el = (tag, props, ...kids) => {
 async function api(path, body, raw) {
   const init = raw ? { method: "PUT", body: raw } : body !== undefined ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {};
   const r = await fetch(API + path, init);
-  let data = {};
-  try { data = await r.json(); } catch { /* not JSON */ }
+  let data = {}, text = "";
+  try { text = await r.text(); data = JSON.parse(text); } catch { /* not JSON: keep a little of what came back, to tell what refused it */ if (!r.ok) data = { error: `Error ${r.status}${text ? `: ${text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)}` : ""}` }; }
   return { ok: r.ok, status: r.status, data };
 }
 const words = { no_ai: "No AI is set up. Add a Claude key in Settings first.", ai_failed: "The AI could not read this page. Try again.", not_pdf: "That file is not a PDF.", too_large: "A part was too large.", source_decided: "The book's source was already approved or rejected, so no more text can be added.", bad_request: "Something in the form is missing or wrong." };
@@ -93,6 +93,12 @@ async function coverWebp(doc, spreads, printed = 1) {
 }
 /** A cover picture the reviewer chose (JPEG, PNG, WebP…), made into a 480-pixel-wide WebP under 1 MB as the server wants. */
 async function imageWebp(f) {
+  // A cover sent as a PDF: its first page is the cover.
+  if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+    const d = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()), ...OPTS }).promise;
+    const vp = (await d.getPage(1)).getViewport({ scale: 1 });
+    return await coverWebp(d, vp.width > vp.height * 1.15, 1);
+  }
   const img = await createImageBitmap(f);
   const w = Math.min(480, img.width), h = Math.round(img.height * (w / img.width));
   const c = document.createElement("canvas");
@@ -109,13 +115,17 @@ async function imageWebp(f) {
 function panel() {
   const box = el("section", { class: "card bookup", "aria-labelledby": "bookup-h" });
   const file = el("input", { type: "file", accept: "application/pdf,.pdf", "aria-label": "Book PDF" });
-  const coverFile = el("input", { type: "file", accept: "image/*", "aria-label": "Cover picture" });
+  const coverFile = el("input", { type: "file", accept: "image/*,application/pdf,.pdf", "aria-label": "Cover picture" });
   const coverPreview = el("img", { class: "bookup-cover", alt: "", hidden: true });
-  coverFile.addEventListener("change", () => {
+  let coverPic = null; // the chosen cover, already made into the WebP that is sent
+  coverFile.addEventListener("change", async () => {
     const f = coverFile.files && coverFile.files[0];
     if (coverPreview.src) URL.revokeObjectURL(coverPreview.src);
-    coverPreview.hidden = !f;
-    if (f) coverPreview.src = URL.createObjectURL(f); else coverPreview.removeAttribute("src");
+    coverPreview.removeAttribute("src"); coverPreview.hidden = true; coverPic = null;
+    if (!f) return;
+    try { coverPic = await imageWebp(f); } catch { coverPic = null; }
+    if (coverPic) { coverPreview.src = URL.createObjectURL(coverPic); coverPreview.hidden = false; }
+    else window.alert("That cover could not be read. Choose a picture (JPEG, PNG, WebP) or a PDF.");
   });
   const title = el("input", { maxlength: "200", "aria-label": "Title" });
   const author = el("input", { maxlength: "120", "aria-label": "Author" });
@@ -173,14 +183,9 @@ function panel() {
     if (!fin.ok) { status.textContent = `Upload could not finish: ${say(fin)}`; return; }
     // The chosen cover picture if there is one, otherwise the PDF's first printed page.
     let coverNote = "";
-    const chosen = coverFile.files && coverFile.files[0];
-    if (chosen) {
-      try {
-        const pic = await imageWebp(chosen);
-        const cr = pic ? await api(`/cover?id=${id}`, undefined, pic) : { ok: false, data: {} };
-        if (!cr.ok) coverNote = "The cover picture could not be saved; the PDF's first page is used. Use Upload cover in Books Added to try again.";
-        else coverNote = "ok";
-      } catch { coverNote = "The cover picture could not be read; the PDF's first page is used."; }
+    if (coverPic) {
+      const cr = await api(`/cover?id=${id}`, undefined, coverPic);
+      coverNote = cr.ok ? "ok" : "The cover picture could not be saved; the PDF's first page is used. Use Upload cover in Books Added to try again.";
     }
     if (coverNote !== "ok") { try { const cover = await coverWebp(doc, probe.spreads); if (cover) await api(`/cover?id=${id}`, undefined, cover); } catch { /* the shelf shows the title instead */ } }
     if (coverNote && coverNote !== "ok") window.alert(coverNote);
@@ -366,7 +371,7 @@ function card(b) {
       dlBtn.disabled = false;
     });
     // Or a cover picture from the computer or phone (a photo or scan of the real cover).
-    const pick = el("input", { type: "file", accept: "image/*", hidden: true });
+    const pick = el("input", { type: "file", accept: "image/*,application/pdf,.pdf", hidden: true });
     const upBtn = btn("Upload cover", () => pick.click());
     pick.addEventListener("change", async () => {
       const f = pick.files && pick.files[0];
