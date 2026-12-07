@@ -290,6 +290,8 @@ export async function setStatus(env: Env, id: unknown, action: "submit" | "publi
 
 const safeUrl = (u: string | null): u is string => !!u && ((u.startsWith("/") && !u.startsWith("//")) || u.startsWith("https://"));
 const STYLE = `<style>
+.wlogo { margin: 0; line-height: 0; }
+.wlogo img { display: block; width: auto; height: clamp(64px, 16vw, 100px); max-width: 100%; }
 .wiki{max-width:44rem;margin:0 auto}
 .wiki p,.wiki li{line-height:1.65}
 .wiki h2{margin:1.8rem 0 .5rem}
@@ -330,18 +332,19 @@ export function shell(title: string, desc: string, canon: string, body: string):
 <meta property="og:url" content="${esc(canon)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=2">
+<meta property="og:image" content="https://paite.lamkalabs.com/wiki-og.png?v=1">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Paite Daily: a Paite–English corpus, verified by native speakers.">
+<meta property="og:image:alt" content="Paite Wiki: articles written from reviewed sources about the Paite language, sayings, culture and history.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}">
-<meta name="twitter:image" content="https://paite.lamkalabs.com/og.png?v=2">
-<meta name="twitter:image:alt" content="Paite Daily: a Paite–English corpus, verified by native speakers.">
+<meta name="twitter:image" content="https://paite.lamkalabs.com/wiki-og.png?v=1">
+<meta name="twitter:image:alt" content="Paite Wiki: articles written from reviewed sources about the Paite language, sayings, culture and history.">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/favicon.ico" sizes="32x32">
-<link rel="icon" href="/icons/emblem-small.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/wiki/favicon.ico" sizes="32x32">
+<link rel="icon" href="/icons/wiki/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/wiki/apple-touch-icon.png">
 <script>document.documentElement.className="js"</script>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
@@ -545,7 +548,7 @@ ${items.map((a) => `<li><a href="/wiki/${esc(a.slug)}">${renderMarks(a.title, { 
   const lists = `<p><a href="/wiki/places">Places</a> · <a href="/wiki/clans">Clans</a> · <a href="/wiki/people">People</a></p>`;
   const samples = items.length ? "" : `<div class="wtry"><h3>Try One</h3><div class="chips">${WIKI_SAMPLES.map((x) => `<button type="button" class="chip" data-sample="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
   const desc = "Articles written from reviewed sources about the Paite language, sayings, culture and history.";
-  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Back</a></div><h1>Paite Wiki</h1><p>${desc}</p><p><a href="/wiki/how">How the Paite Wiki works &rarr;</a></p></header>
+  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Back</a></div><h1 class="wlogo"><img src="/icons/wiki/logo-horizontal-light.svg" alt="Paite Wiki" width="440" height="100"></h1><p>${desc}</p><p><a href="/wiki/how">How the Paite Wiki works &rarr;</a></p></header>
 <main class="gl wiki">
 <section class="waskbox">
 <h2>Ask About Paite</h2>
