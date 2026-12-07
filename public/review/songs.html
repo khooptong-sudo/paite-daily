@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Songs · Paite Review</title>
+<link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/review/pages.css?v=207">
+<link rel="stylesheet" href="/review/nav.css?v=207">
+<style>
+  .sg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+  .sg-grid .wide { grid-column: 1 / -1; }
+  .sg-line { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 6px; }
+  .sg-line .p { margin: 0; font-size: 1.05rem; }
+  .sg-line textarea, .sg-line input { min-height: 0; }
+  .sg-part { font: 700 .72rem/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 18px 0 2px; }
+  @media (max-width: 560px) { .sg-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body class="blue rv">
+<main>
+<script src="/review/nav.js?v=207"></script>
+  <div class="top"><h1>Songs</h1></div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section class="card" id="sec-songs"><h2>Songs</h2>
+    <div class="about">
+      <p><strong>What it is:</strong> every song on La Lehkhiak, with how many lines are written and checked.</p>
+      <p><strong>How to use:</strong> open a song to approve, fix or send back each English line. When every line is approved, publish it.</p>
+    </div>
+    <div id="songs"></div>
+    <div id="song"></div>
+  </section>
+  <section class="card" id="sec-add"><h2>Add a Song</h2>
+    <div class="about">
+      <p><strong>How to use:</strong> paste the whole lyrics. A blank line starts a new part. A first line such as "Chorus" or "Verse 2" names the part. Check the preview, then save.</p>
+      <p><strong>Rights:</strong> only add a song when its rights holder has agreed. Say who they are and how they agreed.</p>
+    </div>
+    <form id="add" class="sg-grid" autocomplete="off">
+      <div class="wide"><label for="f-title">Title (Paite)</label><input id="f-title" maxlength="120" required></div>
+      <div><label for="f-title_en">Title in English</label><input id="f-title_en" maxlength="120"></div>
+      <div><label for="f-singer">Singer</label><input id="f-singer" maxlength="120"></div>
+      <div><label for="f-lyricist">Lyrics by</label><input id="f-lyricist" maxlength="120"></div>
+      <div><label for="f-composer">Music by</label><input id="f-composer" maxlength="120"></div>
+      <div><label for="f-year">Year</label><input id="f-year" inputmode="numeric" maxlength="4"></div>
+      <div><label for="f-source">From (hymnbook and number, album)</label><input id="f-source" maxlength="200"></div>
+      <div class="wide"><label for="f-link">Link to the song (YouTube or audio, starts with https://)</label><input id="f-link" type="url" maxlength="500"></div>
+      <div><label for="f-rights_holder">Who holds the rights</label><input id="f-rights_holder" maxlength="120" required></div>
+      <div><label for="f-rights_evidence">How did they agree?</label><input id="f-rights_evidence" maxlength="500" placeholder="For example: WhatsApp from the author, 3 Dec 2026" required></div>
+      <label class="check wide"><input type="checkbox" id="f-open_data"> They also agreed that the lyrics and translations may be shared in the open dataset under CC BY 4.0.</label>
+      <div class="wide"><label for="f-lyrics">Lyrics (Paite)</label><textarea id="f-lyrics" rows="12" required></textarea></div>
+      <div class="wide actions"><button type="button" id="preview">Preview</button><button type="submit" class="go">Save Song</button></div>
+    </form>
+    <div id="parsed"></div>
+  </section>
+</main>
+<script src="/review/songs.js?v=207"></script>
+</body>
+</html>

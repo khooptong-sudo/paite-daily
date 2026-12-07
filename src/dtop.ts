@@ -3,7 +3,7 @@
     wordmark and a Menu button that opens `.dtop-sheet`, the list of every section (theme.js opens and
     closes it). public/index.html carries the same markup for "today" (test/dtop.test.ts keeps the two
     identical); 404.html and 500.html carry it with nothing current. */
-export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "";
+export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "la" | "";
 
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
@@ -17,6 +17,7 @@ const LINKS: [DtopPage, string, string][] = [
 const NARROW = ["/books/submit", "/write/"];
 const MORE: [DtopPage | "x", string, string, string][] = [
   ["proverbs", "/proverbs", "Pau Upa", "Proverbs and idioms"],
+  ["la", "/la", "La Lehkhiak", "Song translations"],
   ["wiki", "/wiki", "Paite Wiki", "Paite life and history"],
   ["chat", "/#chat", "Zozam AI", "Chat in Paite and English"],
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
@@ -35,6 +36,7 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
   ["dictionary", "/dictionary", "Dictionary", "Paite–English, both ways"],
   ["books", "/books", "Laibu", "Books to read online"],
   ["writings", "/writings", "Laikung Pa'n", "Articles, poems and notes"],
+  ["la", "/la", "La Lehkhiak", "Song translations"],
   ["x", "/contributors", "Panlate", "Contributors"],
   ["wiki", "/wiki", "Paite Wiki", "Ask about Paite life and history"],
   ["chat", "/#chat", "Zozam AI", "Chat in Paite and English"],

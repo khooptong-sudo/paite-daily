@@ -7,6 +7,7 @@ import { hideContacts } from "./privacy";
  *   books/  books shared by their authors (their text lives in the book's own wiki source)
  *   proverbs/  reviewed proverbs and idioms (Paite, English, explainer)
  *   words/  reviewed same-meaning and opposite word pairs
+ *   songs/  approved English lines of published songs whose rights holder agreed to the open dataset (open_data = 1)
  * Only sources with kb_sources.exportable = 1 (the rights holder agreed to the open dataset) and status
  * 'approved' ever leave. The original PDFs must never be downloadable, so no R2 key, PDF link or cover
  * key is written: only the text, the credit and a link to the reading page.
@@ -30,7 +31,8 @@ export type ProverbRow = { id: number; kind: string; paite: string; english: str
 export type LinkRow = { id: number; paite: string; other: string; kind: string };
 /** source id → the source id of the piece it translates (Laikung Pa'n writings.translation_of). */
 export type TranslationRow = { source_id: number; original_id: number };
-export type CollectionsData = { sources: SourceRow[]; chunks: ChunkRow[]; books: BookRow[]; proverbs?: ProverbRow[]; links?: LinkRow[]; translations?: TranslationRow[] };
+export type SongLineRow = { slug: string; title: string; part: string; n: number; paite: string; english: string; lyricist: string | null; composer: string | null; singer: string | null; source: string | null; translator: string | null };
+export type CollectionsData = { sources: SourceRow[]; chunks: ChunkRow[]; books: BookRow[]; proverbs?: ProverbRow[]; links?: LinkRow[]; translations?: TranslationRow[]; songs?: SongLineRow[] };
 export type CollectionFile = { path: string; content: string; items: number };
 
 const inList = (n: number) => Array.from({ length: n }, (_, j) => `?${j + 1}`).join(",");
@@ -62,7 +64,12 @@ export async function loadCollections(env: Env): Promise<CollectionsData> {
     `SELECT a.kb_source_id AS source_id, b.kb_source_id AS original_id FROM writings a JOIN writings b ON b.id = a.translation_of
      WHERE a.status = 'published' AND b.status = 'published' AND a.kb_source_id IS NOT NULL AND b.kb_source_id IS NOT NULL`,
   ).all<TranslationRow>();
-  return { sources, chunks, books, proverbs, links, translations };
+  const { results: songs } = await env.DB.prepare(
+    `SELECT s.slug, s.title, l.part, l.n, l.paite, l.english, s.lyricist, s.composer, s.singer, s.source, w.name AS translator
+     FROM song_lines l JOIN songs s ON s.id = l.song_id LEFT JOIN writers w ON w.id = l.translator_id
+     WHERE s.status = 'published' AND s.open_data = 1 AND l.status = 'approved' AND l.english IS NOT NULL ORDER BY s.id, l.n`,
+  ).all<SongLineRow>();
+  return { sources, chunks, books, proverbs, links, translations, songs };
 }
 
 const absUrl = (u: string | null) => (!u ? null : u.startsWith("/") ? SITE + u : /^https?:\/\//.test(u) ? u : null);
@@ -146,6 +153,7 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
 
   const proverbs = proverbs_(data);
   const links = links_(data);
+  const songs = (data.songs ?? []).map((l) => ({ song: l.slug, title: l.title, part: l.part, n: l.n, paite: l.paite, english: l.english, lyricist: l.lyricist, composer: l.composer, singer: l.singer, source: l.source, translator: l.translator, licence: LICENCE }));
   return [
     { path: "wiki/sources.jsonl", content: jsonl(wikiMeta), items: wikiMeta.length },
     { path: "wiki/passages.jsonl", content: jsonl(wikiPassages), items: wikiPassages.length },
@@ -157,6 +165,8 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
     { path: "proverbs/README.md", content: proverbsReadme(proverbs.length), items: proverbs.length },
     { path: "words/same-opposite.jsonl", content: jsonl(links), items: links.length },
     { path: "words/README.md", content: wordsReadme(links), items: links.length },
+    { path: "songs/songs.jsonl", content: jsonl(songs), items: songs.length },
+    { path: "songs/README.md", content: songsReadme(songs), items: songs.length },
   ];
 }
 
@@ -206,7 +216,32 @@ A contributor said that two Paite words mean the same, or the opposite, and a re
 `;
 }
 
-const mdCell = (s: string | null | number) => String(s ?? "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+function songsReadme(rows: { song: string; title: string }[]): string {
+  const titles = [...new Map(rows.map((r) => [r.song, r.title])).entries()];
+  return `# Paite songs with English translations
+
+${rows.length} lines from ${titles.length} songs, each Paite line with its English translation, line by line.
+
+- **Source:** Paite Daily's La Lehkhiak page (${SITE}/la).
+- **Licence:** CC BY 4.0 (\`${LICENCE}\`). Credit: Paite Open Language Data via Paite Daily (paite.lamkalabs.com), CC BY 4.0, with the song's lyricist and composer and the translator named on each line.
+
+## How it was gathered
+
+A reviewer added each song after its rights holder agreed that the lyrics and translations may be shared in the open dataset. Writers on Paite Daily translated the lines into English, each agreeing to share their translations under CC BY 4.0, and a reviewer approved every line before the song was published. Songs shown on the site with permission only, not for reuse, are never included. This folder is rebuilt from the site every night; a withdrawn song disappears on the next run.
+
+## File
+
+- \`songs.jsonl\`: one line per approved English line. Fields: \`song\` (the song's address on the site, \`/la/<song>\`), \`title\`, \`part\` (for example Verse 1 or Chorus), \`n\` (the line's place in the song), \`paite\`, \`english\`, \`lyricist\`, \`composer\`, \`singer\`, \`source\`, \`translator\` (null when a reviewer wrote the line), \`licence\`.
+
+## Songs
+
+| song | Title |
+|---|---|
+${titles.map(([s, t]) => `| ${s} | ${mdCell(t)} |`).join("\n")}
+`;
+}
+
+const mdCell =(s: string | null | number) => String(s ?? "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
 
 function wikiReadme(rows: { id: string; title: string; author: string | null; year: string | null; kind: string; language: string; passages: number; credit: string }[]): string {
   const total = rows.reduce((n, r) => n + r.passages, 0);

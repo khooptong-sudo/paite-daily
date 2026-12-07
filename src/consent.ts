@@ -15,6 +15,7 @@ export const TERMS = {
   notice: "Shared under CC BY 4.0, with your name if you gave one.",
   comment: "Your comment is public.",
   avatar: "This photo is of me, or I may share it, and it can be shown on my writer page.",
+  songTranslation: "I agree my English translations of song lines may be shown on Paite Daily with my name and shared in the open dataset under CC BY 4.0 when the song itself is open.",
   pieceImage: "Only add pictures you took, or may share with this piece.",
   // The elder's three choices on the recording page (public/record/prompts.js carries the same English).
   oralOpen: "I agree this recording may be heard by anyone on Paite Daily and the Paite Wiki, and its details, time marks and transcript shared in the open dataset under CC BY 4.0. A copy is also kept at PARADISEC, a language archive, where anyone may listen.",

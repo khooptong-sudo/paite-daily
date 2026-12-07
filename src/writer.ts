@@ -3,6 +3,7 @@ import { recordConsent, TERMS, withdrawConsent } from "./consent";
 import { ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, SESSION_MS, hex, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
 import { uploadImage } from "./images";
 import { handleOralWriter } from "./oral";
+import { handleSongsWriter } from "./songs";
 import { readSession } from "./session";
 import { cleanText } from "./text";
 import { json, type Deps, type Env } from "./types";
@@ -248,6 +249,8 @@ export async function handleWriter(req: Request, env: Env, deps: Deps, ctx?: Exe
   }
   const oral = await handleOralWriter(req, env, w, sub, b, now);
   if (oral) return oral;
+  const songs = await handleSongsWriter(env, w, req.method, sub, b, now);
+  if (songs) return songs;
   const r = await handleWriterPieces(env, deps, w, req.method, sub, searchParams, b);
   return r ?? json({ error: "not_found" }, 404);
 }

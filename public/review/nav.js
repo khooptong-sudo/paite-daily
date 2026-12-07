@@ -11,6 +11,7 @@
     ["/review/oral", "Oral histories"],
     ["/review/wiki", "Paite Wiki"],
     ["/review/writings", "Laikung Pa'n"],
+    ["/review/songs", "Songs"],
   ];
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const items = links.map(([href, label]) =>

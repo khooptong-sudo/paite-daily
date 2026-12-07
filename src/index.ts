@@ -36,16 +36,17 @@ import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
 import { serveImage } from "./images";
 import { handleBooksPublic } from "./books";
+import { handleSongsPublic, publishedSongPaths } from "./songs";
 import { dictionaryAll, dictionaryApi } from "./dictionary";
 import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypage";
 
 /** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
 async function sitemap(env: Env): Promise<Response> {
   const base = "https://paite.lamkalabs.com";
-  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/contributors"];
+  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/la", "/contributors"];
   const wiki = env.WIKI_PUBLIC === "1" ? [...(await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE status = 'published'").all<{ slug: string }>()).results.map((a) => `/wiki/${a.slug}`), ...(await publicEntityPaths(env))] : [];
   const oral = (await env.DB.prepare("SELECT id FROM oral_recordings WHERE status = 'accepted' AND consent_choice != 'archive' ORDER BY id").all<{ id: number }>()).results.map((r) => `/oral/${r.id}`);
-  const urls = [...pages, ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
+  const urls = [...pages, ...(await publishedSongPaths(env)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${base}${u.replace(/&/g, "&amp;")}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
 }
@@ -114,6 +115,7 @@ export function createApp(deps: Deps) {
       }
       if (pathname.startsWith("/avatars/") && req.method === "GET") return await publicAvatar(env, pathname);
       if (pathname.startsWith("/img/") && req.method === "GET") return await serveImage(req, env, deps, pathname, deps.now());
+      if (pathname === "/la" || pathname.startsWith("/la/")) { const page = await handleSongsPublic(env, pathname); if (page) return page; }
       if (pathname === "/books" || pathname.startsWith("/books/")) { const page = await handleBooksPublic(req, env, deps, pathname); if (page) return page; }
       if (pathname.startsWith("/write/api/")) return await handleWriter(req, env, deps, ctx);
       if (pathname.startsWith("/api/writings/")) return await handleWritingsPublic(req, env, deps, pathname);
