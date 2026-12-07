@@ -221,15 +221,21 @@ describe("public suggestions", () => {
     await env.DB.prepare("UPDATE songs SET status = 'withdrawn' WHERE id = ?1").bind(s.id).run();
     expect((await API({ song: s.slug, lines: [{ n: 2, english: "x" }] }, tk)).status).toBe(409);
   });
-  it("/la/translate lists only translating songs, with noindex", async () => {
-    await publish({ title: "Published One" });
-    const t = await addSong({ title: "Still Translating" });
-    const html = await (await call("/la/translate")).text();
-    expect(html).toContain("Still Translating");
-    expect(html).toContain("4 lines still need English");
-    expect(html).not.toContain("Published One");
-    expect(html).toContain('<meta name="robots" content="noindex">');
-    expect(t.slug).toBe("still-translating");
+  it("/la/translate redirects 301 to /la", async () => {
+    const r = await call("/la/translate", { redirect: "manual" });
+    expect(r.status).toBe(301);
+    expect(r.headers.get("location")).toBe("/la");
+  });
+  it("/la/translate/<slug> shows the credits, escaped", async () => {
+    const s = await addSong({ lyricist: "<i>L</i>", composer: "C. Comp", year: 1999, source: "<u>Album</u>", link: "https://youtu.be/x" });
+    const html = await (await call(`/la/translate/${s.slug}`)).text();
+    expect(html).toContain("Lyrics: &lt;i&gt;L&lt;/i&gt;");
+    expect(html).toContain("Music: C. Comp");
+    expect(html).toContain("Singer: Choir");
+    expect(html).toContain("Year: 1999");
+    expect(html).toContain("From: &lt;u&gt;Album&lt;/u&gt;");
+    expect(html).toContain('href="https://youtu.be/x" target="_blank" rel="noopener noreferrer"');
+    expect(html).not.toContain("<i>L</i>");
   });
   it("/la/translate/<slug> shows boxes, hides closed songs, escapes text", async () => {
     const s = await addSong({ title: "<b>T</b>", lyrics: "<script>x</script> a\nb" });
@@ -298,13 +304,18 @@ describe("reviewing suggestions", () => {
 });
 
 describe("public pages", () => {
-  it("/la lists only published songs", async () => {
+  it("/la lists published and translating songs in groups, not withdrawn", async () => {
     await publish({ title: "Published One" });
     await addSong({ title: "Still Translating" });
+    const w = await addSong({ title: "Gone Song" });
+    await env.DB.prepare("UPDATE songs SET status = 'withdrawn' WHERE id = ?1").bind(w.id).run();
     const html = await (await call("/la")).text();
-    expect(html).toContain("Published One");
-    expect(html).not.toContain("Still Translating");
-    expect(html).toContain('href="/la/translate"');
+    expect(html).toContain('href="/la/published-one"');
+    expect(html).toContain('href="/la/translate/still-translating"');
+    expect(html).toContain("Help translate");
+    expect(html).toContain("4 lines still need English");
+    expect(html).not.toContain("Gone Song");
+    expect(html).not.toContain('href="/la/translate"');
   });
   it("/la/<slug> is 404 for an unpublished song", async () => {
     const s = await addSong();

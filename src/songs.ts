@@ -315,40 +315,52 @@ function shell(title: string, desc: string, path: string, body: string, opts: { 
 ${dtop("la")}
 ${body}
 <script src="/strings.js"></script>
-${opts.sitekey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>\n<script src="/la-translate.js?v=208"></script>\n' : ""}<script src="/la.js?v=208"></script>
+${opts.sitekey ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>\n<script src="/la-translate.js?v=209"></script>\n' : ""}<script src="/la.js?v=209"></script>
 <script src="/back.js"></script>
 <script src="/pwa.js"></script>
 <script src="/track.js"></script>
 </body></html>`;
 }
 
-function renderList(songs: SongRow[]): string {
+/** Credits under a song's title, shared by the song page and the translate page. */
+function credits(s: SongRow): string {
+  const c = (label: string, v: string | number | null) => (v ? `<li>${label}: ${esc(String(v))}</li>` : "");
+  return `<ul class="credits" style="list-style:none;padding:0;margin:0 0 8px">${c("Lyrics", s.lyricist)}${c("Music", s.composer)}${c("Singer", s.singer)}${c("Year", s.year)}${c("From", s.source)}${s.link && goodLink(s.link) ? `<li><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">Listen to the song</a></li>` : ""}</ul>`;
+}
+
+function renderList(songs: SongRow[], translating: (SongRow & { todo: number })[]): string {
+  const q = (s: SongRow) => esc([s.title, s.title_en, s.singer, s.lyricist].filter(Boolean).join(" ").toLowerCase());
   const item = (s: SongRow) => {
     const by = [s.singer, s.lyricist].filter(Boolean).join(" · ");
-    return `<li data-q="${esc([s.title, s.title_en, s.singer, s.lyricist].filter(Boolean).join(" ").toLowerCase())}"><a href="/la/${esc(s.slug)}"><b lang="pck">${esc(s.title)}</b>${s.title_en ? `<span>${esc(s.title_en)}</span>` : ""}${by ? `<small>${esc(by)}</small>` : ""}</a></li>`;
+    return `<li data-q="${q(s)}"><a href="/la/${esc(s.slug)}"><b lang="pck">${esc(s.title)}</b>${s.title_en ? `<span>${esc(s.title_en)}</span>` : ""}${by ? `<small>${esc(by)}</small>` : ""}</a></li>`;
   };
+  const tItem = (s: SongRow & { todo: number }) => {
+    const by = [s.singer, s.lyricist].filter(Boolean).join(" · ");
+    return `<li data-q="${q(s)}"><a href="/la/translate/${esc(s.slug)}"><b lang="pck">${esc(s.title)}</b>${s.title_en ? `<span>${esc(s.title_en)}</span>` : ""}${by ? `<small>${esc(by)}</small>` : ""}<small>${s.todo} line${s.todo === 1 ? "" : "s"} still need English</small></a></li>`;
+  };
+  const list = songs.length || translating.length
+    ? `<input class="sl-q" id="la-q" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off"><div id="la-list">${songs.length ? `<ul class="song-list">${songs.map(item).join("")}</ul>` : ""}${translating.length ? `<h2 class="sl-part">Help translate</h2><p class="sl-note">Suggest English for a line. Your English goes to the reviewers. Sign in to send.</p><ul class="song-list">${translating.map(tItem).join("")}</ul>` : ""}</div>`
+    : '<p class="empty">No songs yet. Please check back soon.</p>';
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1>La Lehkhiak</h1><p>Paite songs with English, line by line. Tap a Paite word to see what it means.</p></header>
 <main class="gl">
-${songs.length ? `<input class="sl-q" id="la-q" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off"><ul class="song-list" id="la-list">${songs.map(item).join("")}</ul>` : '<p class="empty">No songs yet. Please check back soon.</p>'}
-<a class="cta" href="/la/translate"><span>Help translate<small>Suggest English for a song line. Sign in to send.</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
+${list}
 ${FOOTER}
 </main>`;
   return shell("La Lehkhiak", "Paite songs with their lyrics and English translations, line by line.", "/la", body);
 }
 
 function renderSong(s: SongRow, lines: { part: string; paite: string; english: string | null; status: string }[], translators: string[], others: boolean): string {
-  const credit = (label: string, v: string | number | null) => (v ? `<li>${label}: ${esc(String(v))}</li>` : "");
   const parts: { part: string; lines: typeof lines }[] = [];
   for (const l of lines) { const last = parts[parts.length - 1]; if (last && last.part === l.part) last.lines.push(l); else parts.push({ part: l.part, lines: [l] }); }
   const word = (w: string) => `<span class="tw" role="button" tabindex="0">${esc(w)}</span>`;
   const lyrics = parts.map((p) => `<h2 class="sl-part">${esc(p.part)}</h2>${p.lines.map((l) => `<p class="sl-line"><span class="sl-p" lang="pck">${l.paite.split(" ").map(word).join(" ")}</span>${l.status === "approved" && l.english ? `<span class="sl-e">${esc(l.english)}</span>` : ""}</p>`).join("")}`).join("");
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/la"><span aria-hidden="true">&larr;</span> All songs</a></div><h1 lang="pck">${esc(s.title)}</h1>${s.title_en ? `<p>${esc(s.title_en)}</p>` : ""}</header>
 <main class="gl" id="la-song">
-<ul class="credits" style="list-style:none;padding:0;margin:0 0 8px">${credit("Lyrics", s.lyricist)}${credit("Music", s.composer)}${credit("Sung by", s.singer)}${credit("Year", s.year)}${credit("From", s.source)}${s.link ? `<li><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">Listen to the song</a></li>` : ""}</ul>
+${credits(s)}
 ${lyrics}
 <p class="sl-note">${translators.length || others ? `Translated by ${esc(translators.join(", "))}${translators.length && others ? " and others" : others ? "readers of Paite Daily" : ""}; checked` : "Checked"} by Paite Daily reviewers.</p>
 <p class="licence">${s.open_data ? "The lyrics and translations are shared under CC BY 4.0." : `Lyrics shown with permission of ${esc(s.rights_holder)}. Not for reuse.`}</p>
-<a class="cta" href="/la/translate"><span>Help translate<small>Suggest English for a song line. Sign in to send.</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
+<a class="cta" href="/la"><span>Help translate<small>Suggest English for a song line. Sign in to send.</small></span><span class="go" aria-hidden="true">&rarr;</span></a>
 ${FOOTER}
 </main>
 <div class="wp" id="wp" role="dialog" aria-live="polite" hidden></div>`;
@@ -357,17 +369,7 @@ ${FOOTER}
 
 const COLS = "id, slug, title, title_en, lyricist, composer, singer, year, source, link, rights_holder, open_data";
 
-/** The translate pages: songs still being translated, and one song's lines with English boxes. */
-function renderTranslateList(songs: (SongRow & { todo: number })[]): string {
-  const item = (s: SongRow & { todo: number }) => `<li><a href="/la/translate/${esc(s.slug)}"><b lang="pck">${esc(s.title)}</b>${s.title_en ? `<span>${esc(s.title_en)}</span>` : ""}<small>${s.todo} line${s.todo === 1 ? "" : "s"} still need English</small></a></li>`;
-  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/la"><span aria-hidden="true">&larr;</span> All songs</a></div><h1>Help translate</h1><p>Pick a song and write what a Paite line means in English. Sign in to send, and your name goes on the contributors list.</p></header>
-<main class="gl">
-${songs.length ? `<ul class="song-list">${songs.map(item).join("")}</ul>` : '<p class="empty">No songs are waiting for translation right now. Please check back soon.</p>'}
-${FOOTER}
-</main>`;
-  return shell("Help translate", "Suggest English for Paite song lines.", "/la/translate", body, { noindex: true });
-}
-
+/** One song's lines with English boxes. */
 function renderTranslateSong(s: SongRow, lines: { n: number; part: string; paite: string; english: string | null; status: string }[], sitekey: string): string {
   const parts: { part: string; lines: typeof lines }[] = [];
   for (const l of lines) { const last = parts[parts.length - 1]; if (last && last.part === l.part) last.lines.push(l); else parts.push({ part: l.part, lines: [l] }); }
@@ -375,8 +377,9 @@ function renderTranslateSong(s: SongRow, lines: { n: number; part: string; paite
   const row = (l: (typeof lines)[number]) => `<div class="sl-line" data-n="${l.n}"><span class="sl-p" lang="pck">${l.paite.split(" ").map(word).join(" ")}</span>${l.status === "approved" && l.english
     ? `<span class="sl-e">${esc(l.english)}</span>`
     : `<textarea rows="2" maxlength="300" aria-label="English for this line"></textarea><button type="button" class="tr-send">Send</button><span class="tr-st" role="status"></span>`}</div>`;
-  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/la/translate"><span aria-hidden="true">&larr;</span> All songs</a></div><h1 lang="pck">${esc(s.title)}</h1>${s.title_en ? `<p>${esc(s.title_en)}</p>` : ""}</header>
+  const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/la"><span aria-hidden="true">&larr;</span> All songs</a></div><h1 lang="pck">${esc(s.title)}</h1>${s.title_en ? `<p>${esc(s.title_en)}</p>` : ""}</header>
 <main class="gl" id="la-tr" data-slug="${esc(s.slug)}">
+${credits(s)}
 <p>Write what each Paite line means in English. Your English goes to the reviewers, and nothing shows on the site until one of them checks it. Tap a Paite word to see what it means.</p>
 ${parts.map((p) => `<h2 class="sl-part">${esc(p.part)}</h2>${p.lines.map(row).join("")}`).join("")}
 <p><button type="button" class="tr-all" id="tr-all">Send all filled</button> <span class="tr-st" id="tr-status" role="status"></span></p>
@@ -393,12 +396,10 @@ export async function handleSongsPublic(env: Env, pathname: string, siteKey = ""
   const html = (h: string) => new Response(h, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   if (pathname === "/la" || pathname === "/la/") {
     const { results } = await env.DB.prepare(`SELECT ${COLS} FROM songs WHERE status = 'published' ORDER BY title COLLATE NOCASE`).all<SongRow>();
-    return html(renderList(results));
+    const tr = await env.DB.prepare(`SELECT ${COLS.replace(/(\w+)/g, "s.$1")}, COALESCE(SUM(l.status <> 'approved'), 0) AS todo FROM songs s LEFT JOIN song_lines l ON l.song_id = s.id WHERE s.status = 'translating' GROUP BY s.id ORDER BY s.title COLLATE NOCASE`).all<SongRow & { todo: number }>();
+    return html(renderList(results, tr.results));
   }
-  if (pathname === "/la/translate" || pathname === "/la/translate/") {
-    const { results } = await env.DB.prepare(`SELECT ${COLS.replace(/(\w+)/g, "s.$1")}, COALESCE(SUM(l.status <> 'approved'), 0) AS todo FROM songs s LEFT JOIN song_lines l ON l.song_id = s.id WHERE s.status = 'translating' GROUP BY s.id ORDER BY s.title COLLATE NOCASE`).all<SongRow & { todo: number }>();
-    return html(renderTranslateList(results));
-  }
+  if (pathname === "/la/translate" || pathname === "/la/translate/") return new Response(null, { status: 301, headers: { location: "/la" } });
   const t = /^\/la\/translate\/([a-z0-9-]{1,80})$/.exec(pathname);
   if (t) {
     const s = await env.DB.prepare(`SELECT ${COLS} FROM songs WHERE slug = ?1 AND status = 'translating'`).bind(t[1]).first<SongRow>();

@@ -4,7 +4,7 @@
 
 /* ── Top bar: wordmark, sections, word-list search, Write. ───────────────────── */
 .dtop { display: block; position: sticky; top: 0; z-index: 50; margin: calc(-1 * max(20px, env(safe-area-inset-top))) -16px 0;
-  background: color-mix(in srgb, var(--bg) 52%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
+  background: color-mix(in srgb, var(--bg) 94%, transparent); /* no backdrop blur: under the always-moving snow it made the bar flash black/white */ border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
 .dtop-in { max-width: 1240px; margin: 0 auto; padding: 0 48px; height: 68px; display: flex; align-items: center; gap: 36px; }
 .blue .dtop .dtop-mark { font: 600 .8rem/1 var(--body); letter-spacing: .32em; text-transform: uppercase; color: var(--fg) !important; text-decoration: none; white-space: nowrap; }
 .dtop-nav { display: flex; gap: 20px; flex: 1 1 auto; min-width: 0; }

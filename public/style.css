@@ -1022,7 +1022,7 @@ body.blue {
 body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--wash); }
 .blue .card:not(.chat), .blue .card.chat .chat-box, body.rv .block {
   background: var(--grain), var(--glass-bg); border-color: var(--glass-edge);
-  -webkit-backdrop-filter: blur(22px) saturate(115%); backdrop-filter: blur(22px) saturate(115%);
+  -webkit-backdrop-filter: none; backdrop-filter: none; /* blur under the moving snow flashed black/white while typing */
   box-shadow: inset 0 1px 0 var(--glass-hi), var(--lift);
 }
 .blue .card .card { background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
@@ -1080,7 +1080,7 @@ body.blue::before { content: ""; display: block; position: fixed; inset: 0; z-in
 /* Phones: the top bar is a slim strip with the wordmark and a Menu button; the menu (.dtop-sheet,
    theme.js opens it) lists every section. desktop.css replaces all of this from 1024px. */
 .dtop { display: block; position: sticky; top: 0; z-index: 50; margin: calc(-1 * max(20px, env(safe-area-inset-top))) -16px 14px; padding-top: env(safe-area-inset-top);
-  background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
+  background: color-mix(in srgb, var(--bg) 94%, transparent); /* no backdrop blur (flashing under the snow) */ border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent); }
 .dtop-in { height: 54px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dtop-nav, .dtop-find, .dtop-cta, .dtop-link { display: none; }
 .dtop-in .dtop-mark { margin-right: auto; }
