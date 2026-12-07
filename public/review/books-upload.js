@@ -199,7 +199,8 @@ function panel() {
       if (!r.ok) { status.textContent = `Stopped at page ${n}: ${say(r)}`; return; }
       bar.value = 40 + Math.round((n / probe.pages) * 60);
     }
-    done(box, fin.data.slug);
+    status.textContent = `Upload complete: all ${probe.pages} pages are in.`;
+    done(box, fin.data.slug, status);
   });
 
   box.append(el("h2", { id: "bookup-h", text: "Add a Book (PDF)" }),
@@ -216,8 +217,10 @@ function panel() {
   return box;
 }
 
-function done(box, slug) {
-  box.append(el("p", null, "The book is in. Its source is now in the Pending list for a second reviewer. Preview: ", el("a", { href: `/books/${slug}`, target: "_blank", rel: "noopener", text: `/books/${slug}` })));
+function done(box, slug, after) {
+  // Right under the form's own status line when there is one: the Books Added list sits at the end of the box.
+  const p = el("p", null, "The book is in. Its source is now in the Pending list for a second reviewer. Preview: ", el("a", { href: `/books/${slug}`, target: "_blank", rel: "noopener", text: `/books/${slug}` }));
+  if (after) after.after(p); else box.append(p);
 }
 
 /** Scanned pages: draw each page and let the site's AI read it. Picks up where it stopped. */
