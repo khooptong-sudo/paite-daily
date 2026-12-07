@@ -137,16 +137,20 @@
   const li = (...kids) => { const x = document.createElement("li"); x.append(...kids); return x; };
   const link = (href, text, dl) => { const x = document.createElement("a"); x.href = href; x.textContent = text; if (dl) x.download = ""; else { x.target = "_blank"; x.rel = "noopener"; } return x; };
   const btn = (text, fn) => { const x = document.createElement("button"); x.type = "button"; x.textContent = text; x.addEventListener("click", fn); return x; };
+  const colQ = () => { const c = $("arch-col").value.trim(); return c ? "?collection=" + encodeURIComponent(c) : ""; };
+  $("arch-col").value = localStorage.getItem("pd:pdscCollection") || "";
+  $("arch-col").addEventListener("change", (e) => { e.currentTarget.value = e.currentTarget.value.trim().toUpperCase(); localStorage.setItem("pd:pdscCollection", e.currentTarget.value); loadArchive(); });
   async function loadArchive() {
     try {
-      const r = await fetch("/admin/api/archive");
+      const r = await fetch("/admin/api/archive" + colQ());
+      $("arch-pkg").href = "/admin/api/archive/package" + colQ();
       if (!r.ok) return;
       const d = await r.json();
       $("arch-card").hidden = false;
       $("arch-swh").replaceChildren(...d.swh.map((s) => li(`${s.repo.replace("https://github.com/", "")}: ${s.lastArchived ? "last archived " + s.lastArchived.slice(0, 10) : s.status ? "requested, " + s.status : "not asked yet"} · `, link(s.browse, "Software Heritage"))));
       $("arch-oral").textContent = `${d.eligible.length} recording(s) ready to deposit, ${d.deposited} already deposited. Only recordings whose speaker agreed to the words naming PARADISEC are listed.`;
       $("arch-pkg").hidden = !d.eligible.length;
-      $("arch-items").replaceChildren(...d.eligible.map((x) => li(`${x.item} · ${x.title} · ${x.choice} · `, ...x.files.map((f) => link("/admin/api/archive/audio/" + f.path, f.name, true)), " ", btn("Mark as deposited", async () => {
+      $("arch-items").replaceChildren(...d.eligible.map((x) => li(`${x.item} · ${x.title} · ${x.choice} · `, ...x.files.map((f) => link("/admin/api/archive/audio/" + f.path + colQ(), f.name, true)), " ", btn("Mark as deposited", async () => {
         const item = prompt("The archive's item id for " + x.item, x.item);
         if (!item) return;
         const r2 = await post("/admin/api/archive/deposit", { id: x.id, item });

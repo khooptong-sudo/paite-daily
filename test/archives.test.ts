@@ -43,7 +43,7 @@ async function rec(o: Opt = {}): Promise<number> {
   await env.DB.prepare("INSERT INTO oral_segments (recording_id, n, r2_key, mime, bytes, duration_ms, sha256, created_at) VALUES (?1, 1, ?2, 'audio/webm', 40, 60000, ?3, ?4)").bind(id, `oral/${id}/1.webm`, "ab".repeat(32), NOW).run();
   return id;
 }
-const item = (id: number) => `PAITE2027-${id}`;
+const item = (id: number) => `PAITE${String(id).padStart(4, "0")}`;
 
 // ---------------------------------------------------------------------------------------------------- Software Heritage
 function fakeWeb(opts: { swhFail?: boolean; tags?: string[]; iaItem?: object | null } = {}) {
@@ -103,22 +103,43 @@ describe("oral package", () => {
     await env.DB.prepare("INSERT INTO oral_deposits (recording_id, archive, deposited_at, archive_item) VALUES (?1, 'paradisec', ?2, 'X')").bind(done, NOW).run();
     const p = await oralPackage(env);
     expect(p.count).toBe(2);
-    expect(Object.keys(p.files).sort()).toEqual(["files.txt", "metadata.csv", `transcripts/${item(open)}.txt`]);
+    expect(Object.keys(p.files).sort()).toEqual(["collection.txt", "files.txt", "metadata.csv", `transcripts/XX1-${item(open)}-transcript.txt`]);
     const csv = p.files["metadata.csv"];
-    expect(csv.split("\r\n")[0]).toBe("Item ID,Title,Description,Content language,Subject language,Country,Region,Speakers,Recording date,Access condition,Files");
+    expect(csv.split("\r\n")[0]).toBe("Item Identifier,Item Title,Item Description,Content Language,Subject Language,Country/Countries,Origination Date,Region,Original media,Data Categories,Data Type,Discourse Type,Dialect,Language as given," + Array(6).fill("Role,First name,Last name").join(","));
     expect(csv).toContain(`${item(open)},`);
     expect(csv).toContain(`${item(arch)},`);
     expect(csv).not.toContain(item(done));
-    expect(csv).toContain('"Said ""hi"", then\nleft. Call [email hidden] or [number hidden]"'); // commas, quotes and newlines escaped
-    expect(csv).toContain(",pck,IN,Lamka,Pu Thang,2027-01-15,Open (CC-BY-4.0),");
-    expect(csv).toContain(',pck,IN,Lamka,Paite speaker,2027-01-15,"Closed: archive only, not for public playback",');
+    expect(csv).toContain('"Said ""hi"", then\nleft. Call [email hidden] or [number hidden] Recorded in Lamka."'); // commas, quotes and newlines escaped
+    expect(csv).toContain(",pck,pck,IN,2027-01-15,,Digital audio,primary text,Sound,narrative,,Paite,speaker,Pu Thang,,interviewer,Ada Writer,,");
+    expect(csv).toContain(",speaker,Anonymous,,interviewer,");
+    const col = p.files["collection.txt"];
+    expect(col).toContain("Collection ID: XX1");
+    expect(col).toContain(`${item(open)}  Open (CC-BY-4.0)`);
+    expect(col).toContain(`${item(arch)}  Closed: archive only, not for public playback`);
+    expect(col).toContain("XX1 is a stand-in");
     expect(csv).not.toContain("Pu Hidden");
-    expect(csv).toContain(`${item(open)}_1.webm`);
-    expect(p.files["files.txt"]).toContain(`${"ab".repeat(32)}  40  ${item(open)}_1.webm`);
+        expect(p.files["files.txt"]).toContain(`${"ab".repeat(32)}  40  XX1-${item(open)}-1.webm`);
     for (const [name, text] of Object.entries(p.files)) {
       expect(text, name).not.toMatch(/@(?!lamkalabs)|98765|1948|Zou/);
     }
-    expect(p.files[`transcripts/${item(open)}.txt`]).toContain("[part 1] Hello [email hidden] call");
+    expect(p.files[`transcripts/XX1-${item(open)}-transcript.txt`]).toContain("[part 1] Hello [email hidden] call");
+  });
+
+  it("uses the collection ID in file names and writes the 32-column template", async () => {
+    const id = await rec({ transcript: JSON.stringify([{ n: 1, text: "Hi" }]) });
+    const p = await oralPackage(env, "TK1");
+    const [head, row] = p.files["metadata.csv"].split("\r\n");
+    expect(head.split(",")).toHaveLength(32);
+    expect(row).toContain(",Sound,narrative,");
+    expect(row).toContain("primary text");
+    expect(row).toContain("speaker,Pu Thang");
+    expect(p.files["files.txt"]).toContain(`TK1-${item(id)}-1.webm`);
+    expect(p.files["collection.txt"]).toContain("Collection ID: TK1");
+    expect(p.files["collection.txt"]).not.toContain("stand-in");
+    expect(Object.keys(p.files)).toContain(`transcripts/TK1-${item(id)}-transcript.txt`);
+    const owner = await signIn(OWNER);
+    expect((await get("/admin/api/archive/package?collection=tk-1", owner)).status).toBe(400);
+    expect((await get("/admin/api/archive/package?collection=TK1", owner)).headers.get("content-disposition")).toContain("paradisec-TK1.zip");
   });
 
   it("is a readable zip", async () => {
@@ -158,7 +179,7 @@ describe("archive box in /admin", () => {
     const ok = await rec({ choice: "archive" }), wiki = await rec({ choice: "wiki" }), old = await rec({ choice: "archive", terms: OLD_ARCHIVE_TERMS }), pend = await rec({ status: "pending" });
     const a = await get(`/admin/api/archive/audio/oral/${ok}/1.webm`, owner);
     expect(a.status).toBe(200);
-    expect(a.headers.get("content-disposition")).toContain(`${item(ok)}_1.webm`);
+    expect(a.headers.get("content-disposition")).toContain(`XX1-${item(ok)}-1.webm`);
     expect((await a.arrayBuffer()).byteLength).toBe(40);
     for (const id of [wiki, old, pend]) expect((await get(`/admin/api/archive/audio/oral/${id}/1.webm`, owner)).status).toBe(404);
     expect((await get("/admin/api/archive/audio/oral/999/1.webm", owner)).status).toBe(404);

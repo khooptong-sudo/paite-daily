@@ -6,7 +6,7 @@ import { hashIp, mail } from "./apply";
 import { hex, ITERATIONS, MAX_PASSWORD, MIN_PASSWORD, pbkdf2, randomToken, sameBytes, sha256, unhex } from "./login";
 import { handleWikiApi } from "./kbapi";
 import { recentErrors } from "./observability";
-import { archiveAudio, archiveState, installIaWorkflow, iaItem, markDeposited, oralPackage, takedownDone, zipStore } from "./archives";
+import { DEFAULT_COLLECTION, archiveAudio, archiveState, isCollectionId, installIaWorkflow, iaItem, markDeposited, oralPackage, takedownDone, zipStore } from "./archives";
 import { checkDataset, prepareSnapshot, snapshotState, zenodoLatest } from "./snapshot";
 import { json, type Deps, type Env } from "./types";
 
@@ -214,15 +214,17 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
   // Archive deposits (plans/037): owner only. The site prepares things; the owner uploads to the language archive and marks it done.
   if (pathname.startsWith("/admin/api/archive")) {
     if (!owner) return json({ error: "owner_only" }, 403);
+    const col = new URL(req.url).searchParams.get("collection") ?? DEFAULT_COLLECTION;
+    if (!isCollectionId(col)) return json({ error: "bad_collection" }, 400);
     try {
-      if (pathname === "/admin/api/archive" && req.method === "GET") return json(await archiveState(env));
+      if (pathname === "/admin/api/archive" && req.method === "GET") return json(await archiveState(env, col));
       if (pathname === "/admin/api/archive/package" && req.method === "GET") {
-        const { count, files } = await oralPackage(env);
+        const { count, files } = await oralPackage(env, col);
         if (!count) return json({ error: "nothing_to_deposit" }, 404);
-        return new Response(zipStore(files), { headers: { "content-type": "application/zip", "content-disposition": 'attachment; filename="paradisec-package.zip"', "cache-control": "no-store" } });
+        return new Response(zipStore(files), { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="paradisec-${col}.zip"`, "cache-control": "no-store" } });
       }
       const au = /^\/admin\/api\/archive\/audio\/(oral\/\d{1,10}\/\d{1,3}\.(?:webm|ogg|mp4))$/.exec(pathname);
-      if (au && req.method === "GET") return (await archiveAudio(req, env, au[1])) ?? json({ error: "not_found" }, 404);
+      if (au && req.method === "GET") return (await archiveAudio(req, env, au[1], col)) ?? json({ error: "not_found" }, 404);
       if (pathname === "/admin/api/archive/workflow" && req.method === "POST") return json(await installIaWorkflow(env, deps.fetch ?? fetch));
       if (pathname === "/admin/api/archive/deposit" && req.method === "POST") {
         const item = str("item", 80);

@@ -174,10 +174,11 @@ const ELIGIBLE = `r.status = 'accepted' AND EXISTS (SELECT 1 FROM consents c WHE
   AND c.terms = CASE r.consent_choice WHEN 'open' THEN ?1 WHEN 'archive' THEN ?2 END)`;
 const NOT_DEPOSITED = "AND NOT EXISTS (SELECT 1 FROM oral_deposits d WHERE d.recording_id = r.id AND d.archive = 'paradisec')";
 
-const year = (r: Pick<Rec, "recorded_at">) => new Date(r.recorded_at).getUTCFullYear();
-export const itemId = (r: Pick<Rec, "id" | "recorded_at">) => `PAITE${year(r)}-${r.id}`;
+export const DEFAULT_COLLECTION = "XX1";
+export const isCollectionId = (s: string) => /^[A-Z][A-Z0-9]{1,9}$/.test(s);
+export const itemId = (r: Pick<Rec, "id">) => `PAITE${String(r.id).padStart(4, "0")}`;
 const ext = (key: string) => key.split(".").pop() ?? "bin";
-const fileName = (r: Pick<Rec, "id" | "recorded_at">, s: Pick<Seg, "n" | "r2_key">) => `${itemId(r)}_${s.n}.${ext(s.r2_key)}`;
+const fileName = (collection: string, r: Pick<Rec, "id">, s: Pick<Seg, "n" | "r2_key">) => `${collection}-${itemId(r)}-${s.n}.${ext(s.r2_key).toLowerCase()}`;
 
 async function eligible(env: Env, deposited: boolean): Promise<{ recs: Rec[]; segs: Map<number, Seg[]> }> {
   const { results: recs } = await env.DB.prepare(`SELECT r.* FROM oral_recordings r WHERE ${ELIGIBLE} ${deposited ? "" : NOT_DEPOSITED} ORDER BY r.id`).bind(TERMS.oralOpen, TERMS.oralArchive).all<Rec>();
@@ -190,42 +191,56 @@ async function eligible(env: Env, deposited: boolean): Promise<{ recs: Rec[]; se
   return { recs, segs };
 }
 
-const COLUMNS = ["Item ID", "Title", "Description", "Content language", "Subject language", "Country", "Region", "Speakers", "Recording date", "Access condition", "Files"];
+// PARADISEC item sheet, template v3 (2025-06-12): 14 fixed columns, then six Role / First name / Last name groups.
+const COLUMNS = ["Item Identifier", "Item Title", "Item Description", "Content Language", "Subject Language", "Country/Countries", "Origination Date", "Region", "Original media", "Data Categories", "Data Type", "Discourse Type", "Dialect", "Language as given", ...Array.from({ length: 6 }, () => ["Role", "First name", "Last name"]).flat()];
 const cell = (v: string) => {
   const t = /^[=+\-@]/.test(v) ? "'" + v : v; // a spreadsheet must not run typed text as a formula
   return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
-const LANG: Record<string, string> = { pck: "pck", en: "eng", mixed: "pck; eng" };
+const LANG: Record<string, string> = { pck: "pck", en: "eng", mixed: "pck|eng" };
+const LANG_NAME: Record<string, string> = { pck: "Paite", en: "English", mixed: "Paite|English" };
 
 /** The package for the language archive: the eligible recordings not yet deposited. No contact details, birth years or audio bytes. */
-export async function oralPackage(env: Env): Promise<{ count: number; files: Record<string, string> }> {
+export async function oralPackage(env: Env, collection = DEFAULT_COLLECTION): Promise<{ count: number; files: Record<string, string> }> {
   const { recs, segs } = await eligible(env, false);
-  const rows: string[] = [], list: string[] = [], files: Record<string, string> = {};
+  const rows: string[] = [], list: string[] = [], access: string[] = [], files: Record<string, string> = {};
   for (const r of recs) {
     const item = itemId(r), mine = segs.get(r.id) ?? [];
-    const speakers = r.show_name && r.speaker_name ? r.speaker_name : "Paite speaker";
+    const where = r.village ?? r.place;
+    const interviewer = hideContacts(r.interviewer ?? "") || "Unknown";
     rows.push([
-      item, titleOf(r), r.summary ?? "", LANG[r.language] ?? r.language, "pck", "IN", r.village ?? r.place ?? "", speakers,
-      new Date(r.recorded_at).toISOString().slice(0, 10), r.consent_choice === "open" ? OPEN_ACCESS : CLOSED_ACCESS, mine.map((s) => fileName(r, s)).join("; "),
+      item, titleOf(r), `${r.summary ?? ""}${where ? ` Recorded in ${where}.` : ""}`.trim(), LANG[r.language] ?? r.language, "pck", "IN",
+      new Date(r.recorded_at).toISOString().slice(0, 10), "", "Digital audio", "primary text", "Sound", "narrative", "", LANG_NAME[r.language] ?? "",
+      "speaker", r.show_name && r.speaker_name ? r.speaker_name : "Anonymous", "", "interviewer", interviewer, "",
+      ...Array(12).fill(""),
     ].map((v) => cell(hideContacts(v))).join(","));
-    for (const s of mine) list.push(`${s.sha256}  ${s.bytes}  ${fileName(r, s)}`);
+    access.push(`${item}  ${r.consent_choice === "open" ? OPEN_ACCESS : CLOSED_ACCESS}`);
+    for (const s of mine) list.push(`${s.sha256}  ${s.bytes}  ${fileName(collection, r, s)}`);
     const parts = partsOf(r);
     if (parts.length) {
       const marks = marksOf(r).filter((m) => m.label);
-      files[`transcripts/${item}.txt`] = hideContacts(`${titleOf(r)}\n\n${parts.map((p) => `[part ${p.n}] ${p.text}`).join("\n\n")}\n${marks.length ? `\nTime marks:\n${marks.map((m) => `${Math.floor(m.ms / 60000)}:${String(Math.floor(m.ms / 1000) % 60).padStart(2, "0")} ${m.label}`).join("\n")}\n` : ""}`);
+      files[`transcripts/${collection}-${item}-transcript.txt`] = hideContacts(`${titleOf(r)}\n\n${parts.map((p) => `[part ${p.n}] ${p.text}`).join("\n\n")}\n${marks.length ? `\nTime marks:\n${marks.map((m) => `${Math.floor(m.ms / 60000)}:${String(Math.floor(m.ms / 1000) % 60).padStart(2, "0")} ${m.label}`).join("\n")}\n` : ""}`);
     }
   }
-  return { count: recs.length, files: { "metadata.csv": [COLUMNS.join(","), ...rows].join("\r\n") + "\r\n", ...files, "files.txt": "sha256  bytes  file\n" + list.join("\n") + (list.length ? "\n" : "") } };
+  const collectionTxt = [
+    `Collection ID: ${collection}`, "Collection Title: Paite oral histories (Paite Daily)",
+    "Collection Description: Oral histories in Paite recorded with elders through Paite Daily (paite.lamkalabs.com), each with the speaker's recorded agreement.",
+    "Collector first name: (fill in)", "Collector last name: (fill in)", "",
+    "Access per item (set this in the PARADISEC catalog; the spreadsheet has no access column):", ...access, "",
+    ...(collection === DEFAULT_COLLECTION ? ["XX1 is a stand-in. Put the collection ID PARADISEC gives you in the Admin box and download the package again."] : []),
+    "Audio is in the format the phone recorded (webm/ogg/mp4). PARADISEC keeps WAV and MP3, so ask them whether they convert it or you should.", "",
+  ].join("\n");
+  return { count: recs.length, files: { "metadata.csv": [COLUMNS.join(","), ...rows].join("\r\n") + "\r\n", "collection.txt": collectionTxt, ...files, "files.txt": "sha256  bytes  file\n" + list.join("\n") + (list.length ? "\n" : "") } };
 }
 
 /** One audio part for the owner, only when its recording could go to the archive. Null otherwise. */
-export async function archiveAudio(req: Request, env: Env, key: string): Promise<Response | null> {
+export async function archiveAudio(req: Request, env: Env, key: string, collection = DEFAULT_COLLECTION): Promise<Response | null> {
   const { recs, segs } = await eligible(env, true);
   for (const r of recs) {
     const s = (segs.get(r.id) ?? []).find((x) => x.r2_key === key);
     if (!s) continue;
     const res = await streamPart(req, env, key, "private, no-store");
-    res.headers.set("content-disposition", `attachment; filename="${fileName(r, s)}"`);
+    res.headers.set("content-disposition", `attachment; filename="${fileName(collection, r, s)}"`);
     return res;
   }
   return null;
@@ -249,7 +264,7 @@ export async function takedownDone(env: Env, id: number, now: number): Promise<b
 }
 
 /** Everything the /admin archive box shows. */
-export async function archiveState(env: Env) {
+export async function archiveState(env: Env, collection = DEFAULT_COLLECTION) {
   const { recs, segs } = await eligible(env, false);
   const takedowns = (await env.DB.prepare("SELECT recording_id AS id, archive_item AS item, takedown_needed_at AS neededAt FROM oral_deposits WHERE takedown_needed_at IS NOT NULL AND takedown_done_at IS NULL ORDER BY takedown_needed_at").all<{ id: number; item: string | null; neededAt: number }>()).results;
   const swh = [];
@@ -260,7 +275,7 @@ export async function archiveState(env: Env) {
   }
   const deposited = (await env.DB.prepare("SELECT count(*) AS n FROM oral_deposits WHERE archive = 'paradisec'").first<{ n: number }>())?.n ?? 0;
   return {
-    eligible: recs.map((r) => ({ id: r.id, item: itemId(r), title: titleOf(r), choice: r.consent_choice, files: (segs.get(r.id) ?? []).map((s) => ({ name: fileName(r, s), path: s.r2_key })) })),
-    deposited, takedowns, swh,
+    eligible: recs.map((r) => ({ id: r.id, item: itemId(r), title: titleOf(r), choice: r.consent_choice, files: (segs.get(r.id) ?? []).map((s) => ({ name: fileName(collection, r, s), path: s.r2_key })) })),
+    collection, deposited, takedowns, swh,
   };
 }
