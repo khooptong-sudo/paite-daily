@@ -35,6 +35,7 @@ import { handleGroups, renderGroups } from "./groups";
 import { refreshAllBoards, renderWall } from "./groupboards";
 import { handleEventsPage, nowLine, refreshRunning } from "./events";
 import { handleCertificates } from "./certificates";
+import { handleTeach } from "./teach";
 import { handleReview } from "./review";
 import { handleAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
@@ -56,7 +57,7 @@ import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypag
 /** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
 async function sitemap(env: Env): Promise<Response> {
   const base = "https://paite.lamkalabs.com";
-  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/new-words", "/groups", "/events", "/elder", "/la", "/contributors"];
+  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/new-words", "/groups", "/events", "/teach", "/elder", "/la", "/contributors"];
   const wiki = env.WIKI_PUBLIC === "1" ? [...(await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE status = 'published'").all<{ slug: string }>()).results.map((a) => `/wiki/${a.slug}`), ...(await publicEntityPaths(env))] : [];
   const oral = (await env.DB.prepare("SELECT id FROM oral_recordings WHERE status = 'accepted' AND consent_choice != 'archive' ORDER BY id").all<{ id: number }>()).results.map((r) => `/oral/${r.id}`);
   const urls = [...pages, ...(await publishedSongPaths(env)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
@@ -91,6 +92,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/listen") return new Response(renderListen(await getClips(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/daily") return new Response(renderDaily(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/certificates" || pathname.startsWith("/certificates/") || pathname === "/verify" || pathname.startsWith("/verify/") || pathname.startsWith("/api/certificates/")) { const r = await handleCertificates(req, env, deps.now()); if (r) return r; }
+      if (pathname === "/teach" || pathname.startsWith("/teach/")) { const r = await handleTeach(req, env, deps.now(), ctx); if (r) return r; }
       if (pathname === "/events" || pathname.startsWith("/events/")) { const r = await handleEventsPage(req, env, deps.now()); if (r) return r; }
       if (pathname === "/groups" && req.method === "GET") return new Response(await renderWall(env, await nowLine(env, deps.now())), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
       if (pathname === "/learn") return new Response(renderLearn(await nowLine(env, deps.now())), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });

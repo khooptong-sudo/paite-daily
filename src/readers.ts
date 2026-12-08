@@ -161,6 +161,7 @@ async function renderList(env: Env, url: URL, now: number): Promise<Response> {
 <div class="dy-wrap rd">
 <nav class="rd-chips" aria-label="Kind">${chips}</nav>
 ${sections}
+<p class="rd-more">Print it: <a class="rd-link" href="/teach">teaching packs</a></p>
 </div>
 ${FOOTER}
 </main>`;

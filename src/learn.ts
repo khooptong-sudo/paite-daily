@@ -194,6 +194,7 @@ ${dtop("learn")}
 ${live && `<p class="ln-read">${live}</p>`}
 <p class="ln-read"><a href="/certificates">Your certificates</a></p>
 <p class="ln-read"><a href="/read">Read Paite: stories and poems by level</a></p>
+<p class="ln-read"><a href="/teach">Teaching packs to print</a></p>
 <p class="ln-read"><a href="/try">Mistakes welcome: try a sentence, get it corrected</a></p>
 <p class="ln-read"><a href="/new-words">Paite words for new things</a></p>
 <p class="ln-read"><a href="/elder">Ask an Elder: questions about Paite, answered by voice</a></p>

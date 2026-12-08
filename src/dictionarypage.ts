@@ -36,14 +36,14 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=229">
+<link rel="stylesheet" href="/dictionary.css?v=230">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
 <div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=229" defer></script>
+<script src="/dict.js?v=230" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
@@ -107,6 +107,7 @@ export async function dictionaryHome(req: Request, env: Env, now: number, ctx?: 
 <section class="card dict-card">${form}</section>
 ${addForm(q, missing, looksEnglish(q), true)}
 <p class="dict-credit">Missing a word for something new? <a href="/new-words">Propose one</a>.</p>
+<p class="dict-credit">Print it: <a href="/teach">teaching packs</a>.</p>
 <p class="dict-credit">Works offline after your first search.</p>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
 </main>`, { noindex: !!q, sitekey: env.TURNSTILE_SITE_KEY }));

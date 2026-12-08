@@ -3,6 +3,7 @@
 // item is added. Add new items at the top of NEWS.
 (() => {
   const NEWS = [
+    { id: "2026-12-08-teach", date: "2026-12-08", title: "Teaching Packs", text: "Free printable pages for schools, Sunday schools and families: word lists, flashcards, worksheets with answer keys, phrase sheets, readers and songs. Every Paite word was checked by a Paite speaker.", href: "/teach" },
     { id: "2026-12-08-certificates", date: "2026-12-08", title: "Certificates", text: "Reached a milestone? Issue a certificate for your checked sentences, words or recordings. Print it or save it as a PDF; anyone can check it is real.", href: "/certificates" },
     { id: "2026-12-08-events", date: "2026-12-08", title: "Events", text: "Community pushes with a shared goal. Christmas words week starts 18 December: translate and record Christmas sentences together.", href: "/events" },
     { id: "2026-12-08-boards", date: "2026-12-08", title: "Groups Helping Paite", text: "Your group now sees what it gave to Paite together: verified sentences, recordings and words. Leaders can show the group on the public wall.", href: "/groups" },
