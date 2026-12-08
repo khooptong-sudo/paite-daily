@@ -193,8 +193,22 @@ const app = createApp({
   now: () => Date.now(),
 });
 
+/** Security headers on every response the worker makes (static files get the same from public/_headers). */
+export const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000",
+};
+export function withSecurityHeaders(res: Response): Response {
+  if (res.status === 101 || res.webSocket) return res;
+  const out = new Response(res.body, res); // headers of fetched/redirect responses are immutable
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
+
 export default {
-  fetch: (req: Request, env: Env, ctx: ExecutionContext) => app(req, env, ctx),
+  fetch: async (req: Request, env: Env, ctx: ExecutionContext) => withSecurityHeaders(await app(req, env, ctx)),
   scheduled: async (c: ScheduledController, env: Env, ctx: ExecutionContext) => {
     ctx.waitUntil(
       c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "say", () => runSay(env, Date.now()))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now()))).then(() => logged(env, "group_boards", () => refreshAllBoards(env, Date.now()))).then(() => logged(env, "events", () => refreshRunning(env, Date.now())))
