@@ -4,7 +4,7 @@
   const W = 1080, H = 1350, PAD = 110, MAXW = W - PAD * 2;
   // Puandum colours, as in public/mypuan.js.
   const STRIPES = ["#d71920", "#000000", "#f6ff00", "#000000", "#00a651", "#000000"];
-  const LABELS = { word: "Word of the Day", saying: "Pau Upa", sentence: "Sentence of the Day" };
+  const LABELS = { word: "Word of the Day", saying: "Pau Upa", sentence: "Sentence of the Day", event: "Event" };
   const SITE = "https://paite.lamkalabs.com/daily";
   const fonts = () => {
     const css = getComputedStyle(document.documentElement);
@@ -69,14 +69,14 @@
       }
     }
     g.fillStyle = "#111"; g.font = `400 52px ${f.display}`; g.fillText("Paite Daily", PAD, H - 130, MAXW);
-    g.fillStyle = "#5d6066"; g.font = `400 34px ${f.body}`; g.fillText("paite.lamkalabs.com/daily", PAD, H - 78, MAXW);
+    g.fillStyle = "#5d6066"; g.font = `400 34px ${f.body}`; g.fillText(item.site || "paite.lamkalabs.com/daily", PAD, H - 78, MAXW);
     return new Promise((r) => k.toBlob(r, "image/png"));
   }
   async function share(kind, item, date) {
     const blob = await draw(kind, item, date);
     if (!blob) return "Could not make the picture.";
-    const file = new File([blob], `paite-${kind}-${date}.png`, { type: "image/png" });
-    const text = `${item.paite} — ${item.english}\n${SITE}`;
+    const file = new File([blob], `paite-${kind}-${item.slug || date}.png`, { type: "image/png" });
+    const text = `${item.paite} — ${item.english}\n${item.url || SITE}`;
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], text }); if (window.pdTrack) window.pdTrack("share"); return ""; } catch (e) { return e && e.name === "AbortError" ? "" : "Could not share the picture."; }
     }

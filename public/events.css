@@ -1,0 +1,8 @@
+/* Events (/events, /events/<slug>): reuses the /groups look (learn.css). */
+.ln h2{margin-top:24px}
+.ln .ev-state{margin:0 0 8px;color:var(--muted);font-weight:600}
+.ln .ev-hl{display:inline-block;padding:2px 8px;font:600 .75rem var(--body);border:1px solid #1a7f37;border-radius:999px;color:#1a7f37}
+.ln .ev-btn{min-height:48px;padding:8px 14px;font:600 .95rem var(--body);color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.ln ul.ev-entries li a{color:inherit}
+.event-now{margin:8px 0;text-align:center;font-size:.95rem}
+.event-now a{color:inherit}

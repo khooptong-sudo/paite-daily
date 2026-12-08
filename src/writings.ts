@@ -1,3 +1,4 @@
+import { enterableEvent, runningEvents } from "./events";
 import { isOwner, reviewerName } from "./access";
 import { mail, owners } from "./apply";
 import { CC_BY, EVIDENCE_LABEL, recordConsent, TERMS, withdrawConsent } from "./consent";
@@ -65,7 +66,7 @@ const fail = (error: string, status = 400) => json({ error, message: MSG[error] 
 type Piece = {
   id: number; writer_id: number; kind: string; title: string; body: string; lang: string; status: string; slug: string | null;
   agreed_at: number | null; pending_title: string | null; pending_body: string | null; edit_submitted_at: number | null;
-  review_note: string | null; reviewed_by: string | null; kb_source_id: number | null; created_at: number; updated_at: number; published_at: number | null;
+  review_note: string | null; reviewed_by: string | null; kb_source_id: number | null; campaign_id: number | null; created_at: number; updated_at: number; published_at: number | null;
 };
 const own = (env: Env, id: unknown, writerId: number) =>
   isId(id) ? env.DB.prepare("SELECT * FROM writings WHERE id = ?1 AND writer_id = ?2").bind(id, writerId).first<Piece>() : Promise.resolve(null);
@@ -81,17 +82,21 @@ export async function handleWriterPieces(env: Env, deps: Deps, w: Writer, method
        FROM writings WHERE writer_id = ?1 ORDER BY updated_at DESC, id DESC`).bind(w.id).all<Record<string, unknown>>();
     return json({ pieces: results.map((r) => ({ id: r.id, kind: r.kind, title: r.title, status: r.status, slug: r.slug, updatedAt: r.updated_at, publishedAt: r.published_at, hasPendingEdit: r.pend === 1, editSubmitted: r.queued === 1, reads: r.reads, comments: r.comments })) });
   }
+  if (sub === "/events" && method === "GET") return json({ events: await runningEvents(env, now, "writing") });
   if (sub === "/piece" && method === "GET") {
     const p = await own(env, Number(q.get("id")), w.id);
     if (!p) return fail("not_found", 404);
-    return json({ piece: { id: p.id, kind: p.kind, lang: p.lang, status: p.status, slug: p.slug, title: p.pending_title ?? p.title, body: p.pending_body ?? p.body, hasPendingEdit: p.pending_title !== null, editSubmitted: p.edit_submitted_at !== null, reviewNote: p.review_note, agreedAt: p.agreed_at, updatedAt: p.updated_at, publishedAt: p.published_at } });
+    return json({ piece: { id: p.id, kind: p.kind, lang: p.lang, status: p.status, slug: p.slug, campaignId: p.campaign_id, title: p.pending_title ?? p.title, body: p.pending_body ?? p.body, hasPendingEdit: p.pending_title !== null, editSubmitted: p.edit_submitted_at !== null, reviewNote: p.review_note, agreedAt: p.agreed_at, updatedAt: p.updated_at, publishedAt: p.published_at } });
   }
   if (sub === "/piece/save" && method === "POST") {
     const title = cleanText(b.title, 160), body = readBody(b.body);
     if (!title || !body || !KINDS.includes(b.kind as never) || !LANGS.includes(b.lang as never)) return fail("bad_request");
+    // campaignId: a running writing event to enter (set), null to leave it, absent to keep as is. Only drafts change.
+    const cid = b.campaignId === undefined ? undefined : b.campaignId === null ? null : Number.isInteger(b.campaignId) && (await enterableEvent(env, b.campaignId as number, now)) ? (b.campaignId as number) : false;
+    if (cid === false) return fail("bad_request");
     if (b.id === undefined || b.id === null) {
-      const r = await env.DB.prepare("INSERT INTO writings (writer_id, kind, title, body, lang, status, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, 'draft', ?6, ?6) RETURNING id")
-        .bind(w.id, b.kind, title, body, b.lang, now).first<{ id: number }>();
+      const r = await env.DB.prepare("INSERT INTO writings (writer_id, kind, title, body, lang, status, created_at, updated_at, campaign_id) VALUES (?1, ?2, ?3, ?4, ?5, 'draft', ?6, ?6, ?7) RETURNING id")
+        .bind(w.id, b.kind, title, body, b.lang, now, cid ?? null).first<{ id: number }>();
       return json({ id: r!.id });
     }
     const p = await own(env, b.id, w.id);
@@ -104,7 +109,7 @@ export async function handleWriterPieces(env: Env, deps: Deps, w: Writer, method
         .bind(p.id, same ? null : title, same ? null : body, same ? 1 : 0, now).run();
       return json({ id: p.id });
     }
-    await env.DB.prepare("UPDATE writings SET kind = ?2, title = ?3, body = ?4, lang = ?5, status = 'draft', updated_at = ?6 WHERE id = ?1").bind(p.id, b.kind, title, body, b.lang, now).run();
+    await env.DB.prepare("UPDATE writings SET kind = ?2, title = ?3, body = ?4, lang = ?5, status = 'draft', updated_at = ?6, campaign_id = CASE WHEN ?7 THEN ?8 ELSE campaign_id END WHERE id = ?1").bind(p.id, b.kind, title, body, b.lang, now, cid === undefined ? 0 : 1, cid ?? null).run();
     return json({ id: p.id });
   }
   if (sub === "/piece/submit" && method === "POST") {
@@ -294,12 +299,12 @@ export async function handleWritingsReview(env: Env, deps: Deps, email: string, 
   if (fromSource) return fromSource;
   if (sub === "/queue" && method === "GET") {
     const { results } = await env.DB.prepare(
-      `SELECT w.id, w.kind, w.title, w.body, w.lang, w.status, w.pending_title, w.pending_body, w.edit_submitted_at, w.updated_at, w.agreed_at, r.name AS wname, r.email AS wemail, r.id AS wid
+      `SELECT w.id, w.kind, w.title, w.body, w.lang, w.status, w.pending_title, w.pending_body, w.edit_submitted_at, w.updated_at, w.agreed_at, r.name AS wname, r.email AS wemail, r.id AS wid, (SELECT c.title FROM campaigns c WHERE c.id = w.campaign_id) AS event
        FROM writings w JOIN writers r ON r.id = w.writer_id WHERE ${queued.replace(/status/g, "w.status").replace(/edit_submitted_at/g, "w.edit_submitted_at")} ORDER BY COALESCE(w.edit_submitted_at, w.agreed_at, w.updated_at), w.id`).all<Record<string, unknown>>();
     return json({ queue: results.map((r) => {
       const edit = r.status === "published";
       // `kind` is the piece's kind (article, poem, ...); `change` says whether this is a new piece or an edit of a published one.
-      return { id: r.id, kind: r.kind, change: edit ? "edit" : "new", title: edit ? r.pending_title : r.title, body: edit ? r.pending_body : r.body, oldTitle: edit ? r.title : null, oldBody: edit ? r.body : null, lang: r.lang, writer: { id: r.wid, name: r.wname, email: r.wemail }, submittedAt: r.edit_submitted_at ?? r.agreed_at ?? r.updated_at };
+      return { id: r.id, kind: r.kind, change: edit ? "edit" : "new", title: edit ? r.pending_title : r.title, body: edit ? r.pending_body : r.body, oldTitle: edit ? r.title : null, oldBody: edit ? r.body : null, lang: r.lang, event: r.event ?? null, writer: { id: r.wid, name: r.wname, email: r.wemail }, submittedAt: r.edit_submitted_at ?? r.agreed_at ?? r.updated_at };
     }) });
   }
   if (sub === "/decide" && method === "POST") {
@@ -579,7 +584,7 @@ function shell(title: string, desc: string, canon: string, body: string, opts: {
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/writings.css">
-<link rel="stylesheet" href="/marks.css?v=226">
+<link rel="stylesheet" href="/marks.css?v=227">
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="cp blue${opts.piece ? " wpage" : ""}">

@@ -233,6 +233,18 @@
     const body = el("textarea", { maxlength: 100000, rows: 12, disabled: locked, "data-editor": "desk", "data-upload": "/write/api/img", "aria-label": "Text" });
     body.value = piece.body || ""; // set before the editor wraps it
     const out = el("p", { class: "meta", role: "status" });
+    // A running writing event: one checkbox, on a new piece or a draft.
+    const entry = el("input", { type: "checkbox", id: "event-in" });
+    const entryRow = el("label", { class: "check", for: "event-in", hidden: true }, entry, el("span", { id: "event-in-t" }));
+    let eventId = null;
+    if (!locked && piece.status !== "published") call("events").then((r) => {
+      const ev = r.ok && r.data.events && r.data.events[0];
+      const own = ev && piece.campaignId === ev.id;
+      if (!ev && !piece.campaignId) return;
+      eventId = ev ? ev.id : piece.campaignId; entry.checked = !!own || (!ev && !!piece.campaignId);
+      document.getElementById("event-in-t").textContent = "Enter this in " + (ev ? ev.title : "the event");
+      entryRow.hidden = !ev && !own; entry.addEventListener("change", mark);
+    });
     const picNote = el("p", { class: "meta", text: "Only add pictures you took, or may share with this piece." });
     const agreeBox = el("div", { class: "agree", hidden: true });
 
@@ -248,7 +260,7 @@
       if (busy || locked) return false;
       if (!title.value.trim() || !body.value.trim()) { if (!quiet) out.textContent = "Add a title and some text first."; return false; }
       busy = true;
-      const r = await call("piece/save", { id: id || undefined, kind: kind.value, title: title.value.trim(), body: body.value, lang: lang.value });
+      const r = await call("piece/save", { id: id || undefined, kind: kind.value, title: title.value.trim(), body: body.value, lang: lang.value, ...(eventId !== null ? { campaignId: entry.checked ? eventId : null } : {}) });
       busy = false;
       if (!r.ok) { out.textContent = problem(r); return false; }
       id = r.data.id; clean();
@@ -303,7 +315,7 @@
       el("form", { on: { submit: (e) => e.preventDefault() } }, field("Title", title),
         el("div", { class: "bar" }, field("Kind", kind), field("Language", lang)),
         field("Text", body, "Use *bold*, _italic_ and ~strike~ like WhatsApp. The preview shows how it will look."),
-        picNote, agreeBox, out, actions)));
+        picNote, entryRow, agreeBox, out, actions)));
   }
 
   // ---- Stats

@@ -84,6 +84,40 @@
       }));
     } catch {}
   }
+  // ---------- events (owner) ----------
+  const IST_MS = 330 * 60000;
+  const toLocal = (ms) => new Date(ms + IST_MS).toISOString().slice(0, 16);
+  const fromLocal = (v) => new Date(v + ":00+05:30").getTime();
+  let evId = null;
+  const evForm = (e) => {
+    evId = e ? e.id : null;
+    $("ev-slug").value = e ? e.slug : ""; $("ev-title").value = e ? e.title : ""; $("ev-kind").value = e ? e.kind : "sentences"; $("ev-intro").value = e ? e.intro : "";
+    $("ev-start").value = e ? toLocal(e.starts_at) : ""; $("ev-end").value = e ? toLocal(e.ends_at) : ""; $("ev-goal").value = e ? e.goal : 100;
+    $("ev-pack").value = e && e.say_pack ? e.say_pack : ""; $("ev-status").value = e ? e.status : "draft"; $("ev-out").textContent = "";
+  };
+  async function loadEvents() {
+    try {
+      const r = await fetch("/admin/api/events");
+      if (!r.ok) return;
+      const d = await r.json();
+      $("events-card").hidden = false;
+      $("ev-pack").replaceChildren(...[["", "None"], ...d.packs.map((p) => [p, p])].map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+      $("ev-list").replaceChildren(...d.events.map((e) => {
+        const li = document.createElement("li"), b = document.createElement("button");
+        b.type = "button"; b.textContent = "Edit"; b.addEventListener("click", () => evForm(e));
+        li.append(`${e.title} · /events/${e.slug} · ${e.status} · ${toLocal(e.starts_at).replace("T", " ")} to ${toLocal(e.ends_at).replace("T", " ")} `, b);
+        return li;
+      }));
+    } catch {}
+  }
+  $("ev-new").addEventListener("click", () => evForm(null));
+  $("ev-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!$("ev-start").value || !$("ev-end").value) { say($("ev-out"), "Set the start and end.", false); return; }
+    const r = await post("/admin/api/events/save", { id: evId, slug: $("ev-slug").value, title: $("ev-title").value, kind: $("ev-kind").value, intro: $("ev-intro").value, startsAt: fromLocal($("ev-start").value), endsAt: fromLocal($("ev-end").value) + 59999, goal: Number($("ev-goal").value), sayPack: $("ev-pack").value || null, status: $("ev-status").value });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { evId = d.id; say($("ev-out"), "Saved.", true); loadEvents(); } else say($("ev-out"), d.message || "Could not save.", false);
+  });
   async function loadConsents() {
     try {
       const r = await fetch("/admin/api/consents?q=" + encodeURIComponent($("consents-q").value));
@@ -178,7 +212,7 @@
     $("who").textContent = `${m.email}${m.superuser ? " · owner" : " · admin"}`;
     $("dash").hidden = false;
     showAI(await (await fetch("/admin/api/ai")).json());
-    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); loadSnapshot(); loadArchive(); }
+    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); loadSnapshot(); loadArchive(); loadEvents(); }
   })();
   $("export-run").addEventListener("click", async (e) => {
     const btn = e.currentTarget, out = $("export-out");

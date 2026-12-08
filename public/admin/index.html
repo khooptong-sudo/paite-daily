@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/admin/admin.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=226" defer></script>
-<link rel="stylesheet" href="/editor.css?v=226">
-<link rel="stylesheet" href="/marks.css?v=226">
-<script src="/marks.js?v=226"></script><script src="/editor.js?v=226"></script>
+<script src="/segmented.js?v=227" defer></script>
+<link rel="stylesheet" href="/editor.css?v=227">
+<link rel="stylesheet" href="/marks.css?v=227">
+<script src="/marks.js?v=227"></script><script src="/editor.js?v=227"></script>
 </head>
 <body class="blue cp">
 <header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Paite Daily</a><a class="back" href="/admin/wiki">Paite Wiki</a><button type="button" class="link-btn" id="sign-out">Sign out</button></div><h1>Admin<small id="who">Signing inÃ¢â‚¬Â¦</small></h1></header>
@@ -94,11 +94,28 @@
     <form id="consents-form" class="actions"><input id="consents-q" type="search" aria-label="Search consent records" maxlength="100"> <button type="submit">Search</button> <a href="/admin/api/consents.csv" download>Download CSV</a></form>
     <ul class="adm-list" id="consents"></ul>
   </section>
+  <section class="card" aria-labelledby="ev-h" id="events-card" hidden>
+    <h2 id="ev-h">Events<small>Dated Pushes at /events. Times Are India Standard Time</small></h2>
+    <ul class="adm-list" id="ev-list"></ul>
+    <form id="ev-form" class="adm-form" novalidate>
+      <label>Address (3-40 letters, numbers, dashes)<input id="ev-slug" data-editor="off" maxlength="40" autocomplete="off"></label>
+      <label>Title<input id="ev-title" data-editor="off" maxlength="80" autocomplete="off"></label>
+      <label>Kind<select id="ev-kind"><option value="sentences">Sentences</option><option value="writing">Writing</option><option value="words">Words</option></select></label>
+      <label>Intro (English, up to 600)<textarea id="ev-intro" data-editor="off" maxlength="600" rows="3"></textarea></label>
+      <label>Starts<input id="ev-start" type="datetime-local"></label>
+      <label>Ends (to the end of that minute)<input id="ev-end" type="datetime-local"></label>
+      <label>Goal<input id="ev-goal" type="number" min="1" max="1000000" value="100"></label>
+      <label>Say pack (sentences events)<select id="ev-pack"></select></label>
+      <label>Status<select id="ev-status"><option value="draft">Draft</option><option value="published">Published</option></select></label>
+      <div class="actions"><button type="submit">Save event</button> <button type="button" id="ev-new">New</button></div>
+      <p class="adm-note" id="ev-out" role="status"></p>
+    </form>
+  </section>
   <section class="card" aria-labelledby="chat-h">
     <h2 id="chat-h">How the Chat Uses the AI<small>Answers Come Only from the Verified Corpus</small></h2>
     <p class="adm-note">The AI only reads what a visitor typed and picks one verified sentence that means the same, by its number, or none. It never writes a reply: whatever it says is ignored unless it is a number from the list, and the visitor sees only the reviewed Paite from the database. Questions that are not about saying something in Paite get "not in the corpus yet", never an answer.</p>
   </section>
 </main>
-<script src="/admin/admin.js"></script><script src="/admin/collapse.js?v=226"></script>
+<script src="/admin/admin.js"></script><script src="/admin/collapse.js?v=227"></script>
 </body>
 </html>

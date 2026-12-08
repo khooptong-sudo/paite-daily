@@ -62,7 +62,7 @@
     const wid = it.writer && it.writer.id !== undefined ? it.writer.id : it.writerId;
     const w = it.writer || {};
     const card = el("div", { class: "block" },
-      el("div", null, el("span", { class: "tag", text: isEdit ? "Edit" : "New" }), el("span", { class: "tag", text: KIND[it.kind] || KIND[it.pieceKind] || "" }), el("span", { class: "tag", text: LANG[it.lang] || "" })),
+      el("div", null, el("span", { class: "tag", text: isEdit ? "Edit" : "New" }), el("span", { class: "tag", text: KIND[it.kind] || KIND[it.pieceKind] || "" }), el("span", { class: "tag", text: LANG[it.lang] || "" }), it.event ? el("span", { class: "tag", text: it.event }) : null),
       el("h3", { text: it.title || "Untitled" }),
       el("p", { class: "meta", text: `${w.name || ""} · ${w.email || ""} · ${when(it.submittedAt)}` }),
       text, reason);

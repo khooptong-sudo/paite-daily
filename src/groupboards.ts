@@ -71,7 +71,7 @@ export async function handleGroupsReview(pathname: string, method: string, b: Re
 // ---------------------------------------------------------------------------------------------------- the public wall
 
 const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
-export async function renderWall(env: Env): Promise<string> {
+export async function renderWall(env: Env, live = ""): Promise<string> {
   const { results } = await env.DB.prepare(`SELECT g.id, g.name, g.blurb, (SELECT count(*) FROM group_members WHERE group_id = g.id AND left_at IS NULL) AS members,
       coalesce(c.sentences_all, 0) AS s, coalesce(c.recordings_all, 0) AS r, coalesce(c.words_all, 0) AS w
     FROM groups g LEFT JOIN group_counts c ON c.group_id = g.id WHERE g.public = 1 AND g.wall_hidden = 0 AND g.closed_at IS NULL ORDER BY g.name COLLATE NOCASE, g.id`)
@@ -103,7 +103,7 @@ export async function renderWall(env: Env): Promise<string> {
 ${dtop("groups")}
 <header class="hero"><div class="hero-nav"><a class="back" href="/learn"><span aria-hidden="true">&larr;</span> Learn</a></div><h1>Groups helping Paite</h1><p>${desc}</p></header>
 <main class="gl">
-<div class="ln">${cards || '<p class="empty">No groups have joined the wall yet.</p>'}<p><a class="ln-b ln-go" href="/learn/group">Start a group</a></p></div>
+<div class="ln">${cards || '<p class="empty">No groups have joined the wall yet.</p>'}<p><a class="ln-b ln-go" href="/learn/group">Start a group</a></p>${live && `<p class="ln-read">${live}</p>`}</div>
 ${FOOTER}
 </main>
 <script src="/pwa.js"></script>
