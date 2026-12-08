@@ -34,6 +34,7 @@ import { handleLearnAccount, learnToday, renderLearn } from "./learn";
 import { handleGroups, renderGroups } from "./groups";
 import { refreshAllBoards, renderWall } from "./groupboards";
 import { handleEventsPage, nowLine, refreshRunning } from "./events";
+import { handleCertificates } from "./certificates";
 import { handleReview } from "./review";
 import { handleAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
@@ -89,6 +90,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/proverbs.json") return new Response(proverbsJson(await getProverbs(env)), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (pathname === "/listen") return new Response(renderListen(await getClips(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/daily") return new Response(renderDaily(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
+      if (pathname === "/certificates" || pathname.startsWith("/certificates/") || pathname === "/verify" || pathname.startsWith("/verify/") || pathname.startsWith("/api/certificates/")) { const r = await handleCertificates(req, env, deps.now()); if (r) return r; }
       if (pathname === "/events" || pathname.startsWith("/events/")) { const r = await handleEventsPage(req, env, deps.now()); if (r) return r; }
       if (pathname === "/groups" && req.method === "GET") return new Response(await renderWall(env, await nowLine(env, deps.now())), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
       if (pathname === "/learn") return new Response(renderLearn(await nowLine(env, deps.now())), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });

@@ -1,0 +1,51 @@
+/* Certificates (/certificates, /verify, the certificate sheet). Reuses the /groups look (learn.css). */
+.ln .ct-kind{margin:0 0 28px}
+.ln .ct-n{margin:0 0 8px;color:var(--muted)}
+.ln .ct-n b{font:400 2rem/1 var(--display);color:var(--fg);font-variant-numeric:tabular-nums}
+.ln .ct-list{list-style:none;margin:12px 0 0;padding:0}
+.ln .ct-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.ln .ct-list .ln-b{width:auto;min-width:96px;margin:4px 0;text-align:center}
+.ln .ct-w{color:#b3261e;font-weight:600}
+.ln .ct-ok{margin:0 0 16px;font:400 1.5rem/1.25 var(--display)}
+.ln .ct-bad{color:#b3261e}
+.ln .ct-no{margin:0 0 16px;font-weight:600}
+.ln .ct-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 16px}
+.ln .ct-dl dt{color:var(--muted)}.ln .ct-dl dd{margin:0}
+.ln .ct-form label{display:block;margin-bottom:6px;color:var(--muted);font-size:.9rem}
+.ln .ct-form input{width:100%;min-height:52px;padding:10px 14px;font:1.1rem var(--body);letter-spacing:.08em;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;box-sizing:border-box}
+.signin-card.ct-signin{padding:14px 16px;border:1px solid var(--line);border-radius:14px}
+.signin-card.ct-signin p{margin:0 0 10px}
+.signin-card.ct-signin a.primary{display:inline-block;padding:10px 18px;border-radius:999px;background:var(--fg);color:var(--bg);text-decoration:none;font-weight:600}
+
+/* The sheet: A4 landscape. Sizes are in cqw (1% of the sheet width), so it scales with the screen and is exact in print. */
+main.gl:has(.cert-wrap){display:block}
+.ln:has(.cert-wrap){width:100%;max-width:1100px;margin-inline:auto;box-sizing:border-box}
+.cert-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.ln .cert-bar .ln-b{width:auto;margin:0}
+.cert-wrap{container-type:inline-size;max-width:1100px;margin:0 auto;background:#fff;box-shadow:0 1px 2px rgba(11,20,48,.08),0 12px 32px rgba(11,20,48,.12)}
+.cert{position:relative;box-sizing:border-box;width:100%;aspect-ratio:297/210;padding:4.71cqw;display:flex;flex-direction:column;align-items:center;text-align:center;background:#fff;color:#0b1430;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cert p,.cert h2{margin:0}
+.cert-mark{font:600 1.1cqw var(--body);letter-spacing:.42em;text-indent:.42em}
+.cert-title{margin-top:5.4cqw!important;font:400 4.6cqw/1.1 var(--display);color:#0b1430}
+.cert-rule{width:9cqw;height:.28cqw;margin:2.2cqw 0 0;border:0;background:#0b4bff}
+.cert-small{margin-top:auto!important;font:400 1.5cqw var(--body);color:rgba(11,20,48,.62)}
+.cert-name{margin-top:1.4cqw!important;max-width:100%;font-family:var(--display);line-height:1.15;overflow-wrap:anywhere}
+.cert-for{margin-top:2.4cqw!important;font:400 2.05cqw/1.4 var(--body);max-width:78cqw}
+.cert-quiet{margin-top:auto!important;font:400 1.15cqw var(--body);color:rgba(11,20,48,.55)}
+.cert-foot{display:grid;grid-template-columns:1fr auto 1fr;gap:2cqw;width:100%;margin-top:2.4cqw;padding-top:1.6cqw;border-top:1px solid rgba(11,20,48,.14);font:400 1.1cqw var(--body);color:rgba(11,20,48,.7)}
+.cert-foot span:first-child{text-align:left}.cert-foot span:last-child{text-align:right}
+.cert-code{font-weight:600;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:#0b1430}
+.cert-stamp{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);padding:.6cqw 2.4cqw;border:.5cqw solid #b3261e;border-radius:1cqw;font:400 7cqw/1 var(--display)!important;letter-spacing:.06em;white-space:nowrap;text-transform:uppercase;color:#b3261e;opacity:.72;pointer-events:none}
+.cert-void .cert-name,.cert-void .cert-for{opacity:.5}
+@page{size:A4 landscape;margin:0}
+@media print{
+  html,body{background:#fff!important;margin:0!important;padding:0!important}
+  body>*{display:none!important}
+  body>main{display:block!important;padding:0!important;margin:0!important}
+  main>*{display:none!important}
+  main>.ln{display:block!important;max-width:none!important;padding:0!important;margin:0!important}
+  .ln>*{display:none!important}
+  .ln>.cert-wrap{display:block!important;width:297mm;height:210mm;max-width:none;margin:0;box-shadow:none}
+  .cert{width:297mm;height:210mm}
+}
+.ln .ct-kind .gp-bar{height:6px;border-radius:3px}.ln .ct-kind .gp-bar>span{background:#0b4bff;border-radius:3px}

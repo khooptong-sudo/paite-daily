@@ -192,6 +192,7 @@ ${dtop("learn")}
 <main class="gl">
 <div class="ln" id="learn" aria-live="polite"><p class="empty">Loading today's lesson...</p></div>
 ${live && `<p class="ln-read">${live}</p>`}
+<p class="ln-read"><a href="/certificates">Your certificates</a></p>
 <p class="ln-read"><a href="/read">Read Paite: stories and poems by level</a></p>
 <p class="ln-read"><a href="/try">Mistakes welcome: try a sentence, get it corrected</a></p>
 <p class="ln-read"><a href="/new-words">Paite words for new things</a></p>
