@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { didYouMean, entryByKey, fold, looksEnglish, lookupWord, searchDictionary, slugOf, wordsMeaning } from "../src/dictionary";
 import data from "../src/dictionary.json";
 import dictJs from "../public/dict.js?raw";
+import { dictionarySlugs } from "../src/dictionarypage";
 import { hasWord, wikiFor } from "../src/dictionaryextras";
 import { forgetEdits, isMessy, parseSenses } from "../src/dictionaryedits";
 import { addSentences, call, fakeDeps, session } from "./helpers";
@@ -127,6 +128,16 @@ describe("dictionary pages", () => {
     expect(html.match(/class="card dict-word-card"/g)?.length).toBe(1);
     expect(html).toContain('<h1 lang="pck">Tui</h1>');
     expect(html).toContain("<summary>Suggest a correction</summary>");
+  });
+  it("a multi-word entry's own slug serves 200, and every sitemap slug round-trips", async () => {
+    const slugs = dictionarySlugs();
+    const multi = slugs.find((s) => s.includes("-"))!;
+    expect(multi).toBeTruthy();
+    expect((await call(`/dictionary/${encodeURIComponent(multi)}`, {}, deps())).status).toBe(200);
+    expect(slugs.filter((s) => slugOf(s.replace(/-/g, " ")) !== s)).toEqual([]);
+    const r = await call(`/dictionary/${multi.toUpperCase()}`, {}, deps());
+    expect(r.status).toBe(301);
+    expect(r.headers.get("location")).toMatch(new RegExp(`/dictionary/${multi}$`));
   });
   it("sends other spellings to one address, and a word not found to a 404 with the add form", async () => {
     const r = await call("/dictionary/Tui", {}, deps());

@@ -36,14 +36,14 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=230">
+<link rel="stylesheet" href="/dictionary.css?v=231">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
 <div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=230" defer></script>
+<script src="/dict.js?v=231" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
@@ -116,7 +116,9 @@ ${addForm(q, missing, looksEnglish(q), true)}
 /** GET /dictionary/<word> */
 export async function dictionaryWord(req: Request, env: Env, rawSlug: string, now: number, ctx?: ExecutionContext): Promise<Response> {
   let slug: string;
-  try { slug = slugOf(decodeURIComponent(rawSlug)); } catch { return page("", 400); }
+  // The hyphen in an address stands for a space ("nguai-ngui" is "nguai ngui"). fold() drops hyphens, so turn them
+  // back into spaces first; otherwise every multi-word page redirected to a slug that matches nothing (8 Dec 2026).
+  try { slug = slugOf(decodeURIComponent(rawSlug).replace(/-/g, " ")); } catch { return page("", 400); }
   if (!slug) return Response.redirect(`${SITE}/dictionary`, 302);
   // One address per word: /dictionary/Tui and /dictionary/tu'i both go to /dictionary/tui.
   if (encodeURIComponent(slug) !== rawSlug) return Response.redirect(`${new URL(req.url).origin}/dictionary/${encodeURIComponent(slug)}`, 301);
