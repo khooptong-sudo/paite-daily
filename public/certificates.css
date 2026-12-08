@@ -49,3 +49,7 @@ main.gl:has(.cert-wrap){display:block}
   .cert{width:297mm;height:210mm}
 }
 .ln .ct-kind .gp-bar{height:6px;border-radius:3px}.ln .ct-kind .gp-bar>span{background:#0b4bff;border-radius:3px}
+/* The emblem, faint and centred behind the text (owner, 8 Dec 2026). */
+.cert::before{content:"";position:absolute;left:50%;top:50%;width:44cqw;height:44cqw;transform:translate(-50%,-50%);background:url(/icons/emblem-small.svg) center/contain no-repeat;opacity:.07;pointer-events:none}
+.cert>*{position:relative}
+.cert>.cert-stamp{position:absolute}
