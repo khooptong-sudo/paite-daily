@@ -96,7 +96,11 @@ const DICT_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pl
       li.append("?");
       list.append(li);
     }
-    if (!words.length && !sentences.length) { status.textContent = `Nothing found for “${q}”.`; return; }
+    if (!words.length && !sentences.length) {
+      status.textContent = `Nothing found for “${q}”.`;
+      const li = el("li", "dict-suggest"), a = el("a", null, "Ask the community how to say it"); a.href = "/say?q=" + encodeURIComponent(q); li.append(a); list.append(li);
+      return;
+    }
     status.textContent = [words.length && count(words.length, "word", "words"), sentences.length && count(sentences.length, "sentence", "sentences")].filter(Boolean).join(" · ");
     // A phrase shows the community sentences first, a single word its dictionary entries first.
     const ex = [];

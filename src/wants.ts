@@ -13,10 +13,10 @@ import type { Env } from "./types";
 export async function queueWanted(env: Env, fetcher: typeof fetch, limit = 15): Promise<{ checked: number; queued: number } | null> {
   if (!(await aiConfig(env))) return null;
   const { results } = await env.DB.prepare(
-    `SELECT w.id, w.english FROM chat_wants w
+    `SELECT w.id, w.english, w.english_key FROM chat_wants w
       WHERE w.vetted = 0 AND NOT EXISTS (SELECT 1 FROM sentences s WHERE s.english_key = w.english_key)
       ORDER BY w.ask_count DESC, w.last_at DESC LIMIT ?1`,
-  ).bind(limit).all<{ id: number; english: string }>();
+  ).bind(limit).all<{ id: number; english: string; english_key: string }>();
   const asked = results ?? [];
   if (!asked.length) return { checked: 0, queued: 0 };
   const out = await askJSON(env, fetcher, {
@@ -32,6 +32,11 @@ export async function queueWanted(env: Env, fetcher: typeof fetch, limit = 15): 
   }
   const stmts = asked.map((a) => env.DB.prepare("UPDATE chat_wants SET vetted = ?2 WHERE id = ?1").bind(a.id, keep.has(a.id) ? 1 : 2));
   for (const t of keep.values()) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO sentences (english, english_key, source) VALUES (?1, ?2, 'want')").bind(t, normaliseEnglish(t)));
+  // The check may fix spelling or capitals: open "How do I say this?" requests follow the line to its new key, so the asker is still told.
+  for (const w of asked) {
+    const t = keep.get(w.id);
+    if (t && normaliseEnglish(t) !== w.english_key) stmts.push(env.DB.prepare("UPDATE OR IGNORE say_requests SET english_key = ?2 WHERE english_key = ?1 AND answered_at IS NULL").bind(w.english_key, normaliseEnglish(t)));
+  }
   await env.DB.batch(stmts);
   return { checked: asked.length, queued: keep.size };
 }

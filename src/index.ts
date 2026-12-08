@@ -24,6 +24,7 @@ import { publicWordAudio } from "./wordrecordings";
 import { publicOralAudio, renderOralPage } from "./oral";
 import { getClips, renderListen } from "./listen";
 import { dailyApi, renderDaily } from "./daily";
+import { handleSay, renderSay, runSay } from "./say";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
 import { handleGroups, renderGroups } from "./groups";
 import { handleReview } from "./review";
@@ -47,7 +48,7 @@ import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypag
 /** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
 async function sitemap(env: Env): Promise<Response> {
   const base = "https://paite.lamkalabs.com";
-  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/la", "/contributors"];
+  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/la", "/contributors"];
   const wiki = env.WIKI_PUBLIC === "1" ? [...(await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE status = 'published'").all<{ slug: string }>()).results.map((a) => `/wiki/${a.slug}`), ...(await publicEntityPaths(env))] : [];
   const oral = (await env.DB.prepare("SELECT id FROM oral_recordings WHERE status = 'accepted' AND consent_choice != 'archive' ORDER BY id").all<{ id: number }>()).results.map((r) => `/oral/${r.id}`);
   const urls = [...pages, ...(await publishedSongPaths(env)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
@@ -62,6 +63,8 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/event" && req.method === "POST") return await handleEvent(req, env, deps.now());
       if (pathname === "/api/word-of-day" && req.method === "GET") return await wordOfDay(env, deps.now());
       if (pathname === "/api/daily" && req.method === "GET") return await dailyApi(env, deps.now());
+      if (pathname.startsWith("/api/say")) { const r = await handleSay(req, env, deps); if (r) return r; }
+      if (pathname === "/say" && req.method === "GET") return new Response(renderSay(env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/api/learn/today" && req.method === "GET") return await learnToday(req, env, deps.now());
       if (/^\/api\/learn\/(done|sync|me)$/.test(pathname)) return await handleLearnAccount(req, env, deps.now());
       if (pathname === "/api/groups" || pathname.startsWith("/api/groups/")) return await handleGroups(req, env, deps.now());
@@ -175,7 +178,7 @@ export default {
   fetch: (req: Request, env: Env, ctx: ExecutionContext) => app(req, env, ctx),
   scheduled: async (c: ScheduledController, env: Env, ctx: ExecutionContext) => {
     ctx.waitUntil(
-      c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now())))
+      c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "say", () => runSay(env, Date.now()))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now())))
       : c.cron === "0 2 * * *" ? logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))
       : c.cron === "30 3 * * *" ? logged(env, "offsite", () => runOffsite(env, Date.now()))
       : runNightly(env, fetch));

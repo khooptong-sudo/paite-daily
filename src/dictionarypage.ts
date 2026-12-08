@@ -36,14 +36,14 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=216">
+<link rel="stylesheet" href="/dictionary.css?v=217">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
 <div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=216" defer></script>
+<script src="/dict.js?v=217" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
@@ -93,6 +93,7 @@ export async function dictionaryHome(req: Request, env: Env, now: number, ctx?: 
     const phrase = /\s/.test(q);
     const ex = sentences.length ? `<li class="dict-group">In community sentences</li>${exItems(sentences)}` : "";
     results = `${phrase ? ex : ""}${words.length && sentences.length ? '<li class="dict-group">In the dictionary</li>' : ""}${words.map(wordItem).join("")}${phrase ? "" : ex}`;
+    if (!words.length && !sentences.length) results += `<li class="dict-suggest"><a href="/say?q=${encodeURIComponent(q)}">Ask the community how to say it</a></li>`;
     if (missing) {
       const s = didYouMean(q);
       if (s.length) results = `<li class="dict-suggest">Did you mean ${s.map((x) => `<a href="/dictionary/${encodeURIComponent(x.slug)}">${esc(x.head)}</a>`).join(", ")}?</li>${results}`;

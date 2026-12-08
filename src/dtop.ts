@@ -3,7 +3,7 @@
     wordmark and a Menu button that opens `.dtop-sheet`, the list of every section (theme.js opens and
     closes it). public/index.html carries the same markup for "today" (test/dtop.test.ts keeps the two
     identical); 404.html and 500.html carry it with nothing current. */
-export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "la" | "";
+export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "la" | "say" | "";
 
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
@@ -20,6 +20,7 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["la", "/la", "La Lehkhiak", "Song translations"],
   ["wiki", "/wiki", "Paite Wiki", "Paite life and history"],
   ["chat", "/#chat", "Zozam AI", "Chat in Paite and English"],
+  ["say", "/say", "How do I say this?", "Type English, see checked Paite"],
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
   ["x", "/same-opposite", "Same & Opposite", "Words that match or contrast"],
   ["x", "/contributors", "Panlate", "The people behind Paite Daily"],
@@ -28,12 +29,16 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["x", "/paite-daily.apk", "Get the Android app", "Download the app (APK file)"],
 ];
 const NEW: DtopPage[] = ["books", "learn"];
+/** Marked New inside the More menu and the phone menu. */
+const NEW_MENU: DtopPage[] = ["say"];
+const badge = (k: DtopPage | "x") => (NEW_MENU.includes(k as DtopPage) ? '<span class="dtop-new">New</span>' : "");
 
 /** The phone menu: every section, Paite name first and the English under it. */
 const SHEET: [DtopPage | "x", string, string, string][] = [
   ["today", "/", "Today", "Today's sentences"],
   ["learn", "/learn", "Learn", "3 minutes of Paite a day"],
   ["dictionary", "/dictionary", "Dictionary", "Paite–English, both ways"],
+  ["say", "/say", "How do I say this?", "Type English, see checked Paite"],
   ["books", "/books", "Laibu", "Books to read online"],
   ["writings", "/writings", "Laikung Pa'n", "Articles, poems and notes"],
   ["la", "/la", "La Lehkhiak", "Song translations"],
@@ -50,9 +55,9 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
 
 export function dtop(on: DtopPage): string {
   const inMore = MORE.some(([k]) => on && k === on);
-  const more = MORE.map(([k, href, label, sub]) => `<a href="${href}"${href.endsWith(".apk") ? ' class="dtop-app" download' : NARROW.includes(href) ? ' class="dtop-narrow"' : ""}${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
+  const more = MORE.map(([k, href, label, sub]) => `<a href="${href}"${href.endsWith(".apk") ? ' class="dtop-app" download' : NARROW.includes(href) ? ' class="dtop-narrow"' : ""}${on && k === on ? ' aria-current="page"' : ""}><b>${label}${badge(k)}</b><small>${sub}</small></a>`).join("");
   const nav = LINKS.map(([k, href, label]) => `<a href="${href}"${k === on ? ' aria-current="page"' : ""}>${label}${NEW.includes(k) ? '<span class="dtop-new">New</span>' : ""}</a>`).join("")
     + `<details class="dtop-more"><summary${inMore ? ' aria-current="true"' : ""}>More</summary><div class="dtop-pop">${more}</div></details>`;
-  const sheet = SHEET.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}</b><small>${sub}</small></a>`).join("");
+  const sheet = SHEET.map(([k, href, label, sub]) => `<a href="${href}"${on && k === on ? ' aria-current="page"' : ""}><b>${label}${badge(k)}</b><small>${sub}</small></a>`).join("");
   return `<header class="dtop"><div class="dtop-in"><a class="dtop-mark" href="/">Paite Daily</a><nav class="dtop-nav" aria-label="Main">${nav}</nav><div class="dtop-tools"><a class="dtop-link" href="/books/submit">Submit a Book</a><a class="dtop-link" href="/write/">Write for Paite Wiki</a></div><a class="dtop-cta" href="/signin">Sign in</a><button type="button" class="dtop-menu" aria-expanded="false" aria-controls="dtop-sheet"><span aria-hidden="true"></span>Menu</button></div><nav class="dtop-sheet" id="dtop-sheet" aria-label="All sections" hidden>${sheet}</nav></header>`;
 }

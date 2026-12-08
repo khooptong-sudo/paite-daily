@@ -73,6 +73,17 @@ describe("wanted lines go to the translate queue", () => {
     expect(calls).toBe(0);
   });
 
+  it("moves an open /say request to the corrected line, so the asker is still told", async () => {
+    await recordWant(env, "where is the hospitl");
+    const w = (await env.DB.prepare("SELECT id, english, english_key FROM chat_wants").first<{ id: number; english: string; english_key: string }>())!;
+    await env.DB.prepare("INSERT INTO say_requests (english_key, english, phone_id, email_me, created_at) VALUES (?1, ?2, 'phone-x', 0, 1)").bind(w.english_key, w.english).run();
+    await queueWanted(keyed, model({ keep: [{ id: w.id, english: "Where is the hospital?" }] }));
+    const s = (await env.DB.prepare("SELECT english_key FROM sentences WHERE source = 'want'").first<{ english_key: string }>())!;
+    const q = (await env.DB.prepare("SELECT english_key FROM say_requests").first<{ english_key: string }>())!;
+    expect(s.english_key).not.toBe(w.english_key);
+    expect(q.english_key).toBe(s.english_key);
+  });
+
   it("does nothing without a key", async () => {
     await recordWant(env, "Where is the bank?");
     expect(await queueWanted(env, model({ keep: [] }))).toBeNull();
