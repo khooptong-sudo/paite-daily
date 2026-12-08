@@ -33,8 +33,10 @@ export async function getContributors(env: Env): Promise<Contributors> {
          -- an accepted sentence, and an accepted word, count the same way
          SELECT phone_id, SUM(s_ok) AS sentences, SUM(s_week) AS sentencesWeek, SUM(w_ok) AS words, SUM(w_week) AS wordsWeek FROM (
            SELECT a.phone_id, 1 AS s_ok,
-             EXISTS (SELECT 1 FROM reviews r WHERE r.decision = 'accept' AND r.undone_at IS NULL AND r.created_at >= datetime('now', '-7 days')
-               AND a.id IN (SELECT value FROM json_each(COALESCE(r.answer_ids, '[]')))) AS s_week,
+             -- Uncorrelated: the week's accepted answer ids are worked out once, not once per answer (that read
+             -- ~6M rows a call; D1 bills rows read, 8 Dec 2026).
+             a.id IN (SELECT j.value FROM reviews r, json_each(COALESCE(r.answer_ids, '[]')) j
+               WHERE r.decision = 'accept' AND r.undone_at IS NULL AND r.created_at >= datetime('now', '-7 days')) AS s_week,
              0 AS w_ok, 0 AS w_week
            FROM answers a WHERE a.status IN ('accepted', 'also_correct')
            UNION ALL
