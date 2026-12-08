@@ -1,0 +1,13 @@
+.elder form.el-form input[type=text],.elder input[type=search]{flex:none;width:100%;box-sizing:border-box}
+.elder input[type=search]{min-height:56px;padding:10px 16px;font:400 1.05rem var(--body);color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.elder .nw-card{padding:14px 0;border-top:1px solid var(--line)}
+.elder .nw-card:first-child{border-top:0}
+.elder .nw-card h3{margin:0;font:400 1.3rem/1.3 var(--display)}
+.elder .nw-hint{margin:2px 0 6px;color:var(--muted)}
+.elder .nw-p{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+.elder .nw-p .el-t{margin:0}
+.elder .nw-p .el-by{margin:2px 0 0}
+.elder .nw-badge{display:inline-block;margin-left:8px;padding:2px 8px;font:600 .75rem var(--body);border:1px solid var(--line);border-radius:999px;color:var(--muted);vertical-align:middle}
+.elder .nw-card button[aria-pressed=true]{border-color:var(--blue,#0b4bff)}
+.elder .nw-card summary{display:inline-flex;align-items:center;min-height:48px;cursor:pointer;font-weight:600}
+.elder .nw-card summary:focus-visible{outline:2px solid var(--blue,#0b4bff);outline-offset:2px}

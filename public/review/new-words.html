@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paite Review: New words</title>
+<meta name="theme-color" content="#f5f1e8">
+<link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<style>
+  .oh { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: rgba(0,0,0,.035); }
+  .oh p { margin: 0; }
+  .meta { color: var(--muted); font-size: .85rem; }
+  .oh label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+  .oh input, .oh textarea { width: 100%; }
+  .row3, .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tabs button, .oh button { min-height: 48px; }
+  .tabs button[aria-pressed=true] { border-color: var(--fg); }
+  [hidden] { display: none !important; }
+</style>
+<link rel="stylesheet" href="/review/nav.css?v=224">
+</head>
+<body class="blue">
+<main>
+<script src="/review/nav.js?v=224"></script>
+  <header><h1>New words</h1></header>
+  <p class="meta" id="queue" aria-live="polite">Loading…</p>
+  <p class="meta" id="help">Things are English names people suggest. Words are Paite proposals for a thing. Open what is fine, or reject it with a kind note. When a thing has good words, recommend one: it joins the dictionary.</p>
+  <h2>Things waiting</h2><div id="things" style="display:grid;gap:12px"></div>
+  <h2>Words waiting</h2><div id="props" style="display:grid;gap:12px"></div>
+  <h2>Recommend a word</h2><div id="cands" style="display:grid;gap:12px"></div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+async function run(path, body, btns) {
+  btns.forEach((x) => (x.disabled = true));
+  try {
+    const r = await post(path, body), j = await r.json().catch(() => ({}));
+    if (r.ok) { $("status").textContent = "Saved."; load(); return; }
+    $("status").textContent = j.message || "Could not save. Try again.";
+  } catch { $("status").textContent = "Could not save. Try again."; }
+  btns.forEach((x) => (x.disabled = false));
+}
+function deciding(c, base, id, actions) {
+  const nl = el("label", "", "Note (needed to reject)"), note = el("textarea"); note.rows = 2; note.maxLength = 500; nl.append(note); c.append(nl);
+  const row = el("div", "row3");
+  for (const [label, action, cls] of actions) {
+    const b = el("button", cls, label); b.type = "button";
+    b.onclick = () => run(base, { id, action, note: note.value }, [...row.querySelectorAll("button")]);
+    row.append(b);
+  }
+  c.append(row);
+}
+async function load() {
+  let r;
+  try { r = await fetch("/review/api/new-words/queue"); } catch { $("queue").textContent = "Could not load."; return; }
+  if (r.status === 401) { location.replace("/review/login"); return; }
+  if (!r.ok) { $("queue").textContent = "Sign in as a reviewer to see this."; return; }
+  const j = await r.json();
+  $("queue").textContent = j.waiting ? j.waiting + " waiting" : "Nothing waiting. Thank you.";
+  $("things").textContent = ""; $("props").textContent = ""; $("cands").textContent = "";
+  for (const t of j.things) {
+    const c = el("section", "oh"); c.append(el("p", "", t.english)); if (t.note) c.append(el("p", "meta", t.note));
+    deciding(c, "/review/api/new-words/thing/decide", t.id, [["Open it", "open", "primary"], ["Reject", "reject", ""]]);
+    $("things").append(c);
+  }
+  for (const p of j.proposals) {
+    const c = el("section", "oh"); c.append(el("p", "meta", p.english)); const w = el("p", "", p.paite); w.lang = "pck"; c.append(w); if (p.why) c.append(el("p", "meta", p.why));
+    deciding(c, "/review/api/new-words/proposal/decide", p.id, [["Open it", "open", "primary"], ["Reject", "reject", ""]]);
+    $("props").append(c);
+  }
+  const by = new Map();
+  for (const p of j.candidates) { if (!by.has(p.thingId)) by.set(p.thingId, { english: p.english, ps: [] }); by.get(p.thingId).ps.push(p); }
+  for (const [, g] of by) {
+    const c = el("section", "oh"); c.append(el("p", "", g.english));
+    for (const p of g.ps) {
+      const row = el("div", "row3"), w = el("span", "", p.paite + " (" + p.votes + " votes)"); w.lang = "pck";
+      const b = el("button", p.status === "recommended" ? "" : "primary", p.status === "recommended" ? "Undo recommend" : "Recommend"); b.type = "button";
+      b.onclick = () => run(p.status === "recommended" ? "/review/api/new-words/proposal/undo" : "/review/api/new-words/recommend", { id: p.id }, [b]);
+      row.append(w, b); c.append(row);
+      if (p.why) c.append(el("p", "meta", p.why));
+    }
+    $("cands").append(c);
+  }
+  if (!by.size) $("cands").append(el("p", "meta", "No open words yet."));
+}
+load();
+</script>
+<script src="/back.js"></script>
+</body>
+</html>

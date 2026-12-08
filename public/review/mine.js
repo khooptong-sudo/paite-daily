@@ -7,11 +7,11 @@
   const seen = new Set();
 
   const KIND = { sentence: "Sentence", saying: "Pau Upa", word: "Word", link: "Word link", recording: "Recording", wordrec: "Word recording",
-    oral: "Oral history", elderq: "Elder question", elderans: "Elder answer", attempt: "Learner attempt", wiki: "Wiki source", writing: "Laikung Pa'n", song: "Song line", dictfix: "Dictionary fix" };
+    oral: "Oral history", elderq: "Elder question", elderans: "Elder answer", attempt: "Learner attempt", nwthing: "New word thing", nwproposal: "New word proposal", wiki: "Wiki source", writing: "Laikung Pa'n", song: "Song line", dictfix: "Dictionary fix" };
   const DECISION = { accept: "Accepted", accepted: "Accepted", approved: "Approved", published: "Published", applied: "Applied", used: "Used",
     reject: "Rejected", open: "Opened", closed: "Closed", rejected: "Rejected", dismissed: "Dismissed", retire: "Retired", withdrawn: "Withdrawn", variant: "Kept as variant", translated: "Translated" };
   const GOOD = /^(accept|accepted|approved|published|applied|used|open)$/, BAD = /^(reject|rejected|dismissed|retire|withdrawn)$/;
-  const NOTE_KINDS = ["saying", "recording", "wordrec", "oral", "elderq", "elderans", "attempt", "writing", "song"];
+  const NOTE_KINDS = ["saying", "recording", "wordrec", "oral", "elderq", "elderans", "attempt", "nwthing", "nwproposal", "writing", "song"];
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const when = (s) => { const d = new Date(String(s).replace(" ", "T") + "Z"); return isNaN(d) ? s : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); };

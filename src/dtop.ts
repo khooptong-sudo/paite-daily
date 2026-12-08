@@ -3,7 +3,7 @@
     wordmark and a Menu button that opens `.dtop-sheet`, the list of every section (theme.js opens and
     closes it). public/index.html carries the same markup for "today" (test/dtop.test.ts keeps the two
     identical); 404.html and 500.html carry it with nothing current. */
-export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "la" | "say" | "read" | "elder" | "interview" | "try" | "";
+export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "la" | "say" | "read" | "elder" | "interview" | "try" | "newwords" | "";
 
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
@@ -24,6 +24,7 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["try", "/try", "Mistakes welcome", "Try a sentence, get it corrected"],
   ["read", "/read", "Read Paite", "Stories and poems by level"],
   ["elder", "/elder", "Ask an Elder", "Ask a question, hear a Paite voice"],
+  ["newwords", "/new-words", "New words", "Paite words for new things"],
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
   ["x", "/same-opposite", "Same & Opposite", "Words that match or contrast"],
   ["x", "/contributors", "Panlate", "The people behind Paite Daily"],
@@ -33,7 +34,7 @@ const MORE: [DtopPage | "x", string, string, string][] = [
 ];
 const NEW: DtopPage[] = ["books", "learn"];
 /** Marked New inside the More menu and the phone menu. */
-const NEW_MENU: DtopPage[] = ["say", "try", "read", "elder"];
+const NEW_MENU: DtopPage[] = ["say", "try", "read", "elder", "newwords"];
 const badge = (k: DtopPage | "x") => (NEW_MENU.includes(k as DtopPage) ? '<span class="dtop-new">New</span>' : "");
 
 /** The phone menu: every section, Paite name first and the English under it. */
@@ -45,6 +46,7 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
   ["try", "/try", "Mistakes welcome", "Try a sentence, get it corrected"],
   ["read", "/read", "Read Paite", "Stories and poems by level"],
   ["elder", "/elder", "Ask an Elder", "Ask a question, hear a Paite voice"],
+  ["newwords", "/new-words", "New words", "Paite words for new things"],
   ["books", "/books", "Laibu", "Books to read online"],
   ["writings", "/writings", "Laikung Pa'n", "Articles, poems and notes"],
   ["la", "/la", "La Lehkhiak", "Song translations"],

@@ -36,14 +36,14 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=223">
+<link rel="stylesheet" href="/dictionary.css?v=224">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
 <div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=223" defer></script>
+<script src="/dict.js?v=224" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
@@ -106,6 +106,7 @@ export async function dictionaryHome(req: Request, env: Env, now: number, ctx?: 
 <main class="dict-main">
 <section class="card dict-card">${form}</section>
 ${addForm(q, missing, looksEnglish(q), true)}
+<p class="dict-credit">Missing a word for something new? <a href="/new-words">Propose one</a>.</p>
 <p class="dict-credit">Works offline after your first search.</p>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
 </main>`, { noindex: !!q, sitekey: env.TURNSTILE_SITE_KEY }));
@@ -148,9 +149,9 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
   // A word only the community list has: its meanings are the entry itself, right under the headword.
   const entries = words.length
     ? words.map((w) => `${many ? `<h3 class="dict-sub">${w.lang === "pck" ? "Paite" : "English"}: ${esc(w.head)}</h3>` : ""}${senses(w)}`).join("")
-    : community.length ? `<ol class="dict-entry-senses">${community.map((w) => `<li><span>${esc(w.senses[0].text)}</span>${w.note ? `<small class="dict-note">${esc(w.note)}</small>` : ""}</li>`).join("")}</ol><p class="dict-from">From the community word list</p>` : "";
+    : community.length ? `<ol class="dict-entry-senses">${community.map((w) => `<li><span>${esc(w.senses[0].text)}</span>${w.note ? `<small class="dict-note">${esc(w.note)}</small>` : ""}${w.by ? `<small class="dict-by">Added by ${esc(w.by)}</small>` : ""}</li>`).join("")}</ol><p class="dict-from">From the community word list</p>` : "";
   const parts: string[] = [];
-  if (community.length && words.length) parts.push(part(words.length ? "In the community word list" : "", `<ul class="dict-list">${community.map((w) => `<li class="dict-item"><p class="dict-paite">${esc(w.head)}</p><p class="dict-en">${esc(w.senses[0].text)}</p>${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}</li>`).join("")}</ul>`));
+  if (community.length && words.length) parts.push(part(words.length ? "In the community word list" : "", `<ul class="dict-list">${community.map((w) => `<li class="dict-item"><p class="dict-paite">${esc(w.head)}</p><p class="dict-en">${esc(w.senses[0].text)}</p>${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}${w.by ? `<p class="dict-by">Added by ${esc(w.by)}</p>` : ""}</li>`).join("")}</ul>`));
   if (extra.clips.length) parts.push(hearIt(extra.clips, q));
   if (meaning.length) parts.push(part(`Words that mean “${esc(q)}”`, `<ul class="dict-list">${meaning.map(wordItem).join("")}</ul>`));
   if (sentences.length) parts.push(part("In community sentences", `<ul class="dict-list">${exItems(sentences)}</ul>`));

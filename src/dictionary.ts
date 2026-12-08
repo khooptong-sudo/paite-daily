@@ -14,7 +14,7 @@ import { hideContacts } from "./privacy";
 
 export type Sense = { text: string; type: string | null };
 /** key: the entry's key ("pck|tui", "en|water"), used for reviewers' corrections (src/dictionaryedits.ts). */
-export type Word = { head: string; lang: "pck" | "en"; slug: string; senses: Sense[]; from: "dictionary" | "glossary"; note?: string | null; key?: string; clip?: number | string };
+export type Word = { head: string; lang: "pck" | "en"; slug: string; senses: Sense[]; from: "dictionary" | "glossary"; note?: string | null; by?: string | null; key?: string; clip?: number | string };
 export type Example = { paite: string; english: string };
 
 const MAX_Q = 80, LIMIT = 20;
@@ -147,25 +147,41 @@ export function wordsMeaning(slug: string, limit = 12): Word[] {
 
 /** Community glossary words matching the query (shown on the site, not hidden). */
 export async function searchGlossary(env: Env, q: string, exact = false): Promise<(Word & { rank: number })[]> {
-  const { results } = await env.DB.prepare("SELECT paite, english, note FROM glossary WHERE hidden = 0 ORDER BY id DESC LIMIT 5000").all<{ paite: string; english: string; note: string | null }>();
+  const { results } = await env.DB.prepare("SELECT paite, english, note, contributor_name AS by FROM glossary WHERE hidden = 0 ORDER BY id DESC LIMIT 5000").all<{ paite: string; english: string; note: string | null; by: string | null }>();
   const out: (Word & { rank: number })[] = [];
   for (const r of results) {
     const s = Math.min(...[best(parts(r.paite), q), best(parts(r.english), q)].map((x) => (x < 0 || (exact && x > 0) ? 99 : x * 2)));
-    if (s < 99) out.push({ head: r.paite, lang: "pck", slug: slugOf(r.paite), senses: [{ text: r.english, type: null }], from: "glossary", note: r.note && hideContacts(r.note), rank: s });
+    if (s < 99) out.push({ head: r.paite, lang: "pck", slug: slugOf(r.paite), senses: [{ text: r.english, type: null }], from: "glossary", note: r.note && hideContacts(r.note), by: r.by, rank: s });
   }
   return out.sort((a, b) => a.rank - b.rank).slice(0, 10);
+}
+
+type VerifiedRow = { direction: string | null; english: string; paite_prompt: string | null; answer: string };
+// The verified sentences change a few times a day, while dictionary pages are read thousands of times (crawlers
+// included): keep the list in the isolate for a few minutes instead of reading it from D1 on every search
+// (D1 bills rows read; 8 Dec 2026). A test or a new isolate starts empty.
+const VERIFIED_TTL = 5 * 60_000;
+let verifiedCache: { at: number; db: unknown; rows: VerifiedRow[] } | null = null;
+/** Forget the cached list (tests, after they change sentences). */
+export function forgetVerifiedCache(): void { verifiedCache = null; }
+async function verifiedForSearch(env: Env): Promise<VerifiedRow[]> {
+  const now = Date.now();
+  if (verifiedCache && verifiedCache.db === env.DB && now - verifiedCache.at < VERIFIED_TTL) return verifiedCache.rows;
+  // A sentence asked in Paite (pai2en) keeps its Paite in paite_prompt and the checked English as the answer.
+  const { results } = await env.DB.prepare(
+    `SELECT s.direction, s.english, s.paite_prompt, ${finalPaite("a")} AS answer FROM sentences s
+     JOIN answers a ON a.id = (SELECT r.accepted_answer_id FROM reviews r WHERE r.sentence_id = s.id AND r.undone_at IS NULL AND r.accepted_answer_id IS NOT NULL ORDER BY r.id DESC LIMIT 1)
+     WHERE s.status = 'verified' ORDER BY s.id DESC LIMIT 5000`,
+  ).all<VerifiedRow>();
+  verifiedCache = { at: now, db: env.DB, rows: results };
+  return results;
 }
 
 /** Verified community sentences that use the word or phrase (every word of the query, the whole phrase first). */
 export async function searchSentences(env: Env, q: string, limit = 6): Promise<Example[]> {
   const words = q.split(" ").filter(Boolean);
   if (!words.length) return [];
-  // A sentence asked in Paite (pai2en) keeps its Paite in paite_prompt and the checked English as the answer.
-  const { results } = await env.DB.prepare(
-    `SELECT s.direction, s.english, s.paite_prompt, ${finalPaite("a")} AS answer FROM sentences s
-     JOIN answers a ON a.id = (SELECT r.accepted_answer_id FROM reviews r WHERE r.sentence_id = s.id AND r.undone_at IS NULL AND r.accepted_answer_id IS NOT NULL ORDER BY r.id DESC LIMIT 1)
-     WHERE s.status = 'verified' ORDER BY s.id DESC LIMIT 5000`,
-  ).all<{ direction: string | null; english: string; paite_prompt: string | null; answer: string }>();
+  const results = await verifiedForSearch(env);
   const out: { r: number; len: number; x: Example }[] = [];
   const re = new RegExp(`(^| )${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`);
   for (const s of results) {

@@ -138,6 +138,7 @@ button.pan { font: inherit; text-align: left; cursor: pointer; color: var(--fg);
 .dict-type { font-size: .72rem; font-style: italic; }
 .dict-tag { font-size: .68rem; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); }
 .dict-note { margin: 3px 0 0; font-size: .8rem; color: var(--muted); }
+.dict-by { display: block; margin: 3px 0 0; font-size: .8rem; color: var(--muted); }
 /* A word in the results: the whole entry links to its page; several meanings are numbered. */
 .dict-word { display: block; margin: -9px -2px; padding: 9px 2px; color: inherit !important; text-decoration: none !important; border-radius: 8px; }
 .dict-word:hover .dict-paite { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
