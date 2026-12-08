@@ -29,7 +29,7 @@ import { handleElder } from "./elder";
 import { handleAttempts } from "./attempts";
 import { handleNewWords } from "./newwords";
 // Shelved 8 Dec 2026 (owner): /interview (src/interview.ts, plans/049) is unpublished until the owner's new plan.
-import { handleReaders, refreshLevels } from "./readers";
+import { handleReaders, handleReadProgress, refreshLevels } from "./readers";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
 import { handleGroups, renderGroups } from "./groups";
 import { refreshAllBoards, renderWall } from "./groupboards";
@@ -80,6 +80,7 @@ export function createApp(deps: Deps) {
       if (pathname.startsWith("/api/say")) { const r = await handleSay(req, env, deps); if (r) return r; }
       if (pathname === "/say" && req.method === "GET") return new Response(renderSay(env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if ((pathname === "/read" || pathname.startsWith("/read/")) && req.method === "GET") { const page = await handleReaders(env, new URL(req.url), deps.now()); if (page) return page; }
+      if (pathname === "/api/read/progress") return await handleReadProgress(req, env, deps.now());
       if (pathname === "/api/learn/today" && req.method === "GET") return await learnToday(req, env, deps.now());
       if (/^\/api\/learn\/(done|sync|me)$/.test(pathname)) return await handleLearnAccount(req, env, deps.now());
       if (pathname === "/api/groups" || pathname.startsWith("/api/groups/")) return await handleGroups(req, env, deps.now());

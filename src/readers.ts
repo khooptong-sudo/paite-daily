@@ -2,7 +2,11 @@ import { esc } from "./contributors";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
 import { wordCounts } from "./keyboard";
-import { normalise, wordCount } from "./learn";
+import { normalise, seeded, shuffle, wordCount } from "./learn";
+import { accountSession } from "./login";
+import { GLOSS_PAITE_SQL } from "./teach";
+import { limited, note } from "./writings";
+import { json } from "./types";
 import { partsOf, speakerOf, titleOf } from "./oral";
 import { hideContacts } from "./privacy";
 import { VERIFIED } from "./recordings";
@@ -26,7 +30,7 @@ const SUB_LABEL: Record<string, string> = { poem: "Poem", story: "Story", articl
 const SUB_PLURAL: Record<string, string> = { poem: "Poems", story: "Stories", article: "Articles", note: "Notes", book: "Books", oral: "Elders' stories" };
 
 type Kind = "writing" | "book" | "oral";
-type Item = { kind: Kind; id: number; title: string; sub: string; author: string; text: string; href: string };
+type Item = { kind: Kind; id: number; title: string; sub: string; author: string; text: string; href: string; parts?: { n: number; text: string }[] };
 type Row = { kind: Kind; ref_id: number; level: number; words: number; sentences: number; rare: number; title: string; sub: string; author: string };
 
 export const levelOf = (avg: number, rare: number, words: number) =>
@@ -84,7 +88,7 @@ async function bookItems(env: Env, id?: number): Promise<Item[]> {
 async function oralItems(env: Env, id?: number): Promise<Item[]> {
   const sql = "SELECT * FROM oral_recordings WHERE status = 'accepted' AND consent_choice IN ('open', 'wiki') AND transcript IS NOT NULL AND transcript <> ''";
   const { results } = await (id ? env.DB.prepare(`${sql} AND id = ?1`).bind(id) : env.DB.prepare(`${sql} ORDER BY id`)).all<Parameters<typeof titleOf>[0]>();
-  return results.map((r) => ({ kind: "oral" as const, id: (r as { id: number }).id, title: titleOf(r), sub: "oral", author: speakerOf(r), text: partsOf(r).map((p) => hideContacts(p.text)).join("\n"), href: `/oral/${(r as { id: number }).id}` })).filter((i) => i.text.trim());
+  return results.map((r) => ({ kind: "oral" as const, id: (r as { id: number }).id, title: titleOf(r), sub: "oral", author: speakerOf(r), text: partsOf(r).map((p) => hideContacts(p.text)).join("\n"), parts: partsOf(r).map((p) => ({ n: p.n, text: hideContacts(p.text) })), href: `/oral/${(r as { id: number }).id}` })).filter((i) => i.text.trim());
 }
 const LOADERS = { writing: writingItems, book: bookItems, oral: oralItems };
 
@@ -142,7 +146,7 @@ ${scripts}
 const html = (s: string, cache: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": cache } });
 
 const minutes = (words: number) => Math.max(1, Math.ceil(words / WORDS_PER_MIN));
-const card = (r: Row) => `<li><a class="rd-card" href="/read/${r.kind}/${r.ref_id}" data-k="${r.kind}:${r.ref_id}"><b>${esc(r.title)}</b><small>${esc(SUB_LABEL[r.sub] ?? r.sub)} · ${esc(r.author)} · ${minutes(r.words)} min read</small><span class="rd-fin" hidden>&#10003; Finished</span></a></li>`;
+const card = (r: Row) => `<li><a class="rd-card" href="/read/${r.kind}/${r.ref_id}" data-k="${r.kind}:${r.ref_id}"><b data-t>${esc(r.title)}</b><small>${esc(SUB_LABEL[r.sub] ?? r.sub)} · ${esc(r.author)} · ${minutes(r.words)} min read</small><span class="rd-fin" hidden>&#10003; Finished</span></a></li>`;
 
 async function renderList(env: Env, url: URL, now: number): Promise<Response> {
   const count = await env.DB.prepare("SELECT count(*) AS n FROM reader_levels").first<{ n: number }>();
@@ -154,11 +158,12 @@ async function renderList(env: Env, url: URL, now: number): Promise<Response> {
   const chips = ["", ...subs].map((s) => `<a class="rd-chip" href="${s ? `/read?kind=${s}` : "/read"}"${s === kind ? ' aria-current="true"' : ""}>${s ? SUB_PLURAL[s] : "All"}</a>`).join("");
   const sections = [1, 2, 3].map((lv) => {
     const rows = results.filter((r) => r.level === lv && (!kind || r.sub === kind));
-    return `<section class="dy rd-sec" aria-labelledby="rd-h${lv}"><h2 class="dy-l" id="rd-h${lv}">${LEVEL_NAME[lv]}</h2>${rows.length ? `<ul class="rd-list">${rows.map(card).join("")}</ul>` : '<p class="rd-more">More soon.</p>'}</section>`;
+    return `<section class="dy rd-sec" data-lv="${lv}" aria-labelledby="rd-h${lv}"><h2 class="dy-l" id="rd-h${lv}">${LEVEL_NAME[lv]}</h2><p class="rd-count" hidden></p>${rows.length ? `<ul class="rd-list">${rows.map(card).join("")}</ul>` : '<p class="rd-more">More soon.</p>'}</section>`;
   }).join("");
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1>Read Paite</h1><p>Stories, poems and articles by Paite writers, sorted from easy to harder. Tap any word to see what it means.</p></header>
 <main class="gl">
 <div class="dy-wrap rd">
+<p class="rd-next" id="rd-next" hidden></p>
 <nav class="rd-chips" aria-label="Kind">${chips}</nav>
 ${sections}
 <p class="rd-more">Print it: <a class="rd-link" href="/teach">teaching packs</a></p>
@@ -192,14 +197,21 @@ async function renderItem(env: Env, kind: Kind, id: number, now: number): Promis
   let lv = await env.DB.prepare("SELECT level, words FROM reader_levels WHERE kind = ?1 AND ref_id = ?2").bind(kind, id).first<{ level: number; words: number }>();
   if (!lv) { const a = analyse(item.text, item.sub === "poem", c); if (!a.words) return null; await upsert(env, item, a, now).run(); lv = a; }
   const en = kind === "writing" ? await env.DB.prepare("SELECT slug FROM writings WHERE translation_of = ?1 AND status = 'published' AND lang = 'en' AND slug IS NOT NULL ORDER BY id LIMIT 1").bind(id).first<{ slug: string }>() : null;
-  const segs = kind === "oral" ? (await env.DB.prepare("SELECT n FROM oral_segments WHERE recording_id = ?1 ORDER BY n").bind(id).all<{ n: number }>()).results : [];
+  const segs = kind === "oral" ? (await env.DB.prepare("SELECT n, duration_ms FROM oral_segments WHERE recording_id = ?1 ORDER BY n").bind(id).all<{ n: number; duration_ms: number }>()).results : [];
   const { results: all } = await env.DB.prepare("SELECT kind, ref_id, level, words, sentences, rare, title, sub, author FROM reader_levels WHERE level = ?1 AND NOT (kind = ?2 AND ref_id = ?3)").bind(lv.level, kind, id).all<Row>();
   const keyOf = (k: string, n: number) => `${k}:${String(n).padStart(10, "0")}`, me = keyOf(kind, id);
   const sorted = all.sort((a, b) => keyOf(a.kind, a.ref_id).localeCompare(keyOf(b.kind, b.ref_id)));
   const at = sorted.findIndex((r) => keyOf(r.kind, r.ref_id) > me);
   const next = (at < 0 ? sorted : [...sorted.slice(at), ...sorted.slice(0, at)]).slice(0, 2);
   const lang = kind === "writing" && item.sub !== "poem" ? "und" : "pck";
-  const audio = segs.length ? `<section class="rd-audio" aria-labelledby="rd-lis"><h2 class="dy-l" id="rd-lis">Listen while you read</h2>${segs.map((s) => `<p><span>Part ${s.n}</span><audio controls preload="none" src="/audio/oral/${id}/${s.n}"></audio></p>`).join("")}</section>` : "";
+  // Oral parts are separate recordings with a real length each; a part is one transcript block, so that is the unit we highlight (no word timings exist).
+  const timed = new Set(segs.map((s) => s.n));
+  const audio = segs.length ? `<section class="rd-audio" id="rd-audio" aria-labelledby="rd-lis" data-parts='${JSON.stringify(segs.map((s) => ({ n: s.n, ms: s.duration_ms })))}' data-id="${id}"><h2 class="dy-l" id="rd-lis">Listen while you read</h2><div class="rd-bar"><button type="button" id="rd-play" aria-label="Play">Play</button><div class="rd-prog" id="rd-prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><button type="button" class="rd-speed" data-s="0.75" aria-pressed="false">0.75x</button><button type="button" class="rd-speed" data-s="1" aria-pressed="true">1x</button></div><audio id="rd-au" preload="none" src="/audio/oral/${id}/${segs[0]!.n}"></audio></section>` : "";
+  const gloss = await verified(env, now), poem = item.sub === "poem";
+  const text = kind === "oral" && item.parts?.length && segs.length
+    ? item.parts.map((p) => timed.has(p.n) ? `<div class="rd-seg" data-n="${p.n}"><button type="button" class="rd-sp" aria-label="Play part ${p.n}">&#9654;</button>${renderText(p.text, false, gloss)}</div>` : renderText(p.text, false, gloss)).join("")
+    : renderText(item.text, poem, gloss);
+  const quiz = renderQuiz(await quizFor(env, item, c, now, kind));
   const body = `<header class="hero"><div class="hero-nav"><a class="back" href="/read"><span aria-hidden="true">&larr;</span> Read Paite</a></div><h1>${esc(item.title)}</h1><p>${esc(item.author)}</p></header>
 <main class="gl">
 <div class="dy-wrap rd">
@@ -207,7 +219,8 @@ async function renderItem(env: Env, kind: Kind, id: number, now: number): Promis
 <p class="rd-meta"><a class="rd-link" href="${esc(item.href)}">Original page</a>${en ? ` <a class="rd-link" href="/writings/${esc(en.slug)}">Read in English</a>` : ""}</p>
 <div class="rd-tools" role="group" aria-label="Text size"><button type="button" id="rd-minus" aria-label="Smaller text">A&minus;</button><button type="button" id="rd-plus" aria-label="Larger text">A+</button></div>
 ${audio}
-<article class="rd-text" id="rd-text" lang="${lang}">${renderText(item.text, item.sub === "poem", await verified(env, now))}</article>
+<article class="rd-text" id="rd-text" lang="${lang}">${text}</article>
+${quiz}
 <section class="dy rd-end" aria-labelledby="rd-end-h"><h2 class="dy-l" id="rd-end-h">Done?</h2><button type="button" class="rd-done" id="rd-done" data-k="${kind}:${id}">I finished this</button><p class="dy-st" id="rd-ok" role="status" aria-live="polite"></p>
 ${next.length ? `<h2 class="dy-l">Next, at the same level</h2><ul class="rd-list">${next.map(card).join("")}</ul>` : ""}</section>
 </div>
@@ -222,4 +235,82 @@ export async function handleReaders(env: Env, url: URL, now: number): Promise<Re
   if (url.pathname === "/read" || url.pathname === "/read/") return renderList(env, url, now);
   const m = /^\/read\/(writing|book|oral)\/(\d{1,9})$/.exec(url.pathname);
   return m ? renderItem(env, m[1] as Kind, Number(m[2]), now) : null;
+}
+
+// ---- word quiz (plan 057): only the text's own rare words, English meanings from the glossary ----
+export type Question = { paite: string; choices: string[]; answer: number };
+export const QUIZ_SIZE = 5, QUIZ_MIN = 3;
+/** Up to 5 questions: each word with its meaning and three other meanings, shuffled by a seed from the text id. Fewer than 3 usable words gives none. */
+export function buildQuiz(known: { paite: string; en: string }[], pool: string[], seed: string): Question[] {
+  const rnd = seeded(seed);
+  const picked = known.slice(0, QUIZ_SIZE);
+  if (picked.length < QUIZ_MIN) return [];
+  const out: Question[] = [];
+  for (const k of picked) {
+    const seen = new Set([k.en.toLowerCase()]);
+    const wrong = shuffle([...known.filter((o) => o !== k).map((o) => o.en), ...pool], rnd).filter((e) => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())).slice(0, 3);
+    if (wrong.length < 3) continue;
+    const choices = shuffle([k.en, ...wrong], rnd);
+    out.push({ paite: k.paite, choices, answer: choices.indexOf(k.en) });
+  }
+  return out.length >= QUIZ_MIN ? out : [];
+}
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+async function quizFor(env: Env, item: Item, common: Set<string>, now: number, kind: Kind): Promise<Question[]> {
+  const cands = [...new Set(paiteWords(item.text))].filter((w) => w.length >= 4 && !common.has(w)).slice(0, 30);
+  if (!cands.length) return [];
+  const { results } = await env.DB.prepare(GLOSS_PAITE_SQL(cands.length)).bind(...cands).all<{ paite: string; english: string }>();
+  const by = new Map<string, string>();
+  for (const g of results) { const k = g.paite.trim().toLowerCase(), e = g.english.trim(); if (!by.has(k) && e && e.length <= 60) by.set(k, cap1(hideContacts(e))); }
+  const known = cands.filter((w) => by.has(w)).map((w) => ({ paite: w, en: by.get(w)! }));
+  if (known.length < QUIZ_MIN) return [];
+  // Other meanings: a fixed spread of glossary rows picked by the text id (primary-key lookups only).
+  const top = (await env.DB.prepare("SELECT max(id) AS m FROM glossary").first<{ m: number | null }>())?.m ?? 0;
+  const rnd = seeded(`pool:${kind}:${item.id}`), ids = new Set<number>();
+  for (let i = 0; top > 0 && i < 40; i++) ids.add(1 + Math.floor(rnd() * top));
+  const pool = ids.size ? (await env.DB.prepare(`SELECT english FROM glossary WHERE id IN (${[...ids].map((_, i) => `?${i + 1}`).join(",")}) AND hidden = 0`).bind(...ids).all<{ english: string }>()).results.map((r) => r.english.trim()).filter((e) => e && e.length <= 60).map((e) => cap1(hideContacts(e))) : [];
+  return buildQuiz(known, pool, `quiz:${kind}:${item.id}`);
+}
+function renderQuiz(qs: Question[]): string {
+  if (!qs.length) return "";
+  return `<section class="dy rd-quiz" id="rd-quiz" data-n="${qs.length}" aria-labelledby="rd-quiz-h"><h2 class="dy-l" id="rd-quiz-h">Check the words</h2><ol class="rd-qs">${qs.map((q) => `<li class="rd-q" data-a="${q.answer}"><b lang="pck">${esc(q.paite)}</b><div class="rd-opts" role="group" aria-label="Meaning of ${esc(q.paite)}">${q.choices.map((c) => `<button type="button" class="rd-opt">${esc(c)}</button>`).join("")}</div></li>`).join("")}</ol><p class="rd-score" id="rd-score" role="status" aria-live="polite"></p><button type="button" class="rd-again" id="rd-again" hidden>Try again</button></section>`;
+}
+
+// ---- reading progress (plan 057): private to the signed-in person ----
+const KINDS = new Set(["writing", "book", "oral"]);
+const MAX_MERGE = 500, MAX_PER_DAY = 60, DAY = DAY_MS;
+type Prog = { kind: string; refId: number; score: number | null };
+function progOf(v: unknown): Prog | null {
+  if (!v || typeof v !== "object") return null;
+  const { kind, refId, score } = v as Record<string, unknown>;
+  if (typeof kind !== "string" || !KINDS.has(kind) || !Number.isInteger(refId) || (refId as number) < 1 || (refId as number) > 999_999_999) return null;
+  if (score !== undefined && score !== null && (!Number.isInteger(score) || (score as number) < 0 || (score as number) > QUIZ_SIZE)) return null;
+  return { kind, refId: refId as number, score: (score as number | undefined) ?? null };
+}
+const SAVE = "INSERT INTO reading_progress (writer_id, kind, ref_id, finished_at, best_score) SELECT ?1, kind, ref_id, ?4, ?5 FROM reader_levels WHERE kind = ?2 AND ref_id = ?3 ON CONFLICT (writer_id, kind, ref_id) DO UPDATE SET best_score = CASE WHEN excluded.best_score IS NULL THEN best_score WHEN best_score IS NULL OR excluded.best_score > best_score THEN excluded.best_score ELSE best_score END";
+
+/** GET (the person's finished list) and POST (one text, or a phone's local list merged once after sign-in) on /api/read/progress. */
+export async function handleReadProgress(req: Request, env: Env, now: number): Promise<Response> {
+  const { origin } = new URL(req.url);
+  const post = req.method === "POST";
+  if (!post && req.method !== "GET") return json({ error: "not_found" }, 404);
+  if (post) { const from = req.headers.get("Origin"); if (from !== null && from !== origin) return json({ error: "cross_site" }, 403); }
+  const me = await accountSession(req, env, now);
+  if (!me) return json({ error: "sign_in", message: "Please sign in." }, 401);
+  if (!post) {
+    const { results } = await env.DB.prepare("SELECT kind, ref_id, best_score FROM reading_progress WHERE writer_id = ?1 LIMIT 2000").bind(me.writerId).all<{ kind: string; ref_id: number; best_score: number | null }>();
+    return json({ items: results.map((r) => ({ kind: r.kind, refId: r.ref_id, score: r.best_score })) }, 200, "private, no-store");
+  }
+  let b: Record<string, unknown> = {};
+  try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {}
+  const merge = Array.isArray(b.items);
+  const items = merge ? (b.items as unknown[]).slice(0, MAX_MERGE).map(progOf).filter((p): p is Prog => !!p) : [progOf(b)];
+  if (!merge && !items[0]) return json({ error: "bad_request" }, 400);
+  if (await limited(env, `readprog:${me.writerId}`, MAX_PER_DAY, DAY, now)) return json({ error: "slow_down" }, 429);
+  const list = items as Prog[];
+  if (!list.length) return json({ ok: true, saved: 0 });
+  await note(env, [`readprog:${me.writerId}`], now);
+  const rs = await env.DB.batch(list.map((p) => env.DB.prepare(SAVE).bind(me.writerId, p.kind, p.refId, now, p.score)));
+  if (!merge && !rs[0]!.meta.changes) return json({ error: "not_found", message: "No such text." }, 400);
+  return json({ ok: true, saved: rs.filter((r) => r.meta.changes).length });
 }
