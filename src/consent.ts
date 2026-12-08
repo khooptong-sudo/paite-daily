@@ -22,6 +22,7 @@ export const TERMS = {
   oralWiki: "I agree this recording may be heard on the Paite Wiki only. It is not put in any dataset.",
   elderOpen: "I agree my voice answer and its written Paite may be heard and read by anyone on Paite Daily, and shared in the open dataset under CC BY 4.0, with my name if I chose to show it.",
   elderWiki: "I agree my voice answer and its written Paite may be heard and read on Paite Daily only. It is not put in any dataset.",
+  learnerAttempt: "Your attempt and its correction may be shared in the open dataset under CC BY 4.0, without your name, to help people learn Paite. The corrected sentence joins the verified sentences.",
   oralArchive: "I agree this recording is kept in the Paite Daily archive and at PARADISEC, a language archive, closed to the public.",
 } as const;
 export const CC_BY = "CC-BY-4.0";

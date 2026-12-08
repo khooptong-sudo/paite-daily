@@ -209,6 +209,7 @@ ${dtop("say")}
 <div class="dy-wrap say">
 <form id="say-form" class="say-form" role="search" autocomplete="off"><label class="say-l" for="say-q">In English</label><div class="say-row"><input id="say-q" name="q" type="search" minlength="2" maxlength="200" required placeholder="I miss you"><button type="submit" class="say-go">Search</button></div></form>
 <p class="dy-st" id="say-st" role="status" aria-live="polite"></p>
+<p class="dy-x"><a href="/try">Want to try writing it yourself? Mistakes welcome</a></p>
 <section id="say-res" hidden aria-label="Results"><div id="say-pairs"></div><h2 class="dy-l" id="say-wh" hidden>Words</h2><ul class="say-words" id="say-words"></ul>
 <div class="dy say-ask" id="say-ask"><h2 class="dy-l">None of these?</h2><form id="say-askform"><p class="say-q" id="say-askq"></p><label class="say-mail" id="say-mail" hidden><input type="checkbox" id="say-email" checked> Email me when it's answered</label><button type="submit" class="say-btn">Ask the community</button></form><p class="dy-x" id="say-asked"></p><p class="dy-x"><a href="/elder">Questions about customs or meaning? Ask an Elder</a></p></div></section>
 <section class="dy" id="mine" hidden aria-labelledby="mine-h"><h2 class="dy-l" id="mine-h">Your questions</h2><ul class="say-list" id="say-mine"></ul></section>

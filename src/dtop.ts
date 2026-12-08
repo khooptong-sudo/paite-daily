@@ -3,7 +3,7 @@
     wordmark and a Menu button that opens `.dtop-sheet`, the list of every section (theme.js opens and
     closes it). public/index.html carries the same markup for "today" (test/dtop.test.ts keeps the two
     identical); 404.html and 500.html carry it with nothing current. */
-export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "la" | "say" | "read" | "elder" | "interview" | "";
+export type DtopPage = "today" | "proverbs" | "wiki" | "writings" | "books" | "chat" | "listen" | "dictionary" | "learn" | "la" | "say" | "read" | "elder" | "interview" | "try" | "";
 
 const LINKS: [DtopPage, string, string][] = [
   ["today", "/", "Today"],
@@ -21,6 +21,7 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["wiki", "/wiki", "Paite Wiki", "Paite life and history"],
   ["chat", "/#chat", "Zozam AI", "Chat in Paite and English"],
   ["say", "/say", "How do I say this?", "Type English, see checked Paite"],
+  ["try", "/try", "Mistakes welcome", "Try a sentence, get it corrected"],
   ["read", "/read", "Read Paite", "Stories and poems by level"],
   ["elder", "/elder", "Ask an Elder", "Ask a question, hear a Paite voice"],
   ["interview", "/interview", "Interview a grandparent", "A kit to record an elder's story"],
@@ -33,7 +34,7 @@ const MORE: [DtopPage | "x", string, string, string][] = [
 ];
 const NEW: DtopPage[] = ["books", "learn"];
 /** Marked New inside the More menu and the phone menu. */
-const NEW_MENU: DtopPage[] = ["say", "read", "elder", "interview"];
+const NEW_MENU: DtopPage[] = ["say", "try", "read", "elder", "interview"];
 const badge = (k: DtopPage | "x") => (NEW_MENU.includes(k as DtopPage) ? '<span class="dtop-new">New</span>' : "");
 
 /** The phone menu: every section, Paite name first and the English under it. */
@@ -42,6 +43,7 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
   ["learn", "/learn", "Learn", "3 minutes of Paite a day"],
   ["dictionary", "/dictionary", "Dictionary", "Paite–English, both ways"],
   ["say", "/say", "How do I say this?", "Type English, see checked Paite"],
+  ["try", "/try", "Mistakes welcome", "Try a sentence, get it corrected"],
   ["read", "/read", "Read Paite", "Stories and poems by level"],
   ["elder", "/elder", "Ask an Elder", "Ask a question, hear a Paite voice"],
   ["interview", "/interview", "Interview a grandparent", "A kit to record an elder's story"],

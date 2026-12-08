@@ -41,6 +41,7 @@ import { handleWords } from "./words";
 import { handleRecordingReview } from "./recordings";
 import { handleOralReview } from "./oral";
 import { handleElderReview } from "./elder";
+import { handleAttemptsReview } from "./attempts";
 import { handleWordRecordingReview } from "./wordrecordings";
 import { checkGrammar } from "./grammar";
 import { checkSpelling } from "./spelling";
@@ -110,6 +111,8 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   if (oral) return oral;
   const elder = await handleElderReview(req, pathname, b, env, email, me);
   if (elder) return elder;
+  const attempts = await handleAttemptsReview(req, pathname, b, env, email, me);
+  if (attempts) return attempts;
 
   const words = await handleWords(pathname, req.method, b, env, email, me);
   if (words) return words;

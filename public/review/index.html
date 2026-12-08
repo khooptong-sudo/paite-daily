@@ -12,10 +12,10 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/review/visitors.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=221" defer></script>
-<link rel="stylesheet" href="/editor.css?v=221">
-<link rel="stylesheet" href="/marks.css?v=221">
-<script src="/marks.js?v=221"></script><script src="/editor.js?v=221"></script>
+<script src="/segmented.js?v=222" defer></script>
+<link rel="stylesheet" href="/editor.css?v=222">
+<link rel="stylesheet" href="/marks.css?v=222">
+<script src="/marks.js?v=222"></script><script src="/editor.js?v=222"></script>
 <style>
   .answer { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: rgba(0,0,0,.035); }
   .answer p { margin: 0; font-size: 1.2rem; }
@@ -91,11 +91,11 @@
     .blue header .rv-nav a { flex: 0 0 auto; padding: 8px 12px; }
   }
 </style>
-<link rel="stylesheet" href="/review/nav.css?v=221">
+<link rel="stylesheet" href="/review/nav.css?v=222">
 </head>
 <body class="blue">
 <main>
-<script src="/review/nav.js?v=221"></script>
+<script src="/review/nav.js?v=222"></script>
   <header class="rv-top">
     <h1>Paite Review</h1>
     <div class="streak" id="who"></div>
@@ -108,6 +108,7 @@
       <a class="tile" id="dash-pauUpa" href="/review/proverbs"><span class="n">–</span><span>Pau Upa</span><span class="old"></span></a>
       <a class="tile" id="dash-recordings" href="/review/audio"><span class="n">–</span><span>Recordings</span><span class="old"></span></a>
       <a class="tile zero" id="dash-elder" href="/review/elder"><span class="n">–</span><span>Ask an Elder</span><span class="old"></span></a>
+      <a class="tile zero" id="dash-attempts" href="/review/attempts"><span class="n">–</span><span>Learner attempts</span><span class="old"></span></a>
       <a class="tile" href="/review/songs"><span class="n">&#9834;</span><span>Songs</span><span class="old">Add and check song translations</span></a>
     </div>
     <p class="meta own-note" id="dash-own" hidden></p>
@@ -220,6 +221,7 @@
 <script src="/grammar.js"></script>
 <script src="/review/visitors.js"></script>
 <script src="/review/review.js"></script>
+<script>fetch("/review/api/attempts/waiting").then((r) => (r.ok ? r.json() : null)).then((d) => { const t = document.getElementById("dash-attempts"); if (!d || !t) return; t.querySelector(".n").textContent = d.n; t.querySelector(".old").textContent = d.n ? "waiting" : "nothing waiting"; t.classList.toggle("zero", !d.n); }).catch(() => {});</script>
 <script>fetch("/review/api/elder/waiting").then((r) => (r.ok ? r.json() : null)).then((d) => { const t = document.getElementById("dash-elder"); if (!d || !t) return; const n = d.questions + d.answers; t.querySelector(".n").textContent = n; t.querySelector(".old").textContent = n ? d.questions + " question" + (d.questions === 1 ? "" : "s") + ", " + d.answers + " answer" + (d.answers === 1 ? "" : "s") : "nothing waiting"; t.classList.toggle("zero", !n); }).catch(() => {});</script>
 <script src="/back.js"></script>
 </body>

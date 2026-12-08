@@ -26,6 +26,7 @@ import { getClips, renderListen } from "./listen";
 import { dailyApi, renderDaily } from "./daily";
 import { handleSay, renderSay, runSay } from "./say";
 import { handleElder } from "./elder";
+import { handleAttempts } from "./attempts";
 import { renderInterview } from "./interview";
 import { handleReaders, refreshLevels } from "./readers";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
@@ -51,7 +52,7 @@ import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypag
 /** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
 async function sitemap(env: Env): Promise<Response> {
   const base = "https://paite.lamkalabs.com";
-  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/elder", "/interview", "/la", "/contributors"];
+  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/elder", "/interview", "/la", "/contributors"];
   const wiki = env.WIKI_PUBLIC === "1" ? [...(await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE status = 'published'").all<{ slug: string }>()).results.map((a) => `/wiki/${a.slug}`), ...(await publicEntityPaths(env))] : [];
   const oral = (await env.DB.prepare("SELECT id FROM oral_recordings WHERE status = 'accepted' AND consent_choice != 'archive' ORDER BY id").all<{ id: number }>()).results.map((r) => `/oral/${r.id}`);
   const urls = [...pages, ...(await publishedSongPaths(env)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
@@ -67,6 +68,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/word-of-day" && req.method === "GET") return await wordOfDay(env, deps.now());
       if (pathname === "/api/daily" && req.method === "GET") return await dailyApi(env, deps.now());
       if (pathname === "/elder" || pathname.startsWith("/elder/") || pathname.startsWith("/api/elder/") || pathname.startsWith("/audio/elder/")) { const r = await handleElder(req, env, deps); if (r) return r; }
+      if (pathname === "/try" || pathname.startsWith("/api/try")) { const r = await handleAttempts(req, env, deps); if (r) return r; }
       if (pathname === "/interview" && req.method === "GET") return new Response(renderInterview(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (pathname.startsWith("/api/say")) { const r = await handleSay(req, env, deps); if (r) return r; }
       if (pathname === "/say" && req.method === "GET") return new Response(renderSay(env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });

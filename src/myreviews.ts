@@ -7,7 +7,7 @@ import { cleanText, isId } from "./text";
 import { json, type Env } from "./types";
 
 const PAGE = 30;
-const KINDS = ["sentence", "saying", "word", "link", "recording", "wordrec", "oral", "elderq", "elderans", "wiki", "writing", "song", "dictfix"] as const;
+const KINDS = ["sentence", "saying", "word", "link", "recording", "wordrec", "oral", "elderq", "elderans", "attempt", "wiki", "writing", "song", "dictfix"] as const;
 type Kind = (typeof KINDS)[number];
 
 /** One row of the list. `at` is UTC 'YYYY-MM-DD HH:MM:SS'. */
@@ -54,6 +54,8 @@ const LANES: { kind: Kind; sql: string }[] = [
   { kind: "elderans", sql: `SELECT a.id, q.text AS title, a.transcript AS text, a.status AS decision, ${ms("a.reviewed_at")} AS at, a.review_note AS note, NULL AS extra
     FROM elder_answers a JOIN elder_questions q ON q.id = a.question_id
     WHERE a.reviewed_by = ?1 COLLATE NOCASE AND a.status <> 'pending' AND a.reviewed_at IS NOT NULL AND ${ms("a.reviewed_at")} <= ?2` },
+  { kind: "attempt", sql: `SELECT id, english AS title, corrected AS text, status AS decision, ${ms("reviewed_at")} AS at, note, NULL AS extra
+    FROM learner_attempts WHERE reviewed_by = ?1 COLLATE NOCASE AND status IN ('corrected', 'correct', 'not_taken') AND reviewed_at IS NOT NULL AND ${ms("reviewed_at")} <= ?2` },
   { kind: "writing", sql: `SELECT id, title, NULL AS text, status AS decision, ${ms("COALESCE(published_at, updated_at)")} AS at, review_note AS note, slug AS extra
     FROM writings WHERE reviewed_by = ?1 COLLATE NOCASE AND status IN ('published', 'rejected', 'withdrawn') AND ${ms("COALESCE(published_at, updated_at)")} <= ?2` },
   { kind: "song", sql: `SELECT l.id, so.title || ' · line ' || l.n AS title, l.paite || COALESCE(' / ' || l.english, '') AS text, l.status AS decision,
@@ -69,7 +71,7 @@ const WIKI_SQL = `SELECT id, title, url AS text, status AS decision, ${ms("decid
 // Where each lane's own review page is, for the fuller edits that page offers.
 const OPEN: Partial<Record<Kind, string>> = {
   saying: "/review/proverbs", word: "/review", link: "/review", recording: "/review/audio", wordrec: "/review/audio",
-  oral: "/review/oral", elderq: "/review/elder", elderans: "/review/elder", wiki: "/review/wiki", writing: "/review/writings", song: "/review/songs", dictfix: "/review",
+  oral: "/review/oral", elderq: "/review/elder", elderans: "/review/elder", attempt: "/review/attempts", wiki: "/review/wiki", writing: "/review/writings", song: "/review/songs", dictfix: "/review",
 };
 // Lanes whose review note can be changed here, by table and reviewer column.
 const NOTE_EDIT: Partial<Record<Kind, { table: string; by: string; col: string }>> = {
@@ -79,6 +81,7 @@ const NOTE_EDIT: Partial<Record<Kind, { table: string; by: string; col: string }
   oral: { table: "oral_recordings", by: "reviewed_by", col: "review_note" },
   elderq: { table: "elder_questions", by: "reviewed_by", col: "review_note" },
   elderans: { table: "elder_answers", by: "reviewed_by", col: "review_note" },
+  attempt: { table: "learner_attempts", by: "reviewed_by", col: "note" },
   writing: { table: "writings", by: "reviewed_by", col: "review_note" },
   song: { table: "song_lines", by: "reviewed_by", col: "review_note" },
 };
@@ -145,6 +148,8 @@ async function list(env: Env, email: string, cursor: string): Promise<{ items: I
     } else if (kind === "elderans") {
       it.view = x.decision === "accepted" ? `/audio/elder/${x.id}` : null;
       if (x.decision !== "withdrawn") it.undo = { path: "/review/api/elder/answers/undo", body: { id: x.id } };
+    } else if (kind === "attempt") {
+      it.undo = { path: "/review/api/attempts/undo", body: { id: x.id } };
     } else if (kind === "writing") {
       it.view = x.decision === "published" && x.extra ? `/writings/${x.extra}` : null;
     } else if (kind === "song") {
@@ -175,6 +180,7 @@ async function reviewedBy(env: Env, kind: Kind, id: number): Promise<string | nu
     oral: [env.DB, "SELECT reviewed_by AS e FROM oral_recordings WHERE id = ?1"],
     elderq: [env.DB, "SELECT reviewed_by AS e FROM elder_questions WHERE id = ?1"],
     elderans: [env.DB, "SELECT reviewed_by AS e FROM elder_answers WHERE id = ?1"],
+    attempt: [env.DB, "SELECT reviewed_by AS e FROM learner_attempts WHERE id = ?1"],
     wiki: [env.WIKI, "SELECT decided_by AS e FROM kb_sources WHERE id = ?1"],
     writing: [env.DB, "SELECT reviewed_by AS e FROM writings WHERE id = ?1"],
     song: [env.DB, "SELECT reviewed_by AS e FROM song_lines WHERE id = ?1"],

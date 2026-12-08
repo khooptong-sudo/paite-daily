@@ -1,0 +1,6 @@
+.elder form#try-form{display:grid;gap:10px}
+.elder form#try-form input[type=text]{flex:none;width:100%;box-sizing:border-box}
+.elder .tr-w{margin:4px 0}
+.elder .tr-w del{color:var(--muted);text-decoration:line-through}
+.elder .tr-w ins{text-decoration:none;background:rgba(11,75,255,.14);border-radius:4px;padding:0 2px}
+.elder .tr-note{margin:6px 0;color:var(--muted);font-style:italic}
