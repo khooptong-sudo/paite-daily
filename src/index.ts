@@ -23,7 +23,7 @@ import { publicAudio } from "./recordings";
 import { publicWordAudio } from "./wordrecordings";
 import { publicOralAudio, renderOralPage } from "./oral";
 import { getClips, renderListen } from "./listen";
-import { learnToday, renderLearn } from "./learn";
+import { handleLearnAccount, learnToday, renderLearn } from "./learn";
 import { handleReview } from "./review";
 import { handleAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
@@ -60,6 +60,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/event" && req.method === "POST") return await handleEvent(req, env, deps.now());
       if (pathname === "/api/word-of-day" && req.method === "GET") return await wordOfDay(env, deps.now());
       if (pathname === "/api/learn/today" && req.method === "GET") return await learnToday(req, env, deps.now());
+      if (/^\/api\/learn\/(done|sync|me)$/.test(pathname)) return await handleLearnAccount(req, env, deps.now());
       if (pathname === "/api/dictionary/all" && req.method === "GET") return await dictionaryAll(env, deps.now());
       if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env, deps.now(), ctx);
       if ((pathname === "/dictionary" || pathname === "/dictionary/") && req.method === "GET") return await dictionaryHome(req, env, deps.now(), ctx);

@@ -1,4 +1,6 @@
+import { reviewerName } from "./access";
 import { FOOTER } from "./footer";
+import { accountSession } from "./login";
 import { VERIFIED } from "./recordings";
 import { json, type Env } from "./types";
 import { dtop } from "./dtop";
@@ -99,6 +101,60 @@ export async function learnToday(req: Request, env: Env, now: number): Promise<R
 }
 
 
+// ---- Progress on the account (plan 044). One finished lesson a day counts; the phone keeps working with no account.
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (d: unknown): d is string => typeof d === "string" && DAY.test(d) && new Date(d + "T00:00:00Z").toISOString().slice(0, 10) === d;
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const MAX_DAYS = 400;
+
+async function learnState(env: Env, writerId: number, email: string | null, verified: boolean, now: number) {
+  const { results } = await env.DB.prepare("SELECT day FROM learn_days WHERE writer_id = ?1 ORDER BY day DESC LIMIT ?2").bind(writerId, MAX_DAYS).all<{ day: string }>();
+  const days = results.map((r) => r.day).reverse();
+  const lessons = (await env.DB.prepare("SELECT COUNT(*) AS n FROM learn_days WHERE writer_id = ?1").bind(writerId).first<{ n: number }>())!.n;
+  const pick = (await env.DB.prepare("SELECT pick FROM learn_prefs WHERE writer_id = ?1").bind(writerId).first<{ pick: number }>())?.pick ?? 0;
+  // Contributor: something this account sent went into a dataset (a checked answer, saying, recording or song line).
+  const gave = await env.DB.prepare(
+    `SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM answers WHERE writer_id = ?1 AND status IN ('accepted', 'also_correct'))
+       OR EXISTS (SELECT 1 FROM proverb_answers WHERE writer_id = ?1 AND status IN ('accepted', 'also_correct'))
+       OR EXISTS (SELECT 1 FROM recordings WHERE writer_id = ?1 AND status = 'accepted')
+       OR EXISTS (SELECT 1 FROM word_recordings WHERE writer_id = ?1 AND status = 'accepted')
+       OR EXISTS (SELECT 1 FROM song_lines WHERE translator_id = ?1 AND status = 'approved')`).bind(writerId).first();
+  const reviewer = !!(email && verified && (await reviewerName(env, email)) !== null);
+  return { days, lessons, pick, streak: graceStreak(days, dayOf(now)), level: levelFor(lessons), badges: { contributor: !!gave, reviewer } };
+}
+
+/** /api/learn/done, /sync and /me: signed in only. */
+export async function handleLearnAccount(req: Request, env: Env, now: number): Promise<Response> {
+  const { pathname, origin } = new URL(req.url);
+  const sub = pathname.slice("/api/learn".length);
+  const post = req.method === "POST" && (sub === "/done" || sub === "/sync");
+  if (!post && !(req.method === "GET" && sub === "/me")) return json({ error: "not_found" }, 404);
+  const from = req.headers.get("Origin");
+  if (post && from !== null && from !== origin) return json({ error: "cross_site" }, 403);
+  const me = await accountSession(req, env, now);
+  if (!me) return json({ error: "sign_in", message: "Please sign in." }, 401);
+  const state = () => learnState(env, me.writerId, me.email, me.verified, now);
+  if (sub === "/me") return json(await state());
+  let b: Record<string, unknown> = {};
+  try { const j = await req.json(); if (j && typeof j === "object" && !Array.isArray(j)) b = j as Record<string, unknown>; } catch {}
+  const today = dayOf(now), yesterday = dayOf(now - 86_400_000);
+  if (sub === "/done") {
+    const level = b.level, score = b.score === undefined || b.score === null ? null : b.score;
+    if (!isDay(b.day) || (b.day !== today && b.day !== yesterday) || !Number.isInteger(level) || (level as number) < 1 || (level as number) > 3 || (score !== null && (!Number.isInteger(score) || (score as number) < 0 || (score as number) > 100))) return json({ error: "bad_request" }, 400);
+    await env.DB.prepare("INSERT OR IGNORE INTO learn_days (writer_id, day, level, score) VALUES (?1, ?2, ?3, ?4)").bind(me.writerId, b.day, level, score).run();
+    return json(await state());
+  }
+  // sync: a phone's local history, merged once after sign-in. Bad or future dates are skipped; at most the 400 newest are kept.
+  const given = Array.isArray(b.days) ? b.days : [];
+  const days = [...new Set(given.filter((d): d is string => isDay(d) && d <= today))].sort().slice(-MAX_DAYS);
+  const pick = Number.isInteger(b.pick) && (b.pick as number) >= 0 && (b.pick as number) <= 3 ? (b.pick as number) : 0;
+  await env.DB.batch([
+    ...days.map((d) => env.DB.prepare("INSERT OR IGNORE INTO learn_days (writer_id, day, level, score) VALUES (?1, ?2, 1, NULL)").bind(me.writerId, d)),
+    env.DB.prepare("INSERT INTO learn_prefs (writer_id, pick, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (writer_id) DO UPDATE SET pick = excluded.pick, updated_at = excluded.updated_at").bind(me.writerId, pick, now),
+  ]);
+  return json(await state());
+}
+
 export function renderLearn(): string {
   const desc = "A 3-minute Paite lesson every day, made from sentences people have checked. No sign-in.";
   return `<!doctype html>
@@ -132,7 +188,7 @@ export function renderLearn(): string {
 </head>
 <body class="cp blue">
 ${dtop("learn")}
-<header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1>Learn</h1><p>3 minutes of Paite a day, from sentences people have checked. Your progress stays on this phone.</p></header>
+<header class="hero"><div class="hero-nav"><a class="back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div><h1>Learn</h1><p>3 minutes of Paite a day, from sentences people have checked. Your progress stays on this phone. Sign in to keep it on every phone.</p></header>
 <main class="gl">
 <div class="ln" id="learn" aria-live="polite"><p class="empty">Loading today's lesson...</p></div>
 <noscript><p class="empty">The lesson needs JavaScript.</p></noscript>

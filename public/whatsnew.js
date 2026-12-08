@@ -3,6 +3,7 @@
 // item is added. Add new items at the top of NEWS.
 (() => {
   const NEWS = [
+    { id: "2026-12-08-learn-sync", date: "2026-12-08", title: "Your Streak on Every Phone", text: "Sign in and your Learn streak and level follow you to every phone. Lessons you did before signing in are kept.", href: "/learn" },
     { id: "2026-12-01-books", date: "2026-12-01", title: "Laibu: Paite Books to Read Online", text: "Books shared by their authors, on real paper-like pages that turn: two pages side by side on a computer, one page on a phone. The first is Tanglai Lumsuang (Rock of Ages).", href: "/books" },
     { id: "2026-11-30-desk", date: "2026-11-30", title: "A Writing Desk for Laikung Pa'n", text: "Writers and reviewers now write on formatted text, like a magazine desk: headings, links, footnotes, pull quotes, poem blocks, drop caps, tables and pictures with captions, plus word count, find and replace, full-screen writing and a preview as published. Press ? in the toolbar for the shortcuts.", href: "/write/" },
     { id: "2026-11-30-desktop", date: "2026-11-30", title: "A Wider Page on Computers", text: "On a computer, Paite Daily now opens as a full home page: a top bar for every section, today's sentence beside the goal, Laikung Pa'n set like a magazine, and a reading page with the writer beside the text. Phones look the same as before.", href: "/" },

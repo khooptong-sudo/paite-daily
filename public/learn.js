@@ -1,4 +1,4 @@
-// Daily lesson. Progress stays in localStorage; nothing is uploaded.
+// Daily lesson. Progress stays in localStorage. Signed in, finished days are also kept on the account so the streak follows the person.
 // normalise, oneOff, graceStreak and levelFor mirror src/learn.ts.
 (() => {
   const root = document.getElementById("learn");
@@ -39,8 +39,28 @@
   const btn = (text, cls, fn) => { const b = el("button", "ln-b" + (cls ? " " + cls : ""), text); b.type = "button"; b.addEventListener("click", fn); return b; };
 
   const st = load();
-  const auto = levelFor(st.lessons);
-  const level = st.pick >= 1 && st.pick <= auto ? st.pick : auto;
+  let auto = levelFor(st.lessons), level = auto, badges = null;
+  const JSON_POST = { "content-type": "application/json" };
+  const post = (path, body) => fetch(path, { method: "POST", credentials: "same-origin", headers: JSON_POST, body: JSON.stringify(body) });
+  // Signed in: bring the account's days to this phone (the first time, send this phone's days up), and send any day of this phone's the account lacks (a day finished offline or signed out).
+  const sync = async () => {
+    if (!window.pdAccountReady) return;
+    const a = await window.pdAccountReady;
+    if (!a) return;
+    try {
+      const flag = "pd-learn-synced:" + a.id;
+      const first = !localStorage.getItem(flag);
+      const r = first ? await post("/api/learn/sync", { days: st.days, pick: st.pick }) : await fetch("/api/learn/me", { credentials: "same-origin" });
+      if (!r.ok) return;
+      if (first) localStorage.setItem(flag, "1");
+      let d = await r.json();
+      const miss = st.days.filter((x) => !d.days.includes(x));
+      if (!first && miss.length) { const x = await post("/api/learn/sync", { days: miss, pick: d.pick }); if (x.ok) d = await x.json(); }
+      st.days = d.days; st.lessons = d.lessons; st.pick = d.pick; badges = d.badges;
+      save(st);
+    } catch (e) { /* offline: this phone's copy is used and the account is tried again next time */ }
+  };
+  const settle = () => { auto = levelFor(st.lessons); level = st.pick >= 1 && st.pick <= auto ? st.pick : auto; };
   let started = false;
   let data, idx = 0, steps = [], si = 0, tried = 0, right = 0;
 
@@ -60,7 +80,7 @@
     const w = el("label", "ln-sel", "Level ");
     const sel = el("select");
     for (let i = 1; i <= auto; i++) { const o = el("option", "", `${i} ${NAMES[i]}`); o.value = i; if (i === level) o.selected = true; sel.append(o); }
-    sel.addEventListener("change", () => { st.pick = Number(sel.value); save(st); location.reload(); });
+    sel.addEventListener("change", () => { st.pick = Number(sel.value); save(st); const done = () => location.reload(); window.pdAccount ? post("/api/learn/sync", { days: st.days, pick: st.pick }).then(done, done) : done(); });
     w.append(sel);
     return auto > 1 ? w : el("span");
   };
@@ -172,7 +192,11 @@
 
   const finish = () => {
     const today = data.date;
-    if (!st.days.includes(today)) { st.days.push(today); st.lessons++; }
+    if (!st.days.includes(today)) {
+      st.days.push(today); st.lessons++;
+      const entry = { day: today, level, score: tried ? Math.round((right / tried) * 100) : null };
+      if (window.pdAccount) post("/api/learn/done", entry).catch(() => { /* the next visit sends it */ });
+    }
     st.days = st.days.slice(-400);
     save(st);
     const streak = graceStreak(st.days, today);
@@ -190,11 +214,15 @@
       try { await navigator.clipboard.writeText(url); share.textContent = "Link copied"; } catch (e) { share.textContent = url; }
     });
     const score = tried ? el("p", "", `You got ${right} of ${tried} right.`) : el("p", "", "You have done today's lesson. A new one comes tomorrow.");
-    screen("Lesson done", el("p", "", `Streak: ${streak} ${streak === 1 ? "day" : "days"}. Level ${level}, ${NAMES[level]}. ${next}.`), score, list, share, levelPicker());
+    const earned = badges ? [badges.contributor && "Contributor", badges.reviewer && "Reviewer"].filter(Boolean) : [];
+    const extra = [];
+    if (earned.length) extra.push(el("p", "", "Badges: " + earned.join(", ")));
+    if (window.pdAccount === null) { const q = el("p", "ln-quiet", "Sign in to keep your streak on every phone. "); const a = el("a", "", "Sign in"); a.href = "/signin?next=/learn"; q.append(a); extra.push(q); }
+    screen("Lesson done", el("p", "", `Streak: ${streak} ${streak === 1 ? "day" : "days"}. Level ${level}, ${NAMES[level]}. ${next}.`), score, ...extra, list, share, levelPicker());
   };
 
   const empty = () => screen("Lessons start soon", el("p", "", "There are not enough checked sentences yet. Please come back soon."));
-  fetch("/api/learn/today?level=" + level).then((r) => r.json()).then((d) => {
+  sync().then(() => { settle(); return fetch("/api/learn/today?level=" + level); }).then((r) => r.json()).then((d) => {
     data = d;
     if (!d.items || !d.items.length) return empty();
     const last = st.days.length ? st.days[st.days.length - 1] : null;

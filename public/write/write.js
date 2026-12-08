@@ -423,6 +423,16 @@
     return box;
   }
 
+  // The two lesson badges (plan 044, never a ranking).
+  function badgeBox() {
+    const badges = el("p", { class: "meta" });
+    fetch("/api/learn/me", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const b = d ? [d.badges.contributor && "Contributor", d.badges.reviewer && "Reviewer"].filter(Boolean) : [];
+      if (b.length) badges.textContent = "Badges: " + b.join(", ");
+    }).catch(() => {});
+    return badges;
+  }
+
   // ---- Profile
   function viewProfile() {
     const name = input({ required: true, minlength: 2, maxlength: 60, value: me.name });
@@ -431,7 +441,7 @@
     const hon = el("select", null, ...[["", "None"], ["Pu", "Pu"], ["Pi", "Pi"]].map(([v, t]) => el("option", { value: v, text: t })));
     hon.value = me.honorific || "";
     const out = el("p", { class: "meta", role: "status" });
-    shell(el("section", { class: "card" }, el("h2", { text: "Profile" }), el("p", { class: "muted", text: me.email ? "Email: " + me.email : "No email is kept on this account." }), signInBox(), pictureBox(),
+    shell(el("section", { class: "card" }, el("h2", { text: "Profile" }), el("p", { class: "muted", text: me.email ? "Email: " + me.email : "No email is kept on this account." }), badgeBox(), signInBox(), pictureBox(),
       el("form", { on: { submit: async (e) => {
         e.preventDefault();
         const r = await call("profile", { name: name.value.trim(), bio: bio.value.trim(), honorific: hon.value });

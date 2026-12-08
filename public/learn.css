@@ -18,3 +18,4 @@
 .ln ul.ln-l li{padding:10px 0;border-top:1px solid var(--line)}
 .ln .play{margin-left:0}
 @media (prefers-reduced-motion:reduce){.ln *{animation:none!important;transition:none!important}}
+.ln .ln-quiet{color:var(--muted);font-size:.9rem}
