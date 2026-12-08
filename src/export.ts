@@ -17,6 +17,7 @@ import { normaliseEnglish } from "./text";
 import type { Env } from "./types";
 import { hideContacts } from "./privacy";
 import { prepareSnapshot } from "./snapshot";
+import { runStateReport } from "./stateofpaite";
 
 export function toBase64Utf8(s: string): string {
   const bytes = new TextEncoder().encode(s);
@@ -345,6 +346,8 @@ export async function runNightly(env: Env, fetcher: typeof fetch, now = Date.now
   await logged(env, "wiki_dictionary", () => syncDictionarySources(env, Date.now()));
   await logged(env, "visitors", () => runVisitorRollup(env, Date.now()));
   await logged(env, "swh", () => runSwh(env, fetcher, now));
+  // State of Paite: rebuild this year's draft once a day; on 1 January publish the year just ended.
+  await logged(env, "state_report", () => runStateReport(env, now));
   // 1 January UTC: prepare the year's DRAFT release (never published here). No row on other days.
   await logged(env, "snapshot", async () => {
     if (new Date(now).getUTCMonth() !== 0 || new Date(now).getUTCDate() !== 1) return null;

@@ -118,6 +118,24 @@
     const d = await r.json().catch(() => ({}));
     if (r.ok) { evId = d.id; say($("ev-out"), "Saved.", true); loadEvents(); } else say($("ev-out"), d.message || "Could not save.", false);
   });
+  // ---------- State of Paite (owner) ----------
+  async function loadState() {
+    try {
+      const r = await fetch("/admin/api/state-of-paite");
+      if (!r.ok) return;
+      const d = await r.json();
+      $("state-card").hidden = false;
+      const years = d.reports.some((x) => x.year === d.current) ? d.reports : [{ year: d.current, status: "none" }, ...d.reports];
+      $("sp-list").replaceChildren(...years.map((x) => {
+        const li = document.createElement("li");
+        li.append(`${x.year} · ${x.status === "none" ? "not built yet" : x.status}${x.built_at ? " · built " + new Date(x.built_at).toLocaleString() : ""} `);
+        const btn = (label, path) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.addEventListener("click", async () => { const res = await post("/admin/api/state-of-paite/" + path, { year: x.year }); const j = await res.json().catch(() => ({})); say($("sp-out"), res.ok ? "Done." : j.message || "Could not do that.", res.ok); loadState(); }); li.append(b, " "); };
+        if (x.status !== "published") { btn("Rebuild now", "rebuild"); if (x.status === "draft") btn("Publish", "publish"); } else btn("Unpublish", "unpublish");
+        if (x.status !== "none") { const a = document.createElement("a"); a.href = "/state-of-paite/" + x.year; a.textContent = "View"; li.append(a); }
+        return li;
+      }));
+    } catch {}
+  }
   async function loadConsents() {
     try {
       const r = await fetch("/admin/api/consents?q=" + encodeURIComponent($("consents-q").value));
@@ -212,7 +230,7 @@
     $("who").textContent = `${m.email}${m.superuser ? " · owner" : " · admin"}`;
     $("dash").hidden = false;
     showAI(await (await fetch("/admin/api/ai")).json());
-    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); loadSnapshot(); loadArchive(); loadEvents(); }
+    if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); loadSnapshot(); loadArchive(); loadEvents(); loadState(); }
   })();
   $("export-run").addEventListener("click", async (e) => {
     const btn = e.currentTarget, out = $("export-out");

@@ -155,7 +155,7 @@ export async function handleLearnAccount(req: Request, env: Env, now: number): P
   return json(await state());
 }
 
-export function renderLearn(live = ""): string {
+export function renderLearn(live = "", stateYear: number | null = null): string {
   const desc = "A 3-minute Paite lesson every day, made from sentences people have checked. No sign-in.";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -195,6 +195,7 @@ ${live && `<p class="ln-read">${live}</p>`}
 <p class="ln-read"><a href="/certificates">Your certificates</a></p>
 <p class="ln-read"><a href="/read">Read Paite: stories and poems by level</a></p>
 <p class="ln-read"><a href="/teach">Teaching packs to print</a></p>
+${stateYear ? `<p class="ln-read"><a href="/state-of-paite/${stateYear}">State of Paite ${stateYear}</a></p>` : ""}
 <p class="ln-read"><a href="/try">Mistakes welcome: try a sentence, get it corrected</a></p>
 <p class="ln-read"><a href="/new-words">Paite words for new things</a></p>
 <p class="ln-read"><a href="/elder">Ask an Elder: questions about Paite, answered by voice</a></p>

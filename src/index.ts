@@ -36,8 +36,10 @@ import { refreshAllBoards, renderWall } from "./groupboards";
 import { handleEventsPage, nowLine, refreshRunning } from "./events";
 import { handleCertificates } from "./certificates";
 import { handleTeach } from "./teach";
+import { handleState, latestPublishedYear, publishedYears } from "./stateofpaite";
+import { isOwner } from "./access";
 import { handleReview } from "./review";
-import { handleAdmin } from "./admin";
+import { handleAdmin, verifyAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
 import { renderArticlePage, renderSourcePage, renderVersionPage, renderWikiHow, renderWikiIndex, resolvePwId } from "./kbarticle";
 import { publicEntityPaths, renderEntityList, renderEntityPage } from "./kbentity";
@@ -60,7 +62,7 @@ async function sitemap(env: Env): Promise<Response> {
   const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/new-words", "/groups", "/events", "/teach", "/elder", "/la", "/contributors"];
   const wiki = env.WIKI_PUBLIC === "1" ? [...(await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE status = 'published'").all<{ slug: string }>()).results.map((a) => `/wiki/${a.slug}`), ...(await publicEntityPaths(env))] : [];
   const oral = (await env.DB.prepare("SELECT id FROM oral_recordings WHERE status = 'accepted' AND consent_choice != 'archive' ORDER BY id").all<{ id: number }>()).results.map((r) => `/oral/${r.id}`);
-  const urls = [...pages, ...(await publishedSongPaths(env)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
+  const urls = [...pages, ...(await publishedYears(env)).map((y) => `/state-of-paite/${y}`), ...(await publishedSongPaths(env)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${base}${u.replace(/&/g, "&amp;")}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
 }
@@ -92,10 +94,11 @@ export function createApp(deps: Deps) {
       if (pathname === "/listen") return new Response(renderListen(await getClips(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/daily") return new Response(renderDaily(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/certificates" || pathname.startsWith("/certificates/") || pathname === "/verify" || pathname.startsWith("/verify/") || pathname.startsWith("/api/certificates/")) { const r = await handleCertificates(req, env, deps.now()); if (r) return r; }
+      if (pathname === "/state-of-paite" || pathname.startsWith("/state-of-paite/")) { const r = await handleState(req, env, deps.now(), async (q) => { const e = await verifyAdmin(q, env, deps.now()); return !!e && isOwner(env, e); }); if (r) return r; }
       if (pathname === "/teach" || pathname.startsWith("/teach/")) { const r = await handleTeach(req, env, deps.now(), ctx); if (r) return r; }
       if (pathname === "/events" || pathname.startsWith("/events/")) { const r = await handleEventsPage(req, env, deps.now()); if (r) return r; }
       if (pathname === "/groups" && req.method === "GET") return new Response(await renderWall(env, await nowLine(env, deps.now())), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
-      if (pathname === "/learn") return new Response(renderLearn(await nowLine(env, deps.now())), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
+      if (pathname === "/learn") return new Response(renderLearn(await nowLine(env, deps.now()), await latestPublishedYear(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if ((pathname === "/learn/group" || /^\/learn\/group\/\d{1,9}$/.test(pathname)) && req.method === "GET") return new Response(renderGroups(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/same-opposite") return new Response(renderSameOpposite(await getSameOpposite(env), env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (pathname === "/same-opposite.json") return new Response(sameOppositeJson((await getSameOpposite(env)).pairs), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
@@ -104,7 +107,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/rules.json") { const r = rulesJson(await getRules(env, deps.now())); r.headers.set("cache-control", "public, max-age=300"); return r; }
       if (pathname === "/words.tsv" || pathname === "/paite-wordlist.xml" || pathname === "/paite-gboard.zip") return (await keyboardFile(env, pathname, deps.now()))!;
       if (pathname === "/places") return new Response(renderPlaces(await getPlaces(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-      if (pathname === "/about") return new Response(renderAbout(env.WIKI_PUBLIC === "1", await aiProviderName(env), await zenodoLatest(deps.fetch ?? fetch)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
+      if (pathname === "/about") return new Response(renderAbout(env.WIKI_PUBLIC === "1", await aiProviderName(env), await zenodoLatest(deps.fetch ?? fetch), await latestPublishedYear(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
       if (pathname.startsWith("/audio/oral/") && req.method === "GET") return await publicOralAudio(req, env, pathname);
       if (pathname.startsWith("/oral/") && req.method === "GET" && /^\/oral\/\d{1,10}$/.test(pathname)) { const page = await renderOralPage(env, Number(pathname.slice(6))); if (page) return page; }
       if (pathname.startsWith("/audio/w/") && req.method === "GET") return await publicWordAudio(env, pathname);

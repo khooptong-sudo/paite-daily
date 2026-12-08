@@ -1,0 +1,47 @@
+/* State of Paite (/state-of-paite/<year>). The sheets are teach.css's A4 portrait pages; this file adds the report's own parts. */
+.sp-draft{flex:1 1 100%;margin:0;color:#b3261e;font-weight:600}
+.sp-sheet .tp-body{justify-content:flex-start}
+.sp-line{margin-top:calc(var(--u) * 2)!important;color:var(--soft)}
+.sp-line a{color:var(--ink)}
+.sp-gap{margin-top:calc(var(--u) * 4)!important}
+
+/* Cover: the emblem, faint and centred behind the text, as on the certificates. */
+.sp-cover::before{content:"";position:absolute;left:50%;top:50%;width:calc(var(--u) * 70);height:calc(var(--u) * 70);transform:translate(-50%,-50%);background:url(/icons/emblem-small.svg) center/contain no-repeat;opacity:.07;pointer-events:none;z-index:0}
+.sp-cover .tp-body{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;padding-bottom:12%}
+.sp-cover .tp-mark{font-size:calc(var(--u) * 1.84);letter-spacing:.34em}
+.sp-cover .tp-rule{width:calc(var(--u) * 14)}
+.sp-cover-head{margin:0!important}
+.sp-cover-title{margin:calc(var(--u) * 4) 0 0;font:400 calc(var(--u) * 11.4)/1.05 var(--display);color:var(--ink)}
+.sp-cover-line{margin-top:calc(var(--u) * 4)!important;max-width:calc(var(--u) * 70);font-size:calc(var(--u) * 3.4);line-height:1.4}
+.sp-cover-date{margin-top:calc(var(--u) * 3)!important;color:var(--soft)}
+
+/* At a glance: 2 x 3. */
+.sp-grid{display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:auto;align-content:start;align-items:start;gap:calc(var(--u) * 1.6);margin-top:calc(var(--u) * 1)}
+.sp-fig{display:flex;flex-direction:column;height:auto;padding:calc(var(--u) * 2.2) calc(var(--u) * 2.4);border:1px solid var(--hair);break-inside:avoid}
+.sp-fig b{font:400 calc(var(--u) * 8.4)/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
+.sp-fig span{margin-top:calc(var(--u) * 1.4);font-size:calc(var(--u) * 2)}
+.sp-fig small{margin-top:calc(var(--u) * .6);color:var(--soft);font:400 calc(var(--u) * 1.1)/1.3 var(--body);font-variant-numeric:tabular-nums}
+
+/* Tables: numbers right-aligned. */
+.sp-t{margin-top:calc(var(--u) * 1)}
+.sp-t th:not(:first-child),.sp-t td:not(:first-child){text-align:right;padding-right:0;width:18%}
+.sp-t td{height:calc(var(--u) * 4.6)}
+.sp-t td:first-child{color:var(--ink)}
+.sp-t td:not(:first-child){font-size:calc(var(--u) * 2.4)}
+
+/* Village and clan lists: plain bars, readable in black and white. */
+.sp-bars{list-style:none;counter-reset:n}
+.sp-bars li{display:grid;grid-template-columns:34% 1fr 9%;align-items:center;gap:calc(var(--u) * 1.4);padding:calc(var(--u) * .5) 0;border-bottom:1px solid var(--hair);font-size:calc(var(--u) * 1.7);break-inside:avoid}
+.sp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-bar{display:block;height:calc(var(--u) * 1);background:rgba(11,20,48,.08)}
+.sp-bar i{display:block;height:100%;background:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sp-n{text-align:right;font-variant-numeric:tabular-nums}
+.sp-more{margin-top:calc(var(--u) * 1.2)!important;color:var(--soft);font-size:calc(var(--u) * 1.7)}
+
+.sp-notes{margin:calc(var(--u) * 2) 0 0;padding:0;list-style:none;counter-reset:n}
+.sp-notes li{counter-increment:n;padding:calc(var(--u) * 1.6) 0 calc(var(--u) * 1.6) calc(var(--u) * 4);position:relative;border-bottom:1px solid var(--hair)}
+.sp-notes li::before{content:counter(n);position:absolute;left:0;color:var(--soft);font-variant-numeric:tabular-nums}
+.sp-site{margin-top:auto!important;font:400 calc(var(--u) * 3)/1.2 var(--display)}
+/* The site styles h2 inside .ln; the cover title must win. */
+.tp-sheet.sp-cover .sp-cover-title{font:400 calc(var(--u) * 11.4)/1.05 var(--display)!important;margin:calc(var(--u) * 4) 0 0!important;color:var(--ink)}
+.tp-sheet.sp-cover .tp-mark{font-size:calc(var(--u) * 1.84)!important}

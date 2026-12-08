@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="/contributors.css">
 <link rel="stylesheet" href="/admin/admin.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=232" defer></script>
-<link rel="stylesheet" href="/editor.css?v=232">
-<link rel="stylesheet" href="/marks.css?v=232">
-<script src="/marks.js?v=232"></script><script src="/editor.js?v=232"></script>
+<script src="/segmented.js?v=233" defer></script>
+<link rel="stylesheet" href="/editor.css?v=233">
+<link rel="stylesheet" href="/marks.css?v=233">
+<script src="/marks.js?v=233"></script><script src="/editor.js?v=233"></script>
 </head>
 <body class="blue cp">
 <header class="hero"><div class="hero-nav"><a class="back" href="/"><span aria-hidden="true">&larr;</span> Paite Daily</a><a class="back" href="/admin/wiki">Paite Wiki</a><button type="button" class="link-btn" id="sign-out">Sign out</button></div><h1>Admin<small id="who">Signing inÃ¢â‚¬Â¦</small></h1></header>
@@ -111,11 +111,17 @@
       <p class="adm-note" id="ev-out" role="status"></p>
     </form>
   </section>
+  <section class="card" aria-labelledby="sp-h" id="state-card" hidden>
+    <h2 id="sp-h">State of Paite<small>The Yearly Report at /state-of-paite. Counted Once a Day</small></h2>
+    <p class="adm-note">The nightly job rebuilds this year's draft and, on 1 January, publishes the year just ended. A published year is never rebuilt until you unpublish it.</p>
+    <ul class="adm-list" id="sp-list"></ul>
+    <p class="adm-note" id="sp-out" role="status"></p>
+  </section>
   <section class="card" aria-labelledby="chat-h">
     <h2 id="chat-h">How the Chat Uses the AI<small>Answers Come Only from the Verified Corpus</small></h2>
     <p class="adm-note">The AI only reads what a visitor typed and picks one verified sentence that means the same, by its number, or none. It never writes a reply: whatever it says is ignored unless it is a number from the list, and the visitor sees only the reviewed Paite from the database. Questions that are not about saying something in Paite get "not in the corpus yet", never an answer.</p>
   </section>
 </main>
-<script src="/admin/admin.js"></script><script src="/admin/collapse.js?v=232"></script>
+<script src="/admin/admin.js"></script><script src="/admin/collapse.js?v=233"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import { isOwner } from "./access";
 import { handleEventsAdmin } from "./events";
+import { handleStateAdmin } from "./stateofpaite";
 import { consentsCsv, listConsents } from "./consent";
 import { exportCollections } from "./collections";
 import { aiConfig, askJSON, AIHttpError, encryptSecret, forgetAIConfig, PRESETS } from "./ai";
@@ -246,6 +247,7 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
     }
   }
   { const r = await handleEventsAdmin(pathname, req.method, b, env, owner, me, now); if (r) return r; }
+  { const r = await handleStateAdmin(pathname, req.method, b, env, owner, now); if (r) return r; }
   if (pathname === "/admin/api/consents" && req.method === "GET") {
     if (!owner) return json({ error: "owner_only" }, 403);
     return json({ consents: await listConsents(env, (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 100)) });
