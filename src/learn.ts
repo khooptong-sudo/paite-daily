@@ -193,6 +193,7 @@ ${dtop("learn")}
 <div class="ln" id="learn" aria-live="polite"><p class="empty">Loading today's lesson...</p></div>
 <p class="ln-read"><a href="/read">Read Paite: stories and poems by level</a></p>
 <p class="ln-read"><a href="/elder">Ask an Elder: questions about Paite, answered by voice</a></p>
+<p class="ln-read"><a href="/interview">Interview your grandparent</a></p>
 <noscript><p class="empty">The lesson needs JavaScript.</p></noscript>
 ${FOOTER}
 </main>

@@ -154,6 +154,19 @@
     drawList();
   }
   const ORAL_STATUS = { uploading: "Sending", pending: "In Review", accepted: "Accepted", rejected: "Not Accepted", withdrawn: "Withdrawn" };
+  // Plays your own recording part after part with one audio element (any status but withdrawn).
+  let own = null;
+  function playOwn(o, btn) {
+    if (own) { own.pause(); own.remove(); }
+    let n = 1;
+    const a = el("audio", { controls: "", preload: "auto" });
+    own = a;
+    const load = () => { a.src = "/write/api/oral/" + o.id + "/part/" + n; a.load(); };
+    a.addEventListener("ended", () => { if (n < o.have) { n++; load(); a.play().catch(() => {}); } });
+    a.addEventListener("error", () => { if (n < o.have) { n++; load(); a.play().catch(() => {}); } });
+    btn.closest(".item").append(a);
+    load(); a.play().catch(() => {});
+  }
   function oralCard() {
     const list = el("ul", { class: "list" });
     if (!oral.length) list.append(el("li", { class: "muted", text: "No recordings yet." }));
@@ -163,6 +176,7 @@
         el("div", null, el("span", { class: "tag", text: ORAL_STATUS[o.status] || o.status })), el("p", { class: "meta", text: meta }),
         el("div", { class: "actions" },
           o.url ? el("a", { class: "back", href: o.url, text: "Listen" }) : null,
+          o.status !== "withdrawn" && o.have ? el("button", { type: "button", text: "Play", on: { click: (e) => playOwn(o, e.currentTarget) } }) : null,
           o.status !== "withdrawn" ? el("button", { type: "button", class: "danger", text: "Withdraw", on: { click: async () => {
             if (!confirm("Hide this recording? The elder's agreement is marked withdrawn. The audio stays in the archive copy.")) return;
             const r = await call("oral/" + o.id + "/withdraw", {});

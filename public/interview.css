@@ -1,0 +1,23 @@
+.iv .iv-list{margin:0;padding-left:1.2rem;line-height:1.6}
+.iv .iv-note{margin:10px 0 0;color:var(--muted)}
+.iv .iv-q{margin:0;padding-left:1.6rem}
+.iv .iv-q li{padding:10px 0;border-top:1px solid var(--line)}
+.iv .iv-q li:first-child{border-top:0}
+.iv .iv-pck{margin:0;font:400 1.3rem/1.3 var(--display)}
+.iv .iv-en{margin:2px 0 0;color:var(--muted);font-size:.9rem}
+.iv .iv-choice{padding:8px 0}
+.iv .iv-fail{margin:8px 0;color:var(--muted)}
+.iv .iv-btns{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.iv .iv-go,.iv .iv-print{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:10px 18px;font:600 1rem var(--body);color:inherit;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-radius:14px;cursor:pointer}
+.iv a:focus-visible,.iv button:focus-visible{outline:2px solid var(--blue,#0b4bff);outline-offset:2px}
+.iv .iv-sheet{display:none}
+@media print{
+  @page{size:A4;margin:16mm}
+  body{background:#fff!important;color:#000!important}
+  .dtop,.hero-nav,.foot,.iv-btns,.iv-tips,#iv-account,canvas,[class*="snow"],noscript{display:none!important}
+  .hero{background:none!important;padding:0!important;color:#000!important}
+  .hero h1,.hero p{color:#000!important}
+  .dy{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 0 8px!important;break-inside:avoid}
+  .dy-l,.iv .iv-en,.iv .iv-note{color:#000!important}
+  .iv .iv-sheet{display:block;margin-top:16px}
+}

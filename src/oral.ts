@@ -118,11 +118,17 @@ export async function handleOralWriter(req: Request, env: Env, w: Writer, sub: s
     return json({ ok: true, id: r[0].meta.last_row_id });
   }
 
-  const m = /^\/oral\/(\d{1,10})(?:\/(seg\/(\d{1,3})|done|withdraw))?$/.exec(sub);
+  const m = /^\/oral\/(\d{1,10})(?:\/(seg\/(\d{1,3})|part\/(\d{1,3})|done|withdraw))?$/.exec(sub);
   if (!m) return fail("not_found", 404);
   const id = Number(m[1]);
   const rec = await env.DB.prepare("SELECT * FROM oral_recordings WHERE id = ?1 AND writer_id = ?2").bind(id, w.id).first<Rec>();
   if (!rec) return fail("not_found", 404);
+
+  // The uploader can always hear their own recording (any status but withdrawn), including archive-only.
+  if (m[4] && req.method === "GET") {
+    const s = rec.status === "withdrawn" ? null : await env.DB.prepare("SELECT r2_key FROM oral_segments WHERE recording_id = ?1 AND n = ?2").bind(id, Number(m[4])).first<{ r2_key: string }>();
+    return s ? streamPart(req, env, s.r2_key, "private, no-store") : fail("not_found", 404);
+  }
 
   if (m[3] && req.method === "PUT") {
     const n = Number(m[3]);
@@ -357,7 +363,7 @@ export async function renderOralPage(env: Env, id: number): Promise<Response | n
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=220">
+<link rel="stylesheet" href="/reader.css?v=221">
 <style>.oral{max-width:42rem;margin:0 auto;padding:16px;display:grid;gap:14px}.oral audio{width:100%}.oral dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.oral dt{color:var(--muted)}.oral dd{margin:0}.oral ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}.oral a.t{display:inline-flex;min-height:44px;align-items:center;gap:10px}.oral blockquote{margin:0;white-space:pre-wrap}</style>
 </head>
 <body class="cp blue books">
