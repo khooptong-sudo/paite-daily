@@ -27,33 +27,17 @@ async function recording(cookie: string, consent = "open", parts = 2) {
 }
 const part = (cookie: string | null, id: number, n: number | string) => call(`/write/api/oral/${id}/part/${n}`, { headers: cookie ? { Cookie: cookie } : {} });
 
-describe("/interview page", () => {
-  it("renders with dtop, fonts, print button, recorder link and the prompts module; is worker-first", async () => {
-    const r = await call("/interview");
-    expect(r.status).toBe(200);
-    const html = await r.text();
-    expect(html).toContain(dtop("interview"));
-    expect(html).toContain("<h1>Interview your grandparent</h1>");
-    for (const f of ["youngserif-latin", "instrumentserif-italic-latin", "inter-latin"]) expect(html).toContain(`<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`);
-    expect(html).toContain('id="iv-print"');
-    expect(html).toContain('href="/record/"');
-    expect(html).toContain('<script type="module" src="/interview.js">');
-    expect(wrangler).toContain('"/interview"');
+describe("/interview page (shelved 8 Dec 2026, owner)", () => {
+  it("is not published: 404, not worker-first, not in the sitemap", async () => {
+    expect((await call("/interview")).status).toBe(404);
+    expect(wrangler).not.toContain('"/interview"');
+    expect(await (await call("/sitemap.xml")).text()).not.toContain("lamkalabs.com/interview</loc>");
   });
-  it("has no Paite text of its own", async () => {
-    const html = await (await call("/interview")).text();
-    for (const p of PROMPTS) expect(html).not.toContain(p.pck);
-  });
-  it("dtop carries the link in both menus, with a New badge", () => {
-    const h = dtop("");
-    expect(/<div class="dtop-pop">[^]*?<\/div>/.exec(h)![0]).toContain('href="/interview"');
-    expect(/<nav class="dtop-sheet"[^]*?<\/nav>/.exec(h)![0]).toContain('<a href="/interview"><b>Interview a grandparent<span class="dtop-new">New</span>');
-  });
-  it("/record/, /learn and /elder link to it", async () => {
-    expect(await (await call("/learn")).text()).toContain('href="/interview"');
-    expect(await (await call("/elder")).text()).toContain('href="/interview"');
-    const rec = await env.ASSETS.fetch("https://x/record/");
-    expect(await rec.text()).toContain('href="/interview"');
+  it("nothing links to it: menus, /learn, /elder, /record/", async () => {
+    expect(dtop("")).not.toContain('href="/interview"');
+    expect(await (await call("/learn")).text()).not.toContain('href="/interview"');
+    expect(await (await call("/elder")).text()).not.toContain('href="/interview"');
+    expect(await (await env.ASSETS.fetch("https://x/record/")).text()).not.toContain('href="/interview"');
   });
 });
 

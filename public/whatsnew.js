@@ -4,7 +4,6 @@
 (() => {
   const NEWS = [
     { id: "2026-12-08-try", date: "2026-12-08", title: "Mistakes Welcome", text: "Try writing a sentence in Paite. A Paite speaker corrects it kindly and tells you why.", href: "/try" },
-    { id: "2026-12-08-interview", date: "2026-12-08", title: "Interview Your Grandparent", text: "A kit to record a grandparent or elder telling their story in Paite: the questions, tips and a sheet to print. Your family keeps the recording.", href: "/interview" },
     { id: "2026-12-08-elder", date: "2026-12-08", title: "Ask an Elder", text: "Ask a question about Paite words, life or customs. A Paite speaker answers with a voice note. Speak Paite well? Help by answering.", href: "/elder" },
     { id: "2026-12-08-read", date: "2026-12-08", title: "Read Paite: Stories and Poems by Level", text: "Paite writing sorted from easy to harder. Tap any word to see what it means.", href: "/read" },
     { id: "2026-12-08-say", date: "2026-12-08", title: "How Do I Say This?", text: "Type a line in English and see the Paite that people have checked. Not there yet? Ask, and Paite speakers will translate it. Starter packs for birthdays, Christmas, church and more.", href: "/say" },

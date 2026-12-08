@@ -24,7 +24,6 @@ const MORE: [DtopPage | "x", string, string, string][] = [
   ["try", "/try", "Mistakes welcome", "Try a sentence, get it corrected"],
   ["read", "/read", "Read Paite", "Stories and poems by level"],
   ["elder", "/elder", "Ask an Elder", "Ask a question, hear a Paite voice"],
-  ["interview", "/interview", "Interview a grandparent", "A kit to record an elder's story"],
   ["listen", "/listen", "Aw", "Hear Paite read aloud"],
   ["x", "/same-opposite", "Same & Opposite", "Words that match or contrast"],
   ["x", "/contributors", "Panlate", "The people behind Paite Daily"],
@@ -34,7 +33,7 @@ const MORE: [DtopPage | "x", string, string, string][] = [
 ];
 const NEW: DtopPage[] = ["books", "learn"];
 /** Marked New inside the More menu and the phone menu. */
-const NEW_MENU: DtopPage[] = ["say", "try", "read", "elder", "interview"];
+const NEW_MENU: DtopPage[] = ["say", "try", "read", "elder"];
 const badge = (k: DtopPage | "x") => (NEW_MENU.includes(k as DtopPage) ? '<span class="dtop-new">New</span>' : "");
 
 /** The phone menu: every section, Paite name first and the English under it. */
@@ -46,7 +45,6 @@ const SHEET: [DtopPage | "x", string, string, string][] = [
   ["try", "/try", "Mistakes welcome", "Try a sentence, get it corrected"],
   ["read", "/read", "Read Paite", "Stories and poems by level"],
   ["elder", "/elder", "Ask an Elder", "Ask a question, hear a Paite voice"],
-  ["interview", "/interview", "Interview a grandparent", "A kit to record an elder's story"],
   ["books", "/books", "Laibu", "Books to read online"],
   ["writings", "/writings", "Laikung Pa'n", "Articles, poems and notes"],
   ["la", "/la", "La Lehkhiak", "Song translations"],

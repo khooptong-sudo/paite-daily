@@ -344,7 +344,6 @@ export function renderElder(): string {
 <section class="dy" id="mine" hidden aria-labelledby="mine-h"><h2 class="dy-l" id="mine-h">Your questions</h2><div id="mine-list"></div></section>
 <section class="dy" id="answered" aria-labelledby="answered-h"><h2 class="dy-l" id="answered-h">Answered questions</h2><div id="answered-list"></div><p class="el-note" id="answered-empty" hidden>No answers yet. Be the first to ask.</p><button type="button" class="el-btn" id="answered-more" hidden>More</button></section>
 <p class="el-help"><a href="/elder/answer">Can you answer? Help as an elder</a></p>
-<p class="el-help"><a href="/interview">Have an elder at home? Interview your grandparent</a></p>
 <noscript><p class="el-note">This page needs JavaScript.</p></noscript>`,
     ' data-page="ask"');
 }
