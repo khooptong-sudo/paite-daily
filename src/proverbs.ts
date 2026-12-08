@@ -143,6 +143,7 @@ q.addEventListener("input",apply);
 apply();
 function openHash(){var h=location.hash.slice(1),Q=/^[?&]s=([0-9]+)/.exec(location.search);if(!h&&Q)h="p-"+Q[1];var l=document.getElementById(h);if(!l)return;var d=l.querySelector("details");if(d)d.open=true;
 var g=l.closest("details.rows");if(g)g.open=true;l.scrollIntoView();if(/^p-[0-9]+$/.test(h)){try{history.replaceState(null,"","/proverbs?s="+h.slice(2)+"#"+h)}catch(e){}}}
+fetch("/api/daily").then(function(r){return r.json()}).then(function(d){if(d.saying){document.getElementById("sotd-t").textContent=d.saying.paite;document.getElementById("sotd").hidden=false}}).catch(function(){});
 openHash();addEventListener("hashchange",openHash);
 
 var KEY="pd:phone",tsId=null,waiter=null;
@@ -306,6 +307,7 @@ ${dtop("proverbs")}
 <main class="gl">
 <input id="q" type="search" placeholder="Search" aria-label="Search">
 <p class="filters"><button type="button" data-dir="all" aria-pressed="false" data-s="filterAll">All</button><button type="button" data-dir="pai2en" aria-pressed="true" data-s="filterPai2En">Paite &rarr; English</button><button type="button" data-dir="en2pai" aria-pressed="false" data-s="filterEn2Pai">English &rarr; Paite</button></p>
+<p class="note" id="sotd" hidden>Saying of the day: <span id="sotd-t"></span> · <a href="/daily#saying">Share</a></p>
 ${paiteCount < 5 ? `<p class="note" id="paite-thin"><span data-s="paiteThin">Paite Pau Upa (proverbs &amp; idioms) are still being gathered. The English list is open for translating.</span></p>` : ""}
 ${waiting ? `<p class="note" id="waiting"><span data-s="waitingNote">English idioms and proverbs are here for translation into Paite.</span> ${waiting} waiting. <button type="button" class="jump" data-dir="en2pai" data-s="filterEn2Pai">English &rarr; Paite</button></p>` : ""}
 ${body}

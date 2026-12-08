@@ -3,6 +3,7 @@
 // item is added. Add new items at the top of NEWS.
 (() => {
   const NEWS = [
+    { id: "2026-12-08-daily", date: "2026-12-08", title: "Today in Paite: Share a Picture", text: "A word, a saying and a sentence each day, ready to share on WhatsApp or Instagram as a picture.", href: "/daily" },
     { id: "2026-12-09-groups", date: "2026-12-08", title: "Learn Together in a Group", text: "Start a group for your family, class or fellowship, share the code, and reach a monthly lesson goal together. No scores and no ranking.", href: "/learn/group" },
     { id: "2026-12-08-learn-sync", date: "2026-12-08", title: "Your Streak on Every Phone", text: "Sign in and your Learn streak and level follow you to every phone. Lessons you did before signing in are kept.", href: "/learn" },
     { id: "2026-12-01-books", date: "2026-12-01", title: "Laibu: Paite Books to Read Online", text: "Books shared by their authors, on real paper-like pages that turn: two pages side by side on a computer, one page on a phone. The first is Tanglai Lumsuang (Rock of Ages).", href: "/books" },

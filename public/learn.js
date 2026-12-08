@@ -218,12 +218,13 @@
       try { if (navigator.share) { await navigator.share({ title: "Paite Daily lesson", url }); return; } } catch (e) { return; }
       try { await navigator.clipboard.writeText(url); share.textContent = "Link copied"; } catch (e) { share.textContent = url; }
     });
+    const pic = el("a", "ln-b", "Share a picture"); pic.href = "/daily#sentence";
     const score = tried ? el("p", "", `You got ${right} of ${tried} right.`) : el("p", "", "You have done today's lesson. A new one comes tomorrow.");
     const earned = badges ? [badges.contributor && "Contributor", badges.reviewer && "Reviewer"].filter(Boolean) : [];
     const extra = [];
     if (earned.length) extra.push(el("p", "", "Badges: " + earned.join(", ")));
     if (window.pdAccount === null) { const q = el("p", "ln-quiet", "Sign in to keep your streak on every phone. "); const a = el("a", "", "Sign in"); a.href = "/signin?next=/learn"; q.append(a); extra.push(q); }
-    screen("Lesson done", el("p", "", `Streak: ${streak} ${streak === 1 ? "day" : "days"}. Level ${level}, ${NAMES[level]}. ${next}.`), score, ...extra, groupLine(), list, share, levelPicker());
+    screen("Lesson done", el("p", "", `Streak: ${streak} ${streak === 1 ? "day" : "days"}. Level ${level}, ${NAMES[level]}. ${next}.`), score, ...extra, groupLine(), list, share, pic, levelPicker());
   };
 
   const empty = () => screen("Lessons start soon", el("p", "", "There are not enough checked sentences yet. Please come back soon."));

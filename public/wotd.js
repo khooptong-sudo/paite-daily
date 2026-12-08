@@ -16,6 +16,7 @@
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l11-6.5z"/><path class="i-stop" d="M7 7h10v10H7z"/></svg>';
       word.append(" ", b);
     }
+    const sh = document.createElement("a"); sh.href = "/daily#word"; sh.className = "wotd-share"; sh.textContent = "Share"; word.append(" ", sh);
     const senses = Array.isArray(d.senses) ? d.senses : [];
     const en = document.getElementById("wotd-en");
     en.textContent = (senses[0] && senses[0].type) || d.type || "";

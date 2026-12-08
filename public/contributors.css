@@ -338,3 +338,4 @@ details.so.fold > summary:focus-visible { outline: 2px solid var(--ring, current
 
 /* Reviewers (Endiktu): the glass rows and seal as before, names in regular weight. */
 .rows.revs .nm { font-weight: 400; letter-spacing: 0; }
+.gl #sotd a { display: inline-block; min-height: 48px; line-height: 48px; padding: 0 6px; }

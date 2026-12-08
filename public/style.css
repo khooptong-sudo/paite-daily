@@ -115,6 +115,7 @@ button.pan { font: inherit; text-align: left; cursor: pointer; color: var(--fg);
 .wotd-en { margin: 0; font-style: italic; font-size: .95rem; color: var(--muted); }
 .blue .wotd-en { font: italic 400 1.1rem/1.25 var(--italic); }
 .wotd-src { margin: 0; font-size: .75rem; color: var(--muted); }
+.wotd-share { display: inline-flex; align-items: center; min-height: 48px; margin-block: -12px; padding-inline: 8px; font-size: .9rem; }
 /* The dictionary search under the Word of the Day. */
 .dict { display: grid; gap: 8px; margin: 10px 0 0; }
 /* One soft pill: the box shows focus itself, so the field inside has no ring, border or box of its own. */
