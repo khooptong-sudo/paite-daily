@@ -195,7 +195,13 @@ function panel() {
     if (probe.scanned) { bar.value = 100; status.textContent = "Upload complete. The pages are pictures: read them with the AI below."; aiReader(box, id, doc, fin.data.slug); return; }
     for (let n = 1; n <= probe.pages; n++) {
       status.textContent = `Adding the text: page ${n} of ${probe.pages}…`;
-      const r = await api("/text", { id, page: n, text: await pageText(doc, n) });
+      const text = await pageText(doc, n);
+      let r = await api("/text", { id, page: n, text });
+      for (let fails = 0; !r.ok && fails < WAITS.length; fails++) {
+        status.textContent = `Page ${n} did not go through. Trying again in ${WAITS[fails]} s…`;
+        await wait(WAITS[fails] * 1000);
+        r = await api("/text", { id, page: n, text });
+      }
       if (!r.ok) { status.textContent = `Stopped at page ${n}: ${say(r)}`; return; }
       bar.value = 40 + Math.round((n / probe.pages) * 60);
     }
@@ -216,6 +222,9 @@ function panel() {
     el("div", { class: "row" }, go), bar, status);
   return box;
 }
+
+const WAITS = [3, 10, 30, 60];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function done(box, slug, after) {
   // Right under the form's own status line when there is one: the Books Added list sits at the end of the box.
@@ -246,7 +255,11 @@ function aiReader(box, id, doc, slug) {
       const r = await api("/ocr", { id, page: n, image: await toB64(jpeg) });
       if (!r.ok) {
         if (r.data.error === "no_ai" || r.data.error === "source_decided") { status.textContent = say(r); running = false; break; }
-        if (++fails >= 3) { status.textContent = `Stopped at page ${n}: ${say(r)}`; running = false; break; }
+        if (++fails >= WAITS.length + 1) { status.textContent = `Stopped at page ${n}: ${say(r)}`; running = false; break; }
+        const s = WAITS[fails - 1];
+        status.textContent = `Page ${n} did not go through. Trying again in ${s} s…`;
+        await wait(s * 1000);
+        if (!running) break;
         n--; continue;
       }
       fails = 0; have.add(n);
