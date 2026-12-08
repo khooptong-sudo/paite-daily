@@ -34,3 +34,12 @@
 .ln ul.gp-m button{min-height:48px;padding:8px 14px;font:600 .95rem var(--body);color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:12px;cursor:pointer}
 .ln .ln-b:focus-visible,.ln .gp-card:focus-visible,.ln ul.gp-m button:focus-visible,.ln label.gp-f input:focus-visible{outline:2px solid var(--blue,#0b4bff);outline-offset:2px}
 .ln-read a{display:inline-flex;align-items:center;min-height:48px;color:inherit}
+.ln .gp-board{margin:16px 0;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.ln .gp-board h3{margin:0 0 8px}
+.ln .gp-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin:6px 0}
+.ln .gp-row b{flex:0 0 100%;color:var(--muted);font-size:.9rem;font-weight:600}
+.ln .gp-row strong{font:400 1.4rem var(--display)}
+.ln .gp-links{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0}
+.ln .gp-links a{display:inline-flex;align-items:center;min-height:48px;color:inherit}
+.ln .gp-card .gp-meta{display:block}
+.ln label.gp-f input[type=checkbox]{display:inline-block;width:auto;min-height:0;margin:0 8px 0 0;vertical-align:middle}

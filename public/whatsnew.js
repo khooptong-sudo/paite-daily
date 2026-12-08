@@ -3,6 +3,7 @@
 // item is added. Add new items at the top of NEWS.
 (() => {
   const NEWS = [
+    { id: "2026-12-08-boards", date: "2026-12-08", title: "Groups Helping Paite", text: "Your group now sees what it gave to Paite together: verified sentences, recordings and words. Leaders can show the group on the public wall.", href: "/groups" },
     { id: "2026-12-08-new-words", date: "2026-12-08", title: "Paite Words for New Things", text: "What should we call a phone charger or a selfie in Paite? Propose a word and vote for the best one. Reviewers add the favourite to the dictionary.", href: "/new-words" },
     { id: "2026-12-08-try", date: "2026-12-08", title: "Mistakes Welcome", text: "Try writing a sentence in Paite. A Paite speaker corrects it kindly and tells you why.", href: "/try" },
     { id: "2026-12-08-elder", date: "2026-12-08", title: "Ask an Elder", text: "Ask a question about Paite words, life or customs. A Paite speaker answers with a voice note. Speak Paite well? Help by answering.", href: "/elder" },

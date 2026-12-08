@@ -32,6 +32,7 @@ import { handleNewWords } from "./newwords";
 import { handleReaders, refreshLevels } from "./readers";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
 import { handleGroups, renderGroups } from "./groups";
+import { refreshAllBoards, renderWall } from "./groupboards";
 import { handleReview } from "./review";
 import { handleAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
@@ -53,7 +54,7 @@ import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypag
 /** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
 async function sitemap(env: Env): Promise<Response> {
   const base = "https://paite.lamkalabs.com";
-  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/new-words", "/elder", "/la", "/contributors"];
+  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/new-words", "/groups", "/elder", "/la", "/contributors"];
   const wiki = env.WIKI_PUBLIC === "1" ? [...(await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE status = 'published'").all<{ slug: string }>()).results.map((a) => `/wiki/${a.slug}`), ...(await publicEntityPaths(env))] : [];
   const oral = (await env.DB.prepare("SELECT id FROM oral_recordings WHERE status = 'accepted' AND consent_choice != 'archive' ORDER BY id").all<{ id: number }>()).results.map((r) => `/oral/${r.id}`);
   const urls = [...pages, ...(await publishedSongPaths(env)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
@@ -87,6 +88,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/proverbs.json") return new Response(proverbsJson(await getProverbs(env)), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (pathname === "/listen") return new Response(renderListen(await getClips(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/daily") return new Response(renderDaily(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
+      if (pathname === "/groups" && req.method === "GET") return new Response(await renderWall(env), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } });
       if (pathname === "/learn") return new Response(renderLearn(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if ((pathname === "/learn/group" || /^\/learn\/group\/\d{1,9}$/.test(pathname)) && req.method === "GET") return new Response(renderGroups(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/same-opposite") return new Response(renderSameOpposite(await getSameOpposite(env), env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -187,7 +189,7 @@ export default {
   fetch: (req: Request, env: Env, ctx: ExecutionContext) => app(req, env, ctx),
   scheduled: async (c: ScheduledController, env: Env, ctx: ExecutionContext) => {
     ctx.waitUntil(
-      c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "say", () => runSay(env, Date.now()))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now())))
+      c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "say", () => runSay(env, Date.now()))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now()))).then(() => logged(env, "group_boards", () => refreshAllBoards(env, Date.now())))
       : c.cron === "0 2 * * *" ? logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))
       : c.cron === "30 3 * * *" ? logged(env, "offsite", () => runOffsite(env, Date.now()))
       : runNightly(env, fetch).then(() => logged(env, "readers", () => refreshLevels(env, Date.now()))));

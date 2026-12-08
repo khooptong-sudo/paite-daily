@@ -80,7 +80,7 @@
   const next = () => { si++; if (si >= steps.length) { idx++; start(); } else step(); };
   const cont = (label) => btn(label || "Next", "ln-go", next);
 
-  const groupLine = () => { const p = el("p", "ln-quiet"); const a = el("a", "", grp ? `${grp.name}: ${grp.lessons} of ${grp.goal} lessons this month` : "Learning with friends? Make or join a group."); a.href = grp ? "/learn/group/" + grp.id : "/learn/group"; p.append(a); return p; };
+  const groupLine = () => { const p = el("p", "ln-quiet"); const a = el("a", "", grp ? `${grp.name}: ${grp.lessons} of ${grp.goal} lessons this month` : "Learning with friends? Make or join a group."); a.href = grp ? "/learn/group/" + grp.id : "/learn/group"; p.append(a); const w = el("a", "", "See groups helping Paite"); w.href = "/groups"; p.append(" · ", w); return p; };
   const levelPicker = () => {
     const w = el("label", "ln-sel", "Level ");
     const sel = el("select");

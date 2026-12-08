@@ -1,4 +1,5 @@
 import { isOwner, reviewerName } from "./access";
+import { handleGroupsReview } from "./groupboards";
 import { uploadImage } from "./images";
 import { handleBooksReview } from "./books";
 import { handleOwnerReview } from "./apply";
@@ -116,6 +117,9 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   if (attempts) return attempts;
   const newWords = await handleNewWordsReview(req, pathname, b, env, email, me);
   if (newWords) return newWords;
+
+  const groups = await handleGroupsReview(pathname, req.method, b, env);
+  if (groups) return groups;
 
   const words = await handleWords(pathname, req.method, b, env, email, me);
   if (words) return words;

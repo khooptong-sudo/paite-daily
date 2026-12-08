@@ -24,6 +24,15 @@
   };
   const progress = (g) => [bar(g), el("p", "", g.lessons >= g.goal ? "Goal reached this month. Well done, everyone." : `${g.lessons} of ${g.goal} lessons this month`)];
 
+  const boardCard = (g) => {
+    const row = (label, d) => { const p = el("p", "gp-row"); p.append(el("b", "", label)); [["Verified sentences", d.sentences], ["Recordings", d.recordings], ["Words", d.words]].forEach(([k, v]) => { const s = el("span"); s.append(el("strong", "", String(v)), " " + k); p.append(s); }); return p; };
+    const link = (text, href) => { const a = el("a", "", text); a.href = href; return a; };
+    const links = el("p", "gp-links"); links.append(link("Add a sentence", "/"), link("Record", "/record/"), link("Propose a word", "/new-words"));
+    const c = el("section", "gp-board"); c.setAttribute("aria-label", "What we gave to Paite");
+    c.append(el("h3", "", "What we gave to Paite"), row("This month", g.board.month), row("All time", g.board.all), el("p", "ln-quiet", "Counted for the whole group. Every sentence is checked by a Paite speaker."), links);
+    return c;
+  };
+
   const list = async () => {
     const r = await api("/api/groups");
     if (r.status === 401) return signedOut();
@@ -58,6 +67,7 @@
     const fb = msg();
     const act = async (path, body, after) => { const x = await api("/api/groups/" + id + path, body || {}); const d = await x.json().catch(() => ({})); if (x.ok) after(d); else fb.textContent = d.message || "That did not work. Please try again."; };
     const nodes = [el("h2", "", g.name), el("p", "gp-meta", `Started by ${g.leader} · ${g.memberCount} ${g.memberCount === 1 ? "person" : "people"}${g.closed ? " · Closed" : ""}`), ...progress(g), el("p", "", `${g.contributions} ${g.contributions === 1 ? "contribution" : "contributions"} checked this month`)];
+    nodes.push(boardCard(g));
     if (g.closed) nodes.push(el("p", "ln-quiet", "This group is closed. You can read it until the end of the month."));
     else {
       const code = el("p", "gp-code", g.code); code.setAttribute("aria-label", "Group code " + g.code.split("").join(" "));
@@ -76,7 +86,11 @@
         if (!m.leader) li.append(rm);
         members.append(li);
       });
+      const pub = el("input"); pub.type = "checkbox"; pub.checked = g.wall.public;
+      const pw = el("label", "gp-f", " Show our group on the public wall"); pw.prepend(pub);
+      const [lw, li] = field("A short line about the group (optional, up to 80 letters)", "text", g.wall.line); li.maxLength = 80; li.autocapitalize = "sentences";
       nodes.push(el("h3", "", "Leader"), form(() => act("", { name: ni.value, goal: Number(gi.value) }, () => one(id)), nw, gw, sub("Save", "ln-go")),
+        el("h3", "", "Public wall"), el("p", "ln-quiet", "The wall shows the group name, your line, how many people and the group's totals. No member names."), form(() => act("/wall", { public: pub.checked, line: li.value }, () => { fb.textContent = "Saved."; }), pw, lw, sub("Save", "ln-go")),
         btn("Make a new code", "", () => { if (confirm("The old code will stop working. Make a new one?")) act("/code", {}, () => one(id)); }),
         el("h3", "", "Members"), members,
         btn("Close this group", "", () => { if (confirm("Close this group? Members can read it until the end of the month.")) act("/close", {}, () => one(id)); }));

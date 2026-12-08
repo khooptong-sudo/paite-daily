@@ -1,5 +1,6 @@
 import { hashIp } from "./apply";
 import { dtop } from "./dtop";
+import { board, refreshCounts, refreshIfStale } from "./groupboards";
 import { FOOTER } from "./footer";
 import { accountSession } from "./login";
 import { cleanText } from "./text";
@@ -29,7 +30,7 @@ function month(now: number) {
   return { s: s.toISOString().slice(0, 10), e: e.toISOString().slice(0, 10), sMs: s.getTime(), eMs: e.getTime() };
 }
 
-type G = { id: number; name: string; code: string; leader_id: number; monthly_goal: number; closed_at: number | null; leader: string };
+type G = { id: number; name: string; code: string; leader_id: number; monthly_goal: number; closed_at: number | null; leader: string; public: number; blurb: string | null };
 
 const openCount = async (env: Env, writerId: number) => (await env.DB.prepare(
   "SELECT COUNT(*) AS n FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.writer_id = ?1 AND m.left_at IS NULL AND g.closed_at IS NULL").bind(writerId).first<{ n: number }>())!.n;
@@ -50,10 +51,10 @@ async function view(env: Env, g: G, me: number, now: number) {
           + (SELECT COUNT(*) FROM song_lines WHERE translator_id ${who} AND status = 'approved' AND reviewed_at >= ?4 AND reviewed_at < ?5) AS n`)
     .bind(g.id, t.s, t.e, t.sMs, t.eMs).first<{ n: number }>())!.n;
   const leads = g.leader_id === me;
-  return { id: g.id, name: g.name, leader: g.leader, isLeader: leads, goal: g.monthly_goal, lessons, contributions, memberCount: members.length, closed: g.closed_at !== null, code: show(g.code), ...(leads ? { members: members.map((m) => ({ id: m.id, name: m.name, leader: m.id === g.leader_id })) } : {}) };
+  return { id: g.id, name: g.name, leader: g.leader, isLeader: leads, goal: g.monthly_goal, lessons, contributions, memberCount: members.length, closed: g.closed_at !== null, code: show(g.code), board: await board(env, g.id, now), ...(leads ? { wall: { public: g.public === 1, line: g.blurb ?? "" }, members: members.map((m) => ({ id: m.id, name: m.name, leader: m.id === g.leader_id })) } : {}) };
 }
 
-const GROUP = "SELECT g.id, g.name, g.code, g.leader_id, g.monthly_goal, g.closed_at, w.name AS leader FROM groups g JOIN writers w ON w.id = g.leader_id";
+const GROUP = "SELECT g.id, g.name, g.code, g.leader_id, g.monthly_goal, g.closed_at, g.public, g.blurb, w.name AS leader FROM groups g JOIN writers w ON w.id = g.leader_id";
 /** A group the person belongs to now. A group closed before this month is gone from view. */
 async function mine(env: Env, id: number, me: number, now: number): Promise<G | null> {
   return env.DB.prepare(`${GROUP} JOIN group_members m ON m.group_id = g.id AND m.writer_id = ?2 AND m.left_at IS NULL WHERE g.id = ?1 AND (g.closed_at IS NULL OR g.closed_at >= ?3)`).bind(id, me, month(now).sMs).first<G>();
@@ -118,13 +119,13 @@ export async function handleGroups(req: Request, env: Env, now: number): Promise
   const g = await mine(env, Number(parts[0]), me.writerId, now);
   if (!g) return json({ error: "not_found" }, 404);
   const act = parts[1];
-  if (!post) return act ? json({ error: "not_found" }, 404) : json(await view(env, g, me.writerId, now));
+  if (!post) { if (act) return json({ error: "not_found" }, 404); await refreshIfStale(env, g.id, now); return json(await view(env, g, me.writerId, now)); }
   if (act === "leave") {
     if (g.leader_id === me.writerId) return bad("The leader cannot leave. You can close the group instead.", 403);
     await env.DB.prepare("UPDATE group_members SET left_at = ?3 WHERE group_id = ?1 AND writer_id = ?2").bind(g.id, me.writerId, now).run();
     return json({ ok: true });
   }
-  if (act !== undefined && !["code", "remove", "close"].includes(act)) return json({ error: "not_found" }, 404);
+  if (act !== undefined && !["code", "remove", "close", "wall"].includes(act)) return json({ error: "not_found" }, 404);
   if (g.leader_id !== me.writerId) return json({ error: "forbidden", message: "Only the leader can do that." }, 403);
   if (g.closed_at !== null) return bad("This group is closed.", 409);
   if (act === "code") {
@@ -133,6 +134,13 @@ export async function handleGroups(req: Request, env: Env, now: number): Promise
       try { await env.DB.prepare("UPDATE groups SET code = ?2 WHERE id = ?1").bind(g.id, code).run(); return json({ code: show(code) }); } catch (e) { if (!/UNIQUE/i.test(String(e))) throw e; }
     }
     return json({ error: "try_again" }, 503);
+  }
+  if (act === "wall") {
+    const line = b.line === undefined || b.line === "" ? null : cleanText(b.line, 80);
+    if (typeof b.public !== "boolean" || (b.line !== undefined && b.line !== "" && !line)) return bad("Choose on or off, and keep the line to 80 letters.");
+    await env.DB.prepare("UPDATE groups SET public = ?2, blurb = ?3 WHERE id = ?1").bind(g.id, b.public ? 1 : 0, line).run();
+    if (b.public) await refreshCounts(env, g.id, now);
+    return json({ ok: true });
   }
   if (act === "close") { await env.DB.prepare("UPDATE groups SET closed_at = ?2 WHERE id = ?1").bind(g.id, now).run(); return json({ ok: true }); }
   if (act === "remove") {
