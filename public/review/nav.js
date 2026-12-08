@@ -9,6 +9,7 @@
     ["/rules", "Spelling Danbu"],
     ["/review/audio", "Recordings"],
     ["/review/oral", "Oral histories"],
+    ["/review/elder", "Ask an Elder"],
     ["/review/wiki", "Paite Wiki"],
     ["/review/writings", "Laikung Pa'n"],
     ["/review/songs", "Songs"],

@@ -20,6 +20,8 @@ export const TERMS = {
   // The elder's three choices on the recording page (public/record/prompts.js carries the same English).
   oralOpen: "I agree this recording may be heard by anyone on Paite Daily and the Paite Wiki, and its details, time marks and transcript shared in the open dataset under CC BY 4.0. A copy is also kept at PARADISEC, a language archive, where anyone may listen.",
   oralWiki: "I agree this recording may be heard on the Paite Wiki only. It is not put in any dataset.",
+  elderOpen: "I agree my voice answer and its written Paite may be heard and read by anyone on Paite Daily, and shared in the open dataset under CC BY 4.0, with my name if I chose to show it.",
+  elderWiki: "I agree my voice answer and its written Paite may be heard and read on Paite Daily only. It is not put in any dataset.",
   oralArchive: "I agree this recording is kept in the Paite Daily archive and at PARADISEC, a language archive, closed to the public.",
 } as const;
 export const CC_BY = "CC-BY-4.0";

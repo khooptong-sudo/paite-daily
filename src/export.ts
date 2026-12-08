@@ -5,6 +5,7 @@ import { exportCollections } from "./collections";
 import { runDigest } from "./digest";
 import { runSwh } from "./archives";
 import { exportOral } from "./oral";
+import { exportElder } from "./elder";
 import { exportEntities } from "./kbentity";
 import { syncDictionarySources } from "./kbsite";
 import { runVisitorRollup } from "./visitors";
@@ -325,6 +326,7 @@ export async function runNightly(env: Env, fetcher: typeof fetch, now = Date.now
   await logged(env, "export", () => exportVerified(env, fetcher));
   await logged(env, "audio", () => exportRecordings(env, fetcher));
   await logged(env, "oral", () => exportOral(env, fetcher));
+  await logged(env, "elder", () => exportElder(env, fetcher));
   await logged(env, "wiki_entities", () => exportEntities(env, fetcher));
   // wiki/ and books/: exportable sources only, rebuilt each night, committed only when a file changed
   await logged(env, "collections", () => exportCollections(env, fetcher));
