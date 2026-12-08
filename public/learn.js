@@ -39,11 +39,13 @@
   const btn = (text, cls, fn) => { const b = el("button", "ln-b" + (cls ? " " + cls : ""), text); b.type = "button"; b.addEventListener("click", fn); return b; };
 
   const st = load();
-  let auto = levelFor(st.lessons), level = auto, badges = null;
+  let auto = levelFor(st.lessons), level = auto, badges = null, grp = null;
   const JSON_POST = { "content-type": "application/json" };
   const post = (path, body) => fetch(path, { method: "POST", credentials: "same-origin", headers: JSON_POST, body: JSON.stringify(body) });
   // Signed in: bring the account's days to this phone (the first time, send this phone's days up), and send any day of this phone's the account lacks (a day finished offline or signed out).
   const sync = async () => {
+    // account.js is deferred and this script is not: wait until deferred scripts have run.
+    if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
     if (!window.pdAccountReady) return;
     const a = await window.pdAccountReady;
     if (!a) return;
@@ -58,6 +60,8 @@
       if (!first && miss.length) { const x = await post("/api/learn/sync", { days: miss, pick: d.pick }); if (x.ok) d = await x.json(); }
       st.days = d.days; st.lessons = d.lessons; st.pick = d.pick; badges = d.badges;
       save(st);
+      const gr = await fetch("/api/groups", { credentials: "same-origin" });
+      if (gr.ok) grp = (await gr.json()).groups.find((x) => !x.closed) || null;
     } catch (e) { /* offline: this phone's copy is used and the account is tried again next time */ }
   };
   const settle = () => { auto = levelFor(st.lessons); level = st.pick >= 1 && st.pick <= auto ? st.pick : auto; };
@@ -76,6 +80,7 @@
   const next = () => { si++; if (si >= steps.length) { idx++; start(); } else step(); };
   const cont = (label) => btn(label || "Next", "ln-go", next);
 
+  const groupLine = () => { const p = el("p", "ln-quiet"); const a = el("a", "", grp ? `${grp.name}: ${grp.lessons} of ${grp.goal} lessons this month` : "Learning with friends? Make or join a group."); a.href = grp ? "/learn/group/" + grp.id : "/learn/group"; p.append(a); return p; };
   const levelPicker = () => {
     const w = el("label", "ln-sel", "Level ");
     const sel = el("select");
@@ -218,7 +223,7 @@
     const extra = [];
     if (earned.length) extra.push(el("p", "", "Badges: " + earned.join(", ")));
     if (window.pdAccount === null) { const q = el("p", "ln-quiet", "Sign in to keep your streak on every phone. "); const a = el("a", "", "Sign in"); a.href = "/signin?next=/learn"; q.append(a); extra.push(q); }
-    screen("Lesson done", el("p", "", `Streak: ${streak} ${streak === 1 ? "day" : "days"}. Level ${level}, ${NAMES[level]}. ${next}.`), score, ...extra, list, share, levelPicker());
+    screen("Lesson done", el("p", "", `Streak: ${streak} ${streak === 1 ? "day" : "days"}. Level ${level}, ${NAMES[level]}. ${next}.`), score, ...extra, groupLine(), list, share, levelPicker());
   };
 
   const empty = () => screen("Lessons start soon", el("p", "", "There are not enough checked sentences yet. Please come back soon."));
@@ -228,6 +233,6 @@
     const last = st.days.length ? st.days[st.days.length - 1] : null;
     if (st.days.includes(d.date)) return finish();
     const hi = el("p", "", last && graceStreak(st.days, d.date) === 0 ? "Welcome back. Today's lesson is ready." : "Five sentences, about three minutes.");
-    screen("Today's lesson", hi, levelPicker(), btn("Start", "ln-go", start));
+    screen("Today's lesson", hi, levelPicker(), btn("Start", "ln-go", start), groupLine());
   }).catch(() => screen("Lesson", el("p", "", "We could not load today's lesson. Please check your connection and try again.")));
 })();

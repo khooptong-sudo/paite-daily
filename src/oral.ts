@@ -357,7 +357,7 @@ export async function renderOralPage(env: Env, id: number): Promise<Response | n
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=214">
+<link rel="stylesheet" href="/reader.css?v=215">
 <style>.oral{max-width:42rem;margin:0 auto;padding:16px;display:grid;gap:14px}.oral audio{width:100%}.oral dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}.oral dt{color:var(--muted)}.oral dd{margin:0}.oral ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}.oral a.t{display:inline-flex;min-height:44px;align-items:center;gap:10px}.oral blockquote{margin:0;white-space:pre-wrap}</style>
 </head>
 <body class="cp blue books">

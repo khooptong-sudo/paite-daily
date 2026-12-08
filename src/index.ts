@@ -24,6 +24,7 @@ import { publicWordAudio } from "./wordrecordings";
 import { publicOralAudio, renderOralPage } from "./oral";
 import { getClips, renderListen } from "./listen";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
+import { handleGroups, renderGroups } from "./groups";
 import { handleReview } from "./review";
 import { handleAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
@@ -61,6 +62,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/word-of-day" && req.method === "GET") return await wordOfDay(env, deps.now());
       if (pathname === "/api/learn/today" && req.method === "GET") return await learnToday(req, env, deps.now());
       if (/^\/api\/learn\/(done|sync|me)$/.test(pathname)) return await handleLearnAccount(req, env, deps.now());
+      if (pathname === "/api/groups" || pathname.startsWith("/api/groups/")) return await handleGroups(req, env, deps.now());
       if (pathname === "/api/dictionary/all" && req.method === "GET") return await dictionaryAll(env, deps.now());
       if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env, deps.now(), ctx);
       if ((pathname === "/dictionary" || pathname === "/dictionary/") && req.method === "GET") return await dictionaryHome(req, env, deps.now(), ctx);
@@ -71,6 +73,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/proverbs.json") return new Response(proverbsJson(await getProverbs(env)), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (pathname === "/listen") return new Response(renderListen(await getClips(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/learn") return new Response(renderLearn(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
+      if ((pathname === "/learn/group" || /^\/learn\/group\/\d{1,9}$/.test(pathname)) && req.method === "GET") return new Response(renderGroups(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/same-opposite") return new Response(renderSameOpposite(await getSameOpposite(env), env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (pathname === "/same-opposite.json") return new Response(sameOppositeJson((await getSameOpposite(env)).pairs), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (pathname === "/contributors") return new Response(renderPage(await getContributors(env), undefined, env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
