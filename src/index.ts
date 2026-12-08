@@ -25,6 +25,7 @@ import { publicOralAudio, renderOralPage } from "./oral";
 import { getClips, renderListen } from "./listen";
 import { dailyApi, renderDaily } from "./daily";
 import { handleSay, renderSay, runSay } from "./say";
+import { handleReaders, refreshLevels } from "./readers";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
 import { handleGroups, renderGroups } from "./groups";
 import { handleReview } from "./review";
@@ -65,6 +66,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/daily" && req.method === "GET") return await dailyApi(env, deps.now());
       if (pathname.startsWith("/api/say")) { const r = await handleSay(req, env, deps); if (r) return r; }
       if (pathname === "/say" && req.method === "GET") return new Response(renderSay(env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
+      if ((pathname === "/read" || pathname.startsWith("/read/")) && req.method === "GET") { const page = await handleReaders(env, new URL(req.url), deps.now()); if (page) return page; }
       if (pathname === "/api/learn/today" && req.method === "GET") return await learnToday(req, env, deps.now());
       if (/^\/api\/learn\/(done|sync|me)$/.test(pathname)) return await handleLearnAccount(req, env, deps.now());
       if (pathname === "/api/groups" || pathname.startsWith("/api/groups/")) return await handleGroups(req, env, deps.now());
@@ -181,6 +183,6 @@ export default {
       c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "say", () => runSay(env, Date.now()))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now())))
       : c.cron === "0 2 * * *" ? logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))
       : c.cron === "30 3 * * *" ? logged(env, "offsite", () => runOffsite(env, Date.now()))
-      : runNightly(env, fetch));
+      : runNightly(env, fetch).then(() => logged(env, "readers", () => refreshLevels(env, Date.now()))));
   },
 } satisfies ExportedHandler<Env>;

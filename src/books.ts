@@ -246,7 +246,7 @@ function shell(title: string, desc: string, canon: string, body: string, extraHe
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/reader.css?v=217">
+<link rel="stylesheet" href="/reader.css?v=218">
 ${extraHead}
 </head>
 <body class="cp blue books">
@@ -274,7 +274,8 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
     return html(shell("Laibu · Books · Paite Daily", "Paite books to read online, shared by their authors.", `${SITE}/books`,
       `<header class="hero"><div class="hero-nav"><a class="back" href="/writings"><span aria-hidden="true">&larr;</span> Laikung Pa'n</a></div><h1>Laibu</h1><p>Paite books to read online, shared by their authors</p></header>
 <main class="bk-shelf">${cards || '<p class="wempty">No books yet.</p>'}</main>
-<p class="bk-offer"><a href="/books/submit">Wrote a book in Paite? Submit it to Laibu &rarr;</a></p>`));
+<p class="bk-offer"><a href="/books/submit">Wrote a book in Paite? Submit it to Laibu &rarr;</a></p>
+<p class="bk-offer"><a href="/read">Learning Paite? Try the graded readers</a></p>`));
   }
   if (pathname === "/books/submit") {
     const en = (t: string) => `<span class="en">${t}</span>`;
@@ -333,7 +334,7 @@ export async function handleBooksPublic(req: Request, env: Env, deps: Deps, path
 <nav class="rd-bar" aria-label="Pages"><button type="button" class="rd-prev" aria-label="Previous page">&larr;</button><input type="range" class="rd-slider" min="1" max="1" value="1" aria-label="Page"><span class="rd-where"></span><button type="button" class="rd-next" aria-label="Next page">&rarr;</button></nav>
 <p class="rd-note">${note}</p>
 </main>
-<script type="module" src="/reader.js?v=217"></script>`, first));
+<script type="module" src="/reader.js?v=218"></script>`, first));
 }
 const html = (s: string) => new Response(s, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 

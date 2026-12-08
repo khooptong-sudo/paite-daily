@@ -33,3 +33,4 @@
 .ln ul.gp-m li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
 .ln ul.gp-m button{min-height:48px;padding:8px 14px;font:600 .95rem var(--body);color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:12px;cursor:pointer}
 .ln .ln-b:focus-visible,.ln .gp-card:focus-visible,.ln ul.gp-m button:focus-visible,.ln label.gp-f input:focus-visible{outline:2px solid var(--blue,#0b4bff);outline-offset:2px}
+.ln-read a{display:inline-flex;align-items:center;min-height:48px;color:inherit}
