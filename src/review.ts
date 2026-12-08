@@ -41,6 +41,7 @@ import { recentErrors } from "./observability";
 import { handleVisitorsApi } from "./visitors";
 import { handleWords } from "./words";
 import { handleRecordingReview } from "./recordings";
+import { handleSayVoiceReview } from "./sayvoice";
 import { handleOralReview } from "./oral";
 import { handleElderReview } from "./elder";
 import { handleAttemptsReview } from "./attempts";
@@ -108,6 +109,8 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
 
   const heardWord = await handleWordRecordingReview(req, pathname, b, env, email, me);
   if (heardWord) return heardWord;
+  const sv = await handleSayVoiceReview(req, pathname, b, env, email, deps.now());
+  if (sv) return sv;
   const heard = await handleRecordingReview(req, pathname, b, env, email, me);
   if (heard) return heard;
   const oral = await handleOralReview(req, pathname, b, env, email, deps.now());

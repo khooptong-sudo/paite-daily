@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paite Review: Voice questions</title>
+<meta name="theme-color" content="#f5f1e8">
+<link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/editor.css?v=236">
+<link rel="stylesheet" href="/marks.css?v=236">
+<script src="/marks.js?v=236"></script><script src="/editor.js?v=236"></script>
+<style>
+  .clip { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: rgba(0,0,0,.035); }
+  .clip p { margin: 0; }
+  .clip .pai { font-size: 1.2rem; }
+  .meta { color: var(--muted); font-size: .85rem; }
+  .clip audio { width: 100%; }
+  .clip input { width: 100%; }
+  .row3 { display: flex; gap: 8px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
+</style>
+<link rel="stylesheet" href="/review/nav.css?v=236">
+</head>
+<body class="blue">
+<main>
+<script src="/review/nav.js?v=236"></script>
+  <header><h1>Voice questions</h1></header>
+  <p class="meta" id="queue" aria-live="polite">Loading…</p>
+  <p class="meta">Listen, then write the question in English, as it was asked. Do not add or fix anything. If it is not a question for "How do I say this?" (noise, a greeting, personal details, abuse), decline it. The recording is deleted when you save, and cannot be undone.</p>
+  <div id="list" style="display:grid;gap:12px"></div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function post(path, body) { return fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function load() {
+    fetch("/review/api/say-voice").then(function (r) {
+      if (r.status === 401) { location.replace("/review/login"); throw new Error("auth"); }
+      if (r.status === 403) throw new Error("auth");
+      return r.json();
+    }).then(function (j) {
+      $("queue").textContent = j.waiting ? j.waiting + " waiting" : "Nothing waiting. Thank you.";
+      var list = $("list"); list.textContent = "";
+      j.items.forEach(function (it) {
+        var c = el("section", "clip");
+        c.append(el("p", "meta", (it.duration_ms / 1000).toFixed(1) + " s · " + new Date(it.created_at).toISOString().slice(0, 16).replace("T", " ")));
+        var a = el("audio"); a.controls = true; a.preload = "none"; a.src = "/review/api/say-voice/" + it.id + "/audio"; c.append(a);
+        var t = el("input"); t.maxLength = 120; t.placeholder = "The question, in English"; t.setAttribute("aria-label", "The question, in English"); c.append(t);
+        var row = el("div", "row3"), ok = el("button", "primary", "Save question"), no = el("button", "", "Decline");
+        ok.type = no.type = "button";
+        function act(kind, body, msg) {
+          ok.disabled = no.disabled = true;
+          post("/review/api/say-voice/" + it.id + "/" + kind, body).then(function (r) {
+            if (!r.ok) throw new Error();
+            $("status").textContent = msg; c.remove();
+          }).catch(function () { ok.disabled = no.disabled = false; $("status").textContent = "Could not save. Try again."; });
+        }
+        ok.onclick = function () { if (t.value.trim().length < 2) { $("status").textContent = "Write the question first."; return; } act("write", { english: t.value }, "Saved."); };
+        no.onclick = function () { if (confirm("Are you sure? The recording will be deleted.")) act("decline", {}, "Declined."); };
+        row.append(ok, no); c.append(row); list.append(c);
+      });
+    }).catch(function (e) { $("queue").textContent = e.message === "auth" ? "Sign in as a reviewer to see voice questions." : "Could not load voice questions."; });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

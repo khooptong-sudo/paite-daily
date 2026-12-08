@@ -8,6 +8,7 @@
     ["/review/proverbs", "Pau Upa"],
     ["/rules", "Spelling Danbu"],
     ["/review/audio", "Recordings"],
+    ["/review/say-voice", "Voice questions"],
     ["/review/oral", "Oral histories"],
     ["/review/elder", "Ask an Elder"],
     ["/review/attempts", "Learner attempts"],

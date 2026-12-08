@@ -3,6 +3,7 @@
 // item is added. Add new items at the top of NEWS.
 (() => {
   const NEWS = [
+    { id: "2026-12-08-say-voice", date: "2026-12-08", title: "Ask by voice", text: "On How do I say this? you can now speak your question instead of typing it. A reviewer writes it down, and the recording is then deleted.", href: "/say" },
     { id: "2026-12-08-read-extras", date: "2026-12-08", title: "Readers: quizzes and progress", text: "Readers now end with a short word quiz, and /read keeps track of the texts you have finished. Recordings with timed parts can be played along, the line being spoken highlighted.", href: "/read" },
     { id: "2026-12-08-teach", date: "2026-12-08", title: "Teaching Packs", text: "Free printable pages for schools, Sunday schools and families: word lists, flashcards, worksheets with answer keys, phrase sheets, readers and songs. Every Paite word was checked by a Paite speaker.", href: "/teach" },
     { id: "2026-12-08-certificates", date: "2026-12-08", title: "Certificates", text: "Reached a milestone? Issue a certificate for your checked sentences, words or recordings. Print it or save it as a PDF; anyone can check it is real.", href: "/certificates" },

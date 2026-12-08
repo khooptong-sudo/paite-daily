@@ -76,6 +76,51 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) { say("Could not send. Please try again."); return false; } finally { btn.disabled = false; }
   };
 
+  // Ask by voice: up to 20 seconds, a reviewer writes it down. Hidden without a microphone or MediaRecorder.
+  if (window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    let rec = null, chunks = [], blob = null, started = 0, ms = 0, timer = null, tick = null;
+    const line = (t) => { $("sv-line").textContent = t; };
+    const state = (s) => {
+      $("sv-box").hidden = s === "idle"; $("sv-rec").hidden = s !== "idle";
+      $("sv-stop").hidden = s !== "recording"; ["sv-play", "sv-again", "sv-send"].forEach((i) => { $(i).hidden = s !== "done"; });
+    };
+    $("say-voice").hidden = false;
+    $("sv-rec").addEventListener("click", async () => {
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { say("The microphone is blocked. Allow it for this site, then try again."); return; }
+      chunks = []; rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop()); clearTimeout(timer); clearInterval(tick);
+        ms = Date.now() - started; blob = new Blob(chunks, { type: (rec.mimeType || type || "audio/webm").split(";")[0] });
+        $("sv-audio").src = URL.createObjectURL(blob); $("sv-send").disabled = false;
+        if (ms < 1000) { line("That was too short. Record again."); $("sv-send").disabled = true; } else line("Listen back, then send it.");
+        state("done");
+      };
+      rec.start(); started = Date.now(); state("recording");
+      const left = () => line("Recording. " + Math.max(0, 20 - Math.floor((Date.now() - started) / 1000)) + " s left.");
+      left(); tick = setInterval(left, 500); timer = setTimeout(() => rec.state === "recording" && rec.stop(), 20000);
+    });
+    $("sv-stop").addEventListener("click", () => rec && rec.state === "recording" && rec.stop());
+    $("sv-play").addEventListener("click", () => $("sv-audio").play());
+    $("sv-again").addEventListener("click", () => { blob = null; line(""); state("idle"); });
+    $("sv-send").addEventListener("click", async () => {
+      if (!blob) return;
+      $("sv-send").disabled = true; say("Sending...");
+      try {
+        const a = await account();
+        const go = async () => fetch("/api/say/voice" + (canEmail(a) ? "?email=1" : ""), { method: "POST", body: blob, headers: { "content-type": blob.type, "X-Duration": String(ms), "X-Session": session } });
+        if (!session) session = await getSession();
+        let r = await go(); if (r.status === 401) { session = await getSession(); r = await go(); }
+        if (r.status === 429) { say("You have asked a lot today. Please try again tomorrow."); $("sv-send").disabled = false; return; }
+        if (!r.ok) throw new Error("send");
+        store.set("asked", true); blob = null; line(""); state("idle");
+        say("Thank you. A reviewer will listen and write your question down."); loadMine();
+      } catch (e) { say("Could not send. Please try again."); $("sv-send").disabled = false; }
+    });
+  }
+
   // Search
   let current = "", priorCount = 0;
   const run = async (q) => {
@@ -125,8 +170,14 @@ document.addEventListener("DOMContentLoaded", () => {
       } else { li.append(el("p", "say-p", x.english), el("p", "say-e", "Waiting for a translation")); }
       ul.append(li);
     });
-    $("mine").hidden = !d.requests.length;
-    if (location.hash === "#mine" && d.requests.length) $("mine").scrollIntoView();
+    (d.voice || []).forEach((v) => {
+      const li = el("li");
+      li.append(el("p", "say-p", v.status === "pending" ? "Your voice question" : "Voice question"), el("p", "say-e", v.status === "pending" ? "Waiting to be written down" : "We could not use your voice question. Please try again or type it."));
+      ul.prepend(li);
+    });
+    const n = d.requests.length + (d.voice || []).length;
+    $("mine").hidden = !n;
+    if (location.hash === "#mine" && n) $("mine").scrollIntoView();
   };
 
   // Things people want to say

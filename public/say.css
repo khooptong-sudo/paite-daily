@@ -21,3 +21,6 @@
 .say-q{margin:0 0 6px;font-weight:600}
 .say-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .say-help{display:inline-flex;align-items:center;min-height:48px;color:inherit}
+.say-voice{margin:0 0 8px}
+.say .say-mic{display:inline-flex;align-items:center;gap:8px;background:transparent;font-weight:500;color:var(--muted)}
+.say-mic svg{width:18px;height:18px;fill:currentColor}
