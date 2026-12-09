@@ -22,16 +22,18 @@
   .tabs button[aria-pressed=true] { border-color: var(--fg); }
   [hidden] { display: none !important; }
 </style>
-<link rel="stylesheet" href="/review/nav.css?v=237">
+<link rel="stylesheet" href="/review/nav.css?v=238">
 </head>
 <body class="blue">
 <main>
-<script src="/review/nav.js?v=237"></script>
+<script src="/review/nav.js?v=238"></script>
   <header><h1>New words</h1></header>
   <p class="meta" id="queue" aria-live="polite">Loading…</p>
   <p class="meta" id="help">Things are English names people suggest. Words are Paite proposals for a thing. Open what is fine, or reject it with a kind note. When a thing has good words, recommend one: it joins the dictionary.</p>
   <h2>Things waiting</h2><div id="things" style="display:grid;gap:12px"></div>
   <h2>Words waiting</h2><div id="props" style="display:grid;gap:12px"></div>
+  <h2>Comments</h2><div id="cms" style="display:grid;gap:12px"></div>
+  <h2>Pictures</h2><div id="pics" style="display:grid;gap:12px"></div>
   <h2>Recommend a word</h2><div id="cands" style="display:grid;gap:12px"></div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
 </main>
@@ -65,7 +67,7 @@ async function load() {
   if (!r.ok) { $("queue").textContent = "Sign in as a reviewer to see this."; return; }
   const j = await r.json();
   $("queue").textContent = j.waiting ? j.waiting + " waiting" : "Nothing waiting. Thank you.";
-  $("things").textContent = ""; $("props").textContent = ""; $("cands").textContent = "";
+  $("things").textContent = ""; $("props").textContent = ""; $("cands").textContent = ""; $("cms").textContent = ""; $("pics").textContent = "";
   for (const t of j.things) {
     const c = el("section", "oh"); c.append(el("p", "", t.english)); if (t.note) c.append(el("p", "meta", t.note));
     deciding(c, "/review/api/new-words/thing/decide", t.id, [["Open it", "open", "primary"], ["Reject", "reject", ""]]);
@@ -76,6 +78,18 @@ async function load() {
     deciding(c, "/review/api/new-words/proposal/decide", p.id, [["Open it", "open", "primary"], ["Reject", "reject", ""]]);
     $("props").append(c);
   }
+  const extra = (box, base, it, actions, undoable) => {
+    const c = el("section", "oh"); c.append(el("p", "meta", it.english + (it.status === "pending" ? "" : " (" + it.status + ")")));
+    if (it.body) c.append(el("p", "", it.body));
+    if (base.includes("picture")) { const im = el("img"); im.alt = it.english; im.style.maxWidth = "240px"; im.src = "/review/api/new-words/pictures/" + it.id + "/image"; if (it.status !== "rejected") c.append(im); }
+    if (it.status === "pending") deciding(c, base + "/decide", it.id, actions);
+    else if (undoable) { const b = el("button", "", "Undo"); b.type = "button"; b.onclick = () => run(base + "/undo", { id: it.id }, [b]); c.append(b); }
+    box.append(c);
+  };
+  for (const m of j.comments || []) extra($("cms"), "/review/api/new-words/comment", m, [["Approve", "open", "primary"], ["Reject", "reject", ""]], true);
+  for (const m of j.pictures || []) extra($("pics"), "/review/api/new-words/picture", m, [["Approve", "open", "primary"], ["Reject", "reject", ""]], m.status === "open");
+  if (!(j.comments || []).length) $("cms").append(el("p", "meta", "No comments."));
+  if (!(j.pictures || []).length) $("pics").append(el("p", "meta", "No pictures."));
   const by = new Map();
   for (const p of j.candidates) { if (!by.has(p.thingId)) by.set(p.thingId, { english: p.english, ps: [] }); by.get(p.thingId).ps.push(p); }
   for (const [, g] of by) {

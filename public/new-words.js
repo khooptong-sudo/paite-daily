@@ -27,6 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const c = el("section", "nw-card"); c.setAttribute("aria-label", t.english);
     c.append(el("h3", "", t.english));
     if (t.note) c.append(el("p", "nw-hint", t.note));
+    if (t.picture) { const im = el("img", "nw-pic"); im.src = "/img/nw/" + t.picture; im.alt = t.english; im.loading = "lazy"; c.append(im); }
     const slot = el("div");
     for (const p of t.proposals) {
       const row = el("div", "nw-p"), left = el("div"), w = el("p", "el-t", p.paite); w.lang = "pck";
@@ -60,7 +61,45 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch { st.textContent = "No connection. Please try again."; }
       go.disabled = false;
     });
-    d.append(f); c.append(d, slot);
+    d.append(f); c.append(d);
+    for (const m of t.comments || []) {
+      const p = el("p", "nw-cm el-by", m.body);
+      if (m.name) p.append(" \u2014 " + m.name);
+      if (m.pending) { p.append(" (Waiting for a reviewer) "); const w = el("button", "", "Withdraw"); w.type = "button"; w.addEventListener("click", async () => { w.disabled = true; await fetch("/api/new-words/comment/" + m.id + "/withdraw", { method: "POST", credentials: "same-origin" }); load(); loadMine(); }); p.append(w); }
+      c.append(p);
+    }
+    const dc = el("details"); dc.append(el("summary", "", "Add a comment"));
+    const fc = el("form", "el-form"); fc.autocomplete = "off";
+    const lc = el("label", "el-l", "Your comment"), ic = el("textarea"); ic.rows = 3; ic.minLength = 2; ic.maxLength = 500; ic.required = true; ic.id = "nw-c-" + t.id; lc.htmlFor = ic.id;
+    const ln = el("label", "el-opt"), sn = el("input"); sn.type = "checkbox"; ln.append(sn, el("span", "", "Show my name"));
+    const gc = el("button", "el-go", "Send"); gc.type = "submit";
+    fc.append(lc, ic, ln, gc);
+    fc.addEventListener("submit", async (e) => {
+      e.preventDefault(); gc.disabled = true; st.textContent = "";
+      if (await act(slot, "/api/new-words/comment", { thingId: t.id, body: ic.value, showName: sn.checked })) { ic.value = ""; st.textContent = "Thank you. A reviewer will check it before others see it."; load(); loadMine(); }
+      gc.disabled = false;
+    });
+    dc.append(fc);
+    const dp = el("details"); dp.append(el("summary", "", "Add a picture"));
+    const fp = el("form", "el-form"); fp.autocomplete = "off";
+    const lp = el("label", "el-l", "A picture of it (JPEG, PNG or WebP, up to 2 MB)"), ip = el("input"); ip.type = "file"; ip.accept = "image/jpeg,image/png,image/webp"; ip.required = true; ip.id = "nw-i-" + t.id; lp.htmlFor = ip.id;
+    const lr = el("label", "el-opt"), rp = el("input"); rp.type = "checkbox"; rp.required = true; lr.append(rp, el("span", "", "I took this picture, or it is free to use"));
+    const gp = el("button", "el-go", "Send"); gp.type = "submit";
+    fp.append(lp, ip, lr, gp);
+    fp.addEventListener("submit", async (e) => {
+      e.preventDefault(); const file = ip.files && ip.files[0]; if (!file) return;
+      gp.disabled = true; st.textContent = "";
+      try {
+        const r = await fetch("/api/new-words/picture?thingId=" + t.id + "&rights=" + (rp.checked ? 1 : 0), { method: "POST", credentials: "same-origin", headers: { "content-type": file.type || "application/octet-stream" }, body: file });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 401) signIn(slot, "Sign in to add a picture.");
+        else if (r.ok) { ip.value = ""; rp.checked = false; st.textContent = "Thank you. A reviewer will check it before others see it."; loadMine(); }
+        else st.textContent = j.message || "We could not take that picture.";
+      } catch { st.textContent = "No connection. Please try again."; }
+      gp.disabled = false;
+    });
+    dp.append(fp);
+    c.append(dc, dp, slot);
     return c;
   };
 
@@ -97,7 +136,17 @@ document.addEventListener("DOMContentLoaded", () => {
       box.append(d);
     }
     for (const it of j.things) box.append(line("Thing you suggested", it.english, it));
-    $("mine").hidden = !j.proposals.length && !j.things.length;
+    const gone = (kind, it, d) => {
+      if (it.status === "pending" || it.status === "open") {
+        const b = el("button", "", "Withdraw"); b.type = "button";
+        b.addEventListener("click", async () => { b.disabled = true; await fetch("/api/new-words/" + kind + "/" + it.id + "/withdraw", { method: "POST", credentials: "same-origin" }); load(); loadMine(); });
+        d.append(b);
+      }
+      box.append(d);
+    };
+    for (const it of j.comments || []) gone("comment", it, line("Your comment on " + it.english, it.body, it));
+    for (const it of j.pictures || []) gone("picture", it, line("Your picture of " + it.english, "Picture", it));
+    $("mine").hidden = !j.proposals.length && !j.things.length && !(j.comments || []).length && !(j.pictures || []).length;
   };
 
   $("nw-q").addEventListener("input", render);

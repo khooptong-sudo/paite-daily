@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { syncSiteSources } from "../src/kbsite";
 import { createApp } from "../src/index";
 import type { Env } from "../src/types";
-import { addSentences, fakeDeps, NOW } from "./helpers";
+import { addSentences, fakeDeps, makeAccount, NOW } from "./helpers";
 
 /**
  * Query-plan guard (9 Dec 2026). D1 bills rows read. A query that, for each row, scans a whole
@@ -20,7 +20,7 @@ import { addSentences, fakeDeps, NOW } from "./helpers";
 const PAGES = [
   "/", "/api/daily", "/api/word-of-day", "/api/dictionary?q=tui", "/api/dictionary?q=water", "/dictionary", "/dictionary?q=tui",
   "/dictionary/tui", "/dictionary/wordone", "/api/say?q=good%20morning", "/api/chat/scenes", "/proverbs", "/proverbs.json", "/glossary",
-  "/same-opposite.json", "/listen", "/contributors", "/rules.json", "/places", "/learn", "/api/learn/today", "/groups", "/new-words",
+  "/same-opposite.json", "/listen", "/contributors", "/rules.json", "/places", "/learn", "/api/learn/today", "/groups", "/groups?kind=school", "/groups/schools", "/groups/clans", "/groups/clans?period=month", "/groups/77", "/api/new-words", "/img/nw/5", "/new-words",
   "/read", "/elder", "/teach", "/events", "/la", "/books", "/writings", "/state-of-paite", "/sitemap.xml", "/words.tsv", "/wiki", "/wiki/places",
 ];
 
@@ -88,6 +88,16 @@ async function seed() {
   await verified("The water is cold.", "Tui a vot hi.");
   await env.DB.prepare("INSERT INTO glossary (paite, english, note, source, reviewed_by, hidden) VALUES ('Wordone', 'first word', NULL, 'test', 'rev@example.org', 0), ('Tui', 'water', NULL, 'test', 'rev@example.org', 0)").run();
   await env.DB.prepare("INSERT INTO proverbs (kind, paite, english, explainer, explainer_en, entered_from, status) VALUES ('idiom', 'Alpha beta', 'Two heads', 'Paite one', 'Sharing brings strength', 'pai2en', 'live')").run();
+  // A public school with stored counts, and a thing with a comment and a picture.
+  const lead = await makeAccount({ name: "Lead" });
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO groups (id, name, code, leader_id, created_at, public, blurb, kind) VALUES (77, 'Plan School', 'ABCDEFGH', ?1, 1, 1, 'A line', 'school')").bind(lead.id),
+    env.DB.prepare("INSERT INTO group_members (group_id, writer_id, joined_at) VALUES (77, ?1, 1)").bind(lead.id),
+    env.DB.prepare("INSERT INTO group_counts (group_id, sentences_all, month, updated_at) VALUES (77, 3, '2027-01', ?1)").bind(NOW),
+    env.DB.prepare("INSERT INTO nw_things (id, english, status, writer_id, created_at) VALUES (900, 'Plan thing', 'open', ?1, 1)").bind(lead.id),
+    env.DB.prepare("INSERT INTO nw_comments (thing_id, writer_id, body, status, created_at) VALUES (900, ?1, 'A comment', 'open', 1)").bind(lead.id),
+    env.DB.prepare("INSERT INTO nw_pictures (id, thing_id, writer_id, r2_key, mime, bytes, rights, status, created_at) VALUES (5, 900, ?1, 'nw/900/x', 'image/png', 1, 1, 'open', 1)").bind(lead.id),
+  ]);
 }
 
 async function statementsRun(): Promise<Map<string, Ran>> {

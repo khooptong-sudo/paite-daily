@@ -89,8 +89,10 @@
       const pub = el("input"); pub.type = "checkbox"; pub.checked = g.wall.public;
       const pw = el("label", "gp-f", " Show our group on the public wall"); pw.prepend(pub);
       const [lw, li] = field("A short line about the group (optional, up to 80 letters)", "text", g.wall.line); li.maxLength = 80; li.autocapitalize = "sentences";
+      const ks = el("select"); [["family", "Family"], ["school", "School or class"], ["church", "Church or fellowship"], ["clan", "Clan"], ["other", "Other"]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; ks.append(o); }); ks.value = g.wall.kind;
+      const kw = el("label", "gp-f", "What kind of group is this?"); kw.append(ks);
       nodes.push(el("h3", "", "Leader"), form(() => act("", { name: ni.value, goal: Number(gi.value) }, () => one(id)), nw, gw, sub("Save", "ln-go")),
-        el("h3", "", "Public wall"), el("p", "ln-quiet", "The wall shows the group name, your line, how many people and the group's totals. No member names."), form(() => act("/wall", { public: pub.checked, line: li.value }, () => { fb.textContent = "Saved."; }), pw, lw, sub("Save", "ln-go")),
+        el("h3", "", "Public wall"), el("p", "ln-quiet", "The wall shows the group name, your line, how many people and the group's totals. No member names."), form(() => act("/wall", { public: pub.checked, line: li.value, kind: ks.value }, () => { fb.textContent = "Saved."; }), pw, kw, lw, sub("Save", "ln-go")),
         btn("Make a new code", "", () => { if (confirm("The old code will stop working. Make a new one?")) act("/code", {}, () => one(id)); }),
         el("h3", "", "Members"), members,
         btn("Close this group", "", () => { if (confirm("Close this group? Members can read it until the end of the month.")) act("/close", {}, () => one(id)); }));

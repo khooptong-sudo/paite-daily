@@ -12,10 +12,10 @@
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/review/visitors.css">
 <script src="/theme.js"></script>
-<script src="/segmented.js?v=237" defer></script>
-<link rel="stylesheet" href="/editor.css?v=237">
-<link rel="stylesheet" href="/marks.css?v=237">
-<script src="/marks.js?v=237"></script><script src="/editor.js?v=237"></script>
+<script src="/segmented.js?v=238" defer></script>
+<link rel="stylesheet" href="/editor.css?v=238">
+<link rel="stylesheet" href="/marks.css?v=238">
+<script src="/marks.js?v=238"></script><script src="/editor.js?v=238"></script>
 <style>
   .answer { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: rgba(0,0,0,.035); }
   .answer p { margin: 0; font-size: 1.2rem; }
@@ -91,11 +91,11 @@
     .blue header .rv-nav a { flex: 0 0 auto; padding: 8px 12px; }
   }
 </style>
-<link rel="stylesheet" href="/review/nav.css?v=237">
+<link rel="stylesheet" href="/review/nav.css?v=238">
 </head>
 <body class="blue">
 <main>
-<script src="/review/nav.js?v=237"></script>
+<script src="/review/nav.js?v=238"></script>
   <header class="rv-top">
     <h1>Paite Review</h1>
     <div class="streak" id="who"></div>
@@ -211,6 +211,9 @@
   <form id="addrev" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:10px"><label>Name <input id="addrev-name" required maxlength="80" autocomplete="off"></label><label>Email <input id="addrev-email" type="email" required maxlength="120" autocomplete="off"></label><button type="submit">Add reviewer</button></form>
   <div id="addrev-link" hidden><p class="meta">The email did not go. Send this link to them yourself; it works once, for 7 days.</p><input id="addrev-url" readonly style="width:100%"> <button type="button" id="addrev-copy">Copy</button></div>
   <ul id="revs" class="revlist"></ul></section>
+<section class="card" aria-labelledby="cert-h"><h2 id="cert-h">Certificates</h2>
+  <form id="cert-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end"><label>Code <input id="cert-code" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" required></label><button type="submit">Look up</button></form>
+  <div id="cert-out" style="display:grid;gap:8px;margin-top:10px"></div></section>
 <section class="card" aria-labelledby="newwords-h"><h2 id="newwords-h">New Words</h2><ul id="newwords" style="list-style:none;margin:0;padding:0;display:grid;gap:10px"></ul></section>
 <section class="card"><details class="rv-fold"><summary><h2>Dictionary Corrections <span class="rv-n" id="dictfixes-n"></span></h2></summary><p class="meta">Corrections people suggested on dictionary word pages. Adjust the meanings if needed (one per line; add <code>| noun</code> for the part of speech), then apply or dismiss.</p><ul id="dictfixes" style="list-style:none;margin:0;padding:0;display:grid;gap:12px"></ul></details></section>
 <section class="card"><details class="rv-fold"><summary><h2>Tidy the Dictionary <span class="rv-n" id="dicttidy-n"></span></h2></summary><p class="meta">Entries the dictionary app ran together, such as “Tui, Tuisik v. Tuibuak adj. …”. Write each meaning on its own line (add <code>| noun</code> for the part of speech), then save. Or open any entry by its headword.</p><div id="dicttidy" style="display:grid;gap:10px"></div></details></section>
@@ -227,6 +230,30 @@
 <script>fetch("/review/api/new-words/waiting").then((r) => (r.ok ? r.json() : null)).then((d) => { const t = document.getElementById("dash-newwords"); if (!d || !t) return; t.querySelector(".n").textContent = d.n; t.querySelector(".old").textContent = d.n ? "waiting" : "nothing waiting"; t.classList.toggle("zero", !d.n); }).catch(() => {});</script>
 <script>fetch("/review/api/elder/waiting").then((r) => (r.ok ? r.json() : null)).then((d) => { const t = document.getElementById("dash-elder"); if (!d || !t) return; const n = d.questions + d.answers; t.querySelector(".n").textContent = n; t.querySelector(".old").textContent = n ? d.questions + " question" + (d.questions === 1 ? "" : "s") + ", " + d.answers + " answer" + (d.answers === 1 ? "" : "s") : "nothing waiting"; t.classList.toggle("zero", !n); }).catch(() => {});</script>
 <script>fetch("/review/api/say-voice").then((r) => (r.ok ? r.json() : null)).then((d) => { const t = document.getElementById("dash-sayvoice"); if (!d || !t) return; t.querySelector(".n").textContent = d.waiting; t.querySelector(".old").textContent = d.waiting ? "waiting" : "nothing waiting"; t.classList.toggle("zero", !d.waiting); }).catch(() => {});</script>
+<script>(() => {
+  const f = document.getElementById("cert-form"), out = document.getElementById("cert-out");
+  const say = (t) => { out.textContent = ""; const p = document.createElement("p"); p.className = "meta"; p.textContent = t; out.append(p); };
+  const post = (code, act, note) => fetch("/review/api/certificates/" + encodeURIComponent(code) + "/" + act, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note }) });
+  const look = async (code) => {
+    let r; try { r = await fetch("/review/api/certificates/" + encodeURIComponent(code)); } catch { return say("Could not load. Try again."); }
+    if (r.status === 404) return say("No certificate has this code.");
+    if (!r.ok) return say("Could not load. Try again.");
+    const c = await r.json(); out.textContent = "";
+    const p = document.createElement("p"); p.textContent = c.name + " · " + c.title + " · " + new Date(c.issued_at).toISOString().slice(0, 10); out.append(p);
+    const b = document.createElement("button"); b.type = "button";
+    if (c.revoked_at) {
+      const q = document.createElement("p"); q.className = "meta"; q.textContent = "Withdrawn" + (c.revoked_note ? ": " + c.revoked_note : "") + "."; out.append(q);
+      b.textContent = "Restore";
+      b.onclick = async () => { b.disabled = true; const x = await post(c.code, "undo", ""); if (x.ok) look(c.code); else { b.disabled = false; say("Could not restore. Try again."); } };
+    } else {
+      const l = document.createElement("label"), i = document.createElement("input"); i.maxLength = 300; i.placeholder = "Short reason (required)"; l.append("Reason ", i); out.append(l);
+      b.textContent = "Withdraw";
+      b.onclick = async () => { if (!i.value.trim()) { i.focus(); return; } b.disabled = true; const x = await post(c.code, "revoke", i.value.trim()); if (x.ok) look(c.code); else { b.disabled = false; say("Could not withdraw. Try again."); } };
+    }
+    out.append(b);
+  };
+  f.addEventListener("submit", (e) => { e.preventDefault(); look(document.getElementById("cert-code").value.trim()); });
+})();</script>
 <script src="/back.js"></script>
 </body>
 </html>

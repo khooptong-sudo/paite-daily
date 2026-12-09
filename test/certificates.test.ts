@@ -246,6 +246,24 @@ describe("certificates: pages", () => {
     expect((await call("/review/api/certificates/ABCDE-FGHJK/revoke", { method: "POST", body: "{}" }, rev)).status).toBe(404);
   });
 
+  it("the review page's Certificates card: look up (reviewer only), withdraw, then restore", async () => {
+    const { code } = await issued("Card Person");
+    const look = (c: string, d?: ReturnType<typeof fakeDeps>) => call(`/review/api/certificates/${c}`, {}, d);
+    expect((await look(code)).status).toBe(401);
+    const one = (await (await look(code.toLowerCase(), rev)).json()) as any;
+    expect(one).toMatchObject({ code, kind: "contributor", name: "Card Person", milestone: 10, revoked_at: null, revoked_note: null });
+    expect(one.issued_at).toBeGreaterThan(0);
+    expect((await look("ABCDE-FGHJK", rev)).status).toBe(404);
+    const act = (a: string, note?: string) => call(`/review/api/certificates/${one.code}/${a}`, { method: "POST", body: JSON.stringify({ note }) }, rev);
+    expect((await act("revoke", "Not a real name")).status).toBe(200);
+    const gone = (await (await look(code, rev)).json()) as any;
+    expect(gone.revoked_at).toBeGreaterThan(0); expect(gone.revoked_note).toBe("Not a real name");
+    expect((await act("undo")).status).toBe(200);
+    expect(((await (await look(code, rev)).json()) as any).revoked_at).toBeNull();
+    const html = (await import("../public/review/index.html?raw")).default as string;
+    expect(html).toContain('id="cert-form"'); expect(html).toContain("Look up"); expect(html).toContain("Withdraw"); expect(html).toContain("Restore");
+  });
+
   it("is worker-first and linked from /learn", async () => {
     expect(wrangler).toContain('"/certificates","/certificates/*","/verify","/verify/*"');
     expect(await (await call("/learn")).text()).toContain('<a href="/certificates">Your certificates</a>');

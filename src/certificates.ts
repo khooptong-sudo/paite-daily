@@ -110,8 +110,21 @@ export async function issue(env: Env, writerId: number, kind: Kind, milestone: n
   throw new Error("certificate code collision");
 }
 
+/** GET /review/api/certificates/<code>: what the review page's Certificates card shows. */
+async function lookup(pathname: string, method: string, env: Env): Promise<Response | null> {
+  const g = /^\/review\/api\/certificates\/([^/]+)$/.exec(pathname);
+  if (!g || method !== "GET") return null;
+  let raw = g[1]!;
+  try { raw = decodeURIComponent(raw); } catch { /* a stray % in the address: look it up as typed */ }
+  const code = parseCode(raw);
+  const c = code ? await env.DB.prepare("SELECT code, kind, name, milestone, issued_at, revoked_at, revoked_note FROM certificates WHERE code = ?1").bind(code).first<{ code: string; kind: Kind; name: string; milestone: number; issued_at: number; revoked_at: number | null; revoked_note: string | null }>() : null;
+  return c ? json({ ...c, code: showCode(c.code), title: TITLE[c.kind] }) : json({ error: "not_found" }, 404);
+}
+
 /** POST /review/api/certificates/<code>/revoke {note} and /undo: a reviewer withdraws (or restores) a certificate. */
 export async function handleCertificatesReview(pathname: string, method: string, b: Record<string, unknown>, env: Env, email: string, now: number): Promise<Response | null> {
+  const found = await lookup(pathname, method, env);
+  if (found) return found;
   const m = /^\/review\/api\/certificates\/([^/]+)\/(revoke|undo)$/.exec(pathname);
   if (!m || method !== "POST") return null;
   const code = parseCode(m[1]!);

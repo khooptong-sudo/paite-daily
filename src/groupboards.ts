@@ -70,20 +70,26 @@ export async function handleGroupsReview(pathname: string, method: string, b: Re
 
 // ---------------------------------------------------------------------------------------------------- the public wall
 
+export const KINDS = ["family", "school", "church", "clan", "other"];
+const KIND_NAME: Record<string, string> = { family: "Family", school: "School or class", church: "Church or fellowship", clan: "Clan", other: "Other" };
 const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
-export async function renderWall(env: Env, live = ""): Promise<string> {
-  const { results } = await env.DB.prepare(`SELECT g.id, g.name, g.blurb, (SELECT count(*) FROM group_members WHERE group_id = g.id AND left_at IS NULL) AS members,
-      coalesce(c.sentences_all, 0) AS s, coalesce(c.recordings_all, 0) AS r, coalesce(c.words_all, 0) AS w
-    FROM groups g LEFT JOIN group_counts c ON c.group_id = g.id WHERE g.public = 1 AND g.wall_hidden = 0 AND g.closed_at IS NULL ORDER BY g.name COLLATE NOCASE, g.id`)
-    .all<{ id: number; name: string; blurb: string | null; members: number; s: number; r: number; w: number }>();
-  const cards = results.map((g) => `<div class="gp-card"><b>${esc(hideContacts(g.name))}</b>${g.blurb ? `<span class="gp-meta">${esc(hideContacts(g.blurb))}</span>` : ""}<small>${n(g.members, "person", "people")} · ${n(g.s, "verified sentence", "verified sentences")} · ${n(g.r, "recording", "recordings")} · ${n(g.w, "word", "words")}</small></div>`).join("");
-  const desc = "Families, classes and fellowships adding Paite together.";
-  return `<!doctype html>
+const SITE = "https://paite.lamkalabs.com";
+type GRow = { id: number; name: string; blurb: string | null; kind: string; members: number; s: number; r: number; w: number; sm: number; rm: number; wm: number; month: string | null };
+/** Public, not hidden, open groups: one query, stored counts only. `where` adds a kind or id filter on ?1. */
+const rows = async (env: Env, where: string, arg: string | number | null): Promise<GRow[]> => (await env.DB.prepare(
+  `SELECT g.id, g.name, g.blurb, g.kind, (SELECT count(*) FROM group_members WHERE group_id = g.id AND left_at IS NULL) AS members,
+      coalesce(c.sentences_all, 0) AS s, coalesce(c.recordings_all, 0) AS r, coalesce(c.words_all, 0) AS w,
+      coalesce(c.sentences_month, 0) AS sm, coalesce(c.recordings_month, 0) AS rm, coalesce(c.words_month, 0) AS wm, c.month
+    FROM groups g LEFT JOIN group_counts c ON c.group_id = g.id WHERE g.public = 1 AND g.wall_hidden = 0 AND g.closed_at IS NULL${where} ORDER BY g.name COLLATE NOCASE, g.id LIMIT 500`)
+  .bind(...(arg === null ? [] : [arg])).all<GRow>()).results;
+
+function shell(title: string, desc: string, path: string, h1: string, lead: string, main: string, status = 200): Response {
+  const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Groups helping Paite · Paite Daily</title>
+<title>${esc(title)} · Paite Daily</title>
 <meta name="theme-color" content="#f5f1e8">
-<meta name="description" content="${desc}">
-<link rel="canonical" href="https://paite.lamkalabs.com/groups">
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${SITE}${path}">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -101,12 +107,62 @@ export async function renderWall(env: Env, live = ""): Promise<string> {
 </head>
 <body class="cp blue">
 ${dtop("groups")}
-<header class="hero"><div class="hero-nav"><a class="back" href="/learn"><span aria-hidden="true">&larr;</span> Learn</a></div><h1>Groups helping Paite</h1><p>${desc}</p></header>
+<header class="hero"><div class="hero-nav"><a class="back" href="/learn"><span aria-hidden="true">&larr;</span> Learn</a></div><h1>${esc(h1)}</h1><p>${esc(lead)}</p></header>
 <main class="gl">
-<div class="ln">${cards || '<p class="empty">No groups have joined the wall yet.</p>'}<p><a class="ln-b ln-go" href="/learn/group">Start a group</a></p>${live && `<p class="ln-read">${live}</p>`}</div>
+<div class="ln">${main}</div>
 ${FOOTER}
 </main>
 <script src="/pwa.js"></script>
 <script src="/track.js"></script>
 </body></html>`;
+  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=60" : "no-store" } });
+}
+
+const nm = (g: GRow) => esc(hideContacts(g.name));
+const line = (g: GRow) => (g.blurb ? `<span class="gp-meta">${esc(hideContacts(g.blurb))}</span>` : "");
+const KIND_LINKS: [string, string][] = [["All", "/groups"], ["Schools", "/groups?kind=school"], ["Churches", "/groups?kind=church"], ["Clans", "/groups?kind=clan"], ["Families", "/groups?kind=family"]];
+const START = '<p><a class="ln-b ln-go" href="/learn/group">Start a group</a></p>';
+
+/** The /groups wall: every public group, or one kind with ?kind=. Sorted by name. */
+export async function renderWall(env: Env, live = "", kind = ""): Promise<Response> {
+  const k = KINDS.includes(kind) ? kind : "";
+  const results = await rows(env, k ? " AND g.kind = ?1" : "", k || null);
+  const cards = results.map((g) => `<a class="gp-card" href="/groups/${g.id}"><b>${nm(g)}</b>${line(g)}<small>${n(g.members, "person", "people")} · ${n(g.s, "verified sentence", "verified sentences")} · ${n(g.r, "recording", "recordings")} · ${n(g.w, "word", "words")}</small></a>`).join("");
+  const desc = "Families, classes and fellowships adding Paite together.";
+  const filters = `<p class="ln-quiet gp-kinds">${KIND_LINKS.map(([t, h]) => (h === (k ? `/groups?kind=${k}` : "/groups") ? `<b>${t}</b>` : `<a href="${h}">${t}</a>`)).join(" · ")}</p><p class="ln-quiet">Boards: <a href="/groups/schools">Schools</a> · <a href="/groups/clans">Clans</a></p>`;
+  return shell("Groups helping Paite", desc, k ? `/groups?kind=${k}` : "/groups", "Groups helping Paite", desc,
+    `${filters}${cards || '<p class="empty">No groups have joined the wall yet.</p>'}${START}${live && `<p class="ln-read">${live}</p>`}`);
+}
+
+const BOARDS: Record<string, { kind: string; title: string; none: string }> = { schools: { kind: "school", title: "Schools", none: "No schools have joined yet." }, clans: { kind: "clan", title: "Clans", none: "No clans have joined yet." } };
+
+/** /groups/schools and /groups/clans: ranked by the stored all-time total, or by this month with ?period=month. Groups, not people. */
+async function renderBoard(env: Env, which: string, month: boolean, now: number): Promise<Response> {
+  const b = BOARDS[which]!, cur = monthStart(now);
+  const list = (await rows(env, " AND g.kind = ?1", b.kind)).map((g) => {
+    const inMonth = g.month === cur;
+    const s = month ? (inMonth ? g.sm : 0) : g.s, r = month ? (inMonth ? g.rm : 0) : g.r, w = month ? (inMonth ? g.wm : 0) : g.w;
+    return { g, s, r, w, t: s + r + w };
+  }).sort((a, c) => c.t - a.t || a.g.name.localeCompare(c.g.name) || a.g.id - c.g.id);
+  const path = `/groups/${which}`;
+  const toggle = month ? `<a href="${path}">All time</a> · <b>This month</b>` : `<b>All time</b> · <a href="${path}?period=month">This month</a>`;
+  const items = list.map((x, i) => `<li class="gp-card"><b>${i + 1}. ${nm(x.g)}</b>${line(x.g)}<small>${n(x.g.members, "person", "people")} · ${n(x.s, "verified sentence", "verified sentences")} · ${n(x.r, "recording", "recordings")} · ${n(x.w, "word", "words")}</small></li>`).join("");
+  return shell(`${b.title} helping Paite`, `${b.title} adding Paite together, ranked as groups.`, month ? `${path}?period=month` : path, `${b.title} helping Paite`,
+    "Groups, not people: every group counts together. Every sentence is checked by a Paite speaker.",
+    `<p class="ln-quiet">${toggle}</p>${items ? `<ol class="gp-board-list" style="list-style:none;margin:0;padding:0;display:grid;gap:10px">${items}</ol>` : `<p class="empty">${b.none}</p>`}${START}<p class="ln-quiet"><a href="/groups">All groups</a></p>`);
+}
+
+const notFound = () => shell("Group not found", "No group is here.", "/groups", "Group not found", "This group is not on the wall.", '<p><a class="ln-b" href="/groups">All groups</a></p>', 404);
+
+/** GET /groups/<...>: the boards and one public group. Null when the path is not one of these. */
+export async function renderGroupPage(env: Env, url: URL, now: number): Promise<Response | null> {
+  const rest = url.pathname.slice("/groups/".length);
+  if (rest === "schools" || rest === "clans") return renderBoard(env, rest, url.searchParams.get("period") === "month", now);
+  if (!/^\d{1,9}$/.test(rest)) return notFound();
+  const g = (await rows(env, " AND g.id = ?1", Number(rest)))[0];
+  if (!g) return notFound();
+  const cur = g.month === monthStart(now);
+  const nums = (s: number, r: number, w: number) => `${n(s, "verified sentence", "verified sentences")} · ${n(r, "recording", "recordings")} · ${n(w, "word", "words")}`;
+  return shell(`${hideContacts(g.name)}`, `${hideContacts(g.name)} is adding Paite with a group.`, `/groups/${g.id}`, hideContacts(g.name), g.blurb ? hideContacts(g.blurb) : "A group helping Paite.",
+    `<p class="gp-meta">${esc(KIND_NAME[g.kind] ?? "Other")} · ${n(g.members, "person", "people")}</p><p><b>This month</b><br>${nums(cur ? g.sm : 0, cur ? g.rm : 0, cur ? g.wm : 0)}</p><p><b>All time</b><br>${nums(g.s, g.r, g.w)}</p><p class="ln-quiet">Counted for the whole group. Every sentence is checked by a Paite speaker.</p><p><a class="ln-b ln-go" href="/learn/group">Join with the code from your group leader</a></p><p class="ln-quiet"><a href="/groups">All groups</a></p>`);
 }
