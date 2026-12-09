@@ -13,3 +13,8 @@
 .adm .actions { flex-wrap: wrap; gap: 10px; }
 .status.ok { color: #00843f; }
 .link-btn { background: none !important; border: 0 !important; padding: 8px 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; color: var(--fg); min-height: 0 !important; }
+.adm-table { overflow-x: auto; }
+.adm-table table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+.adm-table th, .adm-table td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+.adm-table th { font-weight: 600; color: var(--muted); }
+.adm-table small { color: var(--muted); margin-left: 6px; }

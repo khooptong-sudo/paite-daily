@@ -153,6 +153,30 @@
       }));
     } catch {}
   }
+  // ---------- registered users (admins) ----------
+  let usersNext = null;
+  async function loadUsers(more) {
+    try {
+      const r = await fetch("/admin/api/users" + (more && usersNext ? "?before=" + usersNext : ""));
+      if (!r.ok) return;
+      const d = await r.json();
+      $("users-card").hidden = false;
+      $("users-total").textContent = d.total;
+      const day = (ms) => new Date(ms).toLocaleDateString();
+      const rows = d.users.map((u) => {
+        const tr = document.createElement("tr");
+        const cells = [u.name, u.email || "—", u.signIn.join(", ") || "—", day(u.joined), u.lastSignIn ? day(u.lastSignIn) : "—"].map((t) => { const td = document.createElement("td"); td.textContent = t; return td; });
+        if (u.email && !u.emailVerified) { const s = document.createElement("small"); s.textContent = "unverified"; cells[1].append(s); }
+        tr.append(...cells);
+        return tr;
+      });
+      const body = $("users");
+      if (more) body.append(...rows); else body.replaceChildren(...rows);
+      usersNext = d.next;
+      $("users-more").hidden = !d.next;
+    } catch {}
+  }
+  $("users-more").addEventListener("click", () => loadUsers(true));
   // ---------- dataset snapshot (owner): makes a draft release only ----------
   function showProblems(ps) {
     $("snap-problems").replaceChildren(...ps.map((x) => { const li = document.createElement("li"); li.textContent = `${x.file}${x.line ? ":" + x.line : ""} · ${x.kind} · ${x.detail}`; return li; }));
@@ -230,6 +254,7 @@
     $("who").textContent = `${m.email}${m.superuser ? " · owner" : " · admin"}`;
     $("dash").hidden = false;
     showAI(await (await fetch("/admin/api/ai")).json());
+    loadUsers(false);
     if (m.superuser) { $("admins-card").hidden = false; loadAdmins(); $("export-card").hidden = false; loadErrors(); loadConsents(); loadSnapshot(); loadArchive(); loadEvents(); loadState(); }
   })();
   $("export-run").addEventListener("click", async (e) => {

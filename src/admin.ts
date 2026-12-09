@@ -9,6 +9,7 @@ import { ADMIN_COOKIE, accountSession, hex, ITERATIONS, MAX_PASSWORD, MIN_PASSWO
 import { accountFromOldLogin, logoutCookies } from "./accounts";
 import { handleWikiApi } from "./kbapi";
 import { recentErrors } from "./observability";
+import { listUsers } from "./adminusers";
 import { DEFAULT_COLLECTION, archiveAudio, archiveState, isCollectionId, installIaWorkflow, iaItem, markDeposited, oralPackage, takedownDone, zipStore } from "./archives";
 import { checkDataset, prepareSnapshot, snapshotState, zenodoLatest } from "./snapshot";
 import { json, type Deps, type Env } from "./types";
@@ -248,6 +249,7 @@ export async function handleAdmin(req: Request, env: Env, deps: Deps, ctx?: Exec
   }
   { const r = await handleEventsAdmin(pathname, req.method, b, env, owner, me, now); if (r) return r; }
   { const r = await handleStateAdmin(pathname, req.method, b, env, owner, now); if (r) return r; }
+  if (pathname === "/admin/api/users" && req.method === "GET") return listUsers(env, new URL(req.url).searchParams.get("before"));
   if (pathname === "/admin/api/consents" && req.method === "GET") {
     if (!owner) return json({ error: "owner_only" }, 403);
     return json({ consents: await listConsents(env, (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 100)) });
