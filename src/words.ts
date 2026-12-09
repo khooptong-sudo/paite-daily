@@ -1,4 +1,5 @@
 import { CC_BY, recordConsent, TERMS } from "./consent";
+import { forgetGlossaryCache } from "./dictionary";
 import { cap, cleanText, isId } from "./text";
 import { json, type Contributor, type Env } from "./types";
 import { ownBinds, ownSql, type Me } from "./own";
@@ -219,6 +220,7 @@ export async function handleWords(pathname: string, method: string, b: Record<st
       } else {
         await env.DB.prepare("INSERT OR IGNORE INTO glossary (paite, english, note, source, contributor_name, reviewed_by) SELECT paite, english, note, 'contributed', contributor_name, ?2 FROM word_submissions WHERE id = ?1").bind(b.id, by).run();
       }
+      forgetGlossaryCache();
     }
     return json({ ok: true });
   }

@@ -1,4 +1,5 @@
 import { aiConfig, askJSON } from "./ai";
+import { forgetGlossaryCache } from "./dictionary";
 import { finalPaite } from "./final";
 import { publicReviewerNames } from "./access";
 import { esc } from "./contributors";
@@ -37,6 +38,7 @@ async function extract(env: Env, fetcher: typeof fetch, p: Pending): Promise<num
     ...entries.map((e) => env.DB.prepare("INSERT OR IGNORE INTO glossary (paite, english, note, answer_id, sentence_id) VALUES (?1, ?2, ?3, ?4, ?5)").bind(e.paite, e.english, e.note || null, p.id, p.sentence_id)),
     env.DB.prepare("UPDATE answers SET gloss_done = 1 WHERE id = ?1").bind(p.id),
   ]);
+  forgetGlossaryCache();
   return entries.length;
 }
 

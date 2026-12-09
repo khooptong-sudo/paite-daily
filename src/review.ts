@@ -1,4 +1,5 @@
 import { isOwner, reviewerName } from "./access";
+import { forgetGlossaryCache } from "./dictionary";
 import { handleGroupsReview } from "./groupboards";
 import { handleCertificatesReview } from "./certificates";
 import { uploadImage } from "./images";
@@ -161,6 +162,7 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
     if (!isId(b.id) || (b.hidden !== undefined && typeof b.hidden !== "boolean")) return json({ error: "bad_request" }, 400);
     const hidden = b.hidden === false ? 0 : 1;
     const r = await env.DB.prepare("UPDATE glossary SET hidden = ?2 WHERE id = ?1").bind(b.id, hidden).run();
+    forgetGlossaryCache();
     return r.meta.changes ? json({ ok: true, hidden: hidden === 1 }) : json({ error: "not_found" }, 404);
   }
   // A word that is already in the list can be wrong. A reviewer fixes it here.
@@ -172,6 +174,7 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
     try {
       const r = await env.DB.prepare("UPDATE glossary SET paite = ?2, english = ?3, note = ?4, edited_by = ?5, edited_at = datetime('now') WHERE id = ?1")
         .bind(b.id, cap(paite), cap(english), note, email).run();
+      forgetGlossaryCache();
       return r.meta.changes ? json({ ok: true }) : json({ error: "not_found" }, 404);
     } catch (e) {
       // The unique index on (word, meaning) refuses a correction that copies an existing row.

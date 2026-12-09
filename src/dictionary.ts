@@ -145,9 +145,23 @@ export function wordsMeaning(slug: string, limit = 12): Word[] {
   return [...keys].slice(0, limit).map((k) => toWord(groups.get(k)!));
 }
 
+type GlossaryRow = { paite: string; english: string; note: string | null; by: string | null };
+// Every dictionary view and search reads the whole glossary: keep it in the isolate for 5 minutes
+// (D1 bills rows read; 9 Dec 2026). Reviewer actions in this isolate call forgetGlossaryCache().
+const GLOSSARY_TTL = 5 * 60_000;
+let glossaryCache: { at: number; db: unknown; rows: GlossaryRow[] } | null = null;
+/** Forget the cached glossary list (tests, and code that changes glossary rows). */
+export function forgetGlossaryCache(): void { glossaryCache = null; }
+
 /** Community glossary words matching the query (shown on the site, not hidden). */
 export async function searchGlossary(env: Env, q: string, exact = false): Promise<(Word & { rank: number })[]> {
-  const { results } = await env.DB.prepare("SELECT paite, english, note, contributor_name AS by FROM glossary WHERE hidden = 0 ORDER BY id DESC LIMIT 5000").all<{ paite: string; english: string; note: string | null; by: string | null }>();
+  const now = Date.now();
+  let results: GlossaryRow[];
+  if (glossaryCache && glossaryCache.db === env.DB && now - glossaryCache.at < GLOSSARY_TTL) results = glossaryCache.rows;
+  else {
+    results = (await env.DB.prepare("SELECT paite, english, note, contributor_name AS by FROM glossary WHERE hidden = 0 ORDER BY id DESC LIMIT 5000").all<GlossaryRow>()).results;
+    glossaryCache = { at: now, db: env.DB, rows: results };
+  }
   const out: (Word & { rank: number })[] = [];
   for (const r of results) {
     const s = Math.min(...[best(parts(r.paite), q), best(parts(r.english), q)].map((x) => (x < 0 || (exact && x > 0) ? 99 : x * 2)));

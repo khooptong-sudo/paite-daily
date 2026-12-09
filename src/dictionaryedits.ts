@@ -1,4 +1,5 @@
-import { allEntryKeys, entryByKey, fold, slugOf, type Sense, type Word } from "./dictionary";
+
+import { allEntryKeys, entryByKey, fold, forgetGlossaryCache, slugOf, type Sense, type Word } from "./dictionary";
 import { CC_BY, recordConsent, TERMS } from "./consent";
 import { json, type Contributor, type Env } from "./types";
 
@@ -147,6 +148,7 @@ export async function handleDictionaryReview(req: Request, env: Env, email: stri
     const paite = str(b.paite, 60), english = str(b.english, 120), note = str(b.note, 200) || null, miss = str(b.q, 80);
     if (!paite || !english) return json({ error: "bad_request" }, 400);
     await env.DB.prepare("INSERT OR IGNORE INTO glossary (paite, english, note, source, reviewed_by) VALUES (?1, ?2, ?3, 'contributed', ?4)").bind(paite, english, note, email).run();
+    forgetGlossaryCache();
     if (miss) await env.DB.prepare("UPDATE dictionary_misses SET done = 1 WHERE q = ?1").bind(fold(miss)).run();
     return json({ ok: true });
   }

@@ -1,4 +1,5 @@
 import { reviewerName } from "./access";
+import { forgetGlossaryCache } from "./dictionary";
 import { recordConsent, TERMS } from "./consent";
 import { esc } from "./contributors";
 import { requireContributor } from "./contributor";
@@ -292,6 +293,7 @@ export async function handleNewWordsReview(req: Request, pathname: string, b: Re
       env.DB.prepare("UPDATE nw_proposals SET glossary_id = last_insert_rowid() WHERE id = ?1 AND status = 'recommended' AND changes() > 0").bind(id),
     );
     await env.DB.batch(stmts);
+    forgetGlossaryCache();
     return json({ ok: true });
   }
 
@@ -300,6 +302,7 @@ export async function handleNewWordsReview(req: Request, pathname: string, b: Re
     if (!p || !["open", "rejected", "recommended"].includes(p.status) || (!me.owner && (p.reviewed_by ?? "").toLowerCase() !== lower)) return fail("nothing_to_undo", 404);
     if (p.status === "recommended") {
       await env.DB.batch([env.DB.prepare("DELETE FROM glossary WHERE id = ?1").bind(p.glossary_id ?? 0), env.DB.prepare("UPDATE nw_proposals SET status = 'open', glossary_id = NULL WHERE id = ?1").bind(id)]);
+      forgetGlossaryCache();
     } else {
       await env.DB.batch([env.DB.prepare("UPDATE nw_proposals SET status = 'pending', review_note = NULL, reviewed_by = NULL, reviewed_at = NULL WHERE id = ?1").bind(id), env.DB.prepare("DELETE FROM nw_votes WHERE proposal_id = ?1").bind(id)]);
     }
