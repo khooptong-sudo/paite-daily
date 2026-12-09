@@ -14,6 +14,9 @@ export interface Env {
   TURNSTILE_SITE_KEY: string;
   REVIEWERS: string;
   OWNER_EMAIL: string;
+  /** Cloudflare account and an Account Analytics: Read token, for the daily D1 rows-read alarm (d1watch.ts). */
+  CF_ACCOUNT_ID?: string;
+  CF_API_TOKEN?: string;
   OWNER_NAME?: string; // the owner's name on review pages and credits when no reviewer entry names them
   CORPUS_REPO: string;
   CORPUS_BRANCH: string;

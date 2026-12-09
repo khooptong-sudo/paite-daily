@@ -2,6 +2,7 @@ import { renderAbout } from "./about";
 import { zenodoLatest } from "./snapshot";
 import { aiProviderName } from "./ai";
 import { verifyReviewer } from "./login";
+import { checkD1Reads } from "./d1watch";
 import { logged, runNightly } from "./export";
 import { runOffsite } from "./offsite";
 import { runPrereview } from "./prereview";
@@ -218,6 +219,6 @@ export default {
       c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "say", () => runSay(env, Date.now()))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now()))).then(() => logged(env, "group_boards", () => refreshAllBoards(env, Date.now()))).then(() => logged(env, "events", () => refreshRunning(env, Date.now())))
       : c.cron === "0 2 * * *" ? logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))
       : c.cron === "30 3 * * *" ? logged(env, "offsite", () => runOffsite(env, Date.now()))
-      : runNightly(env, fetch).then(() => logged(env, "readers", () => refreshLevels(env, Date.now()))));
+      : runNightly(env, fetch).then(() => logged(env, "readers", () => refreshLevels(env, Date.now()))).then(() => logged(env, "d1_reads", () => checkD1Reads(env, fetch))));
   },
 } satisfies ExportedHandler<Env>;

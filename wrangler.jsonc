@@ -23,6 +23,7 @@
     "WIKI_PUBLIC": "1",
     "B2_ENDPOINT": "https://s3.ca-east-006.backblazeb2.com",
     "B2_BUCKET": "paite-daily-backup",
-    "B2_REGION": "ca-east-006"
+    "B2_REGION": "ca-east-006",
+    "CF_ACCOUNT_ID": "3a84b81b27cfa218ba0c905982fb4b87"
   }
 }
