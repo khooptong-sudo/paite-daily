@@ -258,7 +258,9 @@ export function buildQuiz(known: { paite: string; en: string }[], pool: string[]
 }
 const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 async function quizFor(env: Env, item: Item, common: Set<string>, now: number, kind: Kind): Promise<Question[]> {
-  const cands = [...new Set(paiteWords(item.text))].filter((w) => w.length >= 4 && !common.has(w)).slice(0, 30);
+  // The glossary lookup is one D1 query, so it takes the first 30 rare words; the dictionary fallback is in memory and reads them all.
+  const rare = [...new Set(paiteWords(item.text))].filter((w) => w.length >= 4 && !common.has(w));
+  const cands = rare.slice(0, 30);
   if (!cands.length) return [];
   const { results } = await env.DB.prepare(GLOSS_PAITE_SQL(cands.length)).bind(...cands).all<{ paite: string; english: string }>();
   const by = new Map<string, string>();
@@ -268,7 +270,7 @@ async function quizFor(env: Env, item: Item, common: Set<string>, now: number, k
   const extra: string[] = [];
   if (known.length < QUIZ_MIN) {
     const used = new Set(known.map((k) => fold(k.en)));
-    for (const w of cands) {
+    for (const w of rare) {
       if (by.has(w)) continue;
       const t = entryByKey(`pck|${fold(w)}`)?.senses[0]?.text.trim() ?? "";
       if (!t || t.length > 60 || fold(t) === fold(w) || used.has(fold(t))) continue;
