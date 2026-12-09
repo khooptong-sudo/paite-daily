@@ -1,4 +1,5 @@
 import { esc } from "./contributors";
+import { entryByKey, fold } from "./dictionary";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
 import { wordCounts } from "./keyboard";
@@ -263,13 +264,26 @@ async function quizFor(env: Env, item: Item, common: Set<string>, now: number, k
   const by = new Map<string, string>();
   for (const g of results) { const k = g.paite.trim().toLowerCase(), e = g.english.trim(); if (!by.has(k) && e && e.length <= 60) by.set(k, cap1(hideContacts(e))); }
   const known = cands.filter((w) => by.has(w)).map((w) => ({ paite: w, en: by.get(w)! }));
-  if (known.length < QUIZ_MIN) return [];
+  // Fewer than 3 glossary words: add the text's other rare words from the built-in dictionary (glossary meanings stay first).
+  const extra: string[] = [];
+  if (known.length < QUIZ_MIN) {
+    const used = new Set(known.map((k) => fold(k.en)));
+    for (const w of cands) {
+      if (by.has(w)) continue;
+      const t = entryByKey(`pck|${fold(w)}`)?.senses[0]?.text.trim() ?? "";
+      if (!t || t.length > 60 || fold(t) === fold(w) || used.has(fold(t))) continue;
+      used.add(fold(t));
+      const en = cap1(hideContacts(t));
+      if (known.length < QUIZ_SIZE) known.push({ paite: w, en }); else extra.push(en);
+    }
+    if (known.length < QUIZ_MIN) return [];
+  }
   // Other meanings: a fixed spread of glossary rows picked by the text id (primary-key lookups only).
   const top = (await env.DB.prepare("SELECT max(id) AS m FROM glossary").first<{ m: number | null }>())?.m ?? 0;
   const rnd = seeded(`pool:${kind}:${item.id}`), ids = new Set<number>();
   for (let i = 0; top > 0 && i < 40; i++) ids.add(1 + Math.floor(rnd() * top));
   const pool = ids.size ? (await env.DB.prepare(`SELECT english FROM glossary WHERE id IN (${[...ids].map((_, i) => `?${i + 1}`).join(",")}) AND hidden = 0`).bind(...ids).all<{ english: string }>()).results.map((r) => r.english.trim()).filter((e) => e && e.length <= 60).map((e) => cap1(hideContacts(e))) : [];
-  return buildQuiz(known, pool, `quiz:${kind}:${item.id}`);
+  return buildQuiz(known, [...pool, ...extra], `quiz:${kind}:${item.id}`);
 }
 function renderQuiz(qs: Question[]): string {
   if (!qs.length) return "";

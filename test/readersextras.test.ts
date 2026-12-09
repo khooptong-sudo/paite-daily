@@ -64,9 +64,31 @@ describe("word quiz", () => {
   });
   it("no quiz under 3 usable words", async () => {
     await words(...FIVE.slice(0, 2));
-    await writing();
+    await writing("Lungdam innkuan khuasa neihsun.");
     expect(await page("writing", 1)).not.toContain("Check the words");
     expect(buildQuiz([{ paite: "a", en: "b" }], [], "s")).toEqual([]);
+  });
+});
+
+describe("word quiz dictionary fallback", () => {
+  const qWords = (h: string) => [...h.matchAll(/<b lang="pck">(\w+)<\/b>/g)].map((m) => m[1]);
+  it("tops up from the built-in dictionary when the glossary has under 3", async () => {
+    await words(["lungdam", "thank you"]);
+    const h = await page("writing", await writing("Lungdam khuaizu khosikpi."));
+    expect(qWords(h).sort()).toEqual(["khosikpi", "khuaizu", "lungdam"]);
+    expect(h).toContain(">Honey<");
+    expect(h).toContain(">Pneumonia<");
+  });
+  it("no quiz when both sources together have under 3", async () => {
+    await words(["lungdam", "thank you"]);
+    expect(await page("writing", await writing("Lungdam khuaizu zzqxwv."))).not.toContain("Check the words");
+  });
+  it("the glossary meaning wins over the dictionary", async () => {
+    await words(["lungdam", "thank you"], ["khuaizu", "nectar"]);
+    const h = await page("writing", await writing("Lungdam khuaizu khosikpi."));
+    expect(qWords(h)).toContain("khuaizu");
+    expect(h).toContain(">Nectar<");
+    expect(h).not.toContain(">Honey<");
   });
 });
 
