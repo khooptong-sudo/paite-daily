@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeEach } from "vitest";
+import { forgetPairsCache } from "../src/chat";
 import { forgetVerifiedCache } from "../src/dictionary";
 import { createApp } from "../src/index";
 import { resetVoices } from "../src/dictionaryextras";
@@ -17,7 +18,7 @@ import type { Deps } from "../src/types";
 
 // Storage is not isolated between tests in this pool version; wipe all tables (children first).
 beforeEach(async () => {
-  forgetVerifiedCache();
+  forgetVerifiedCache(); forgetPairsCache();
   // Per-worker caches would carry one test's words into the next.
   clearGapCache(); clearReadersCache(); clearRulesCache(); clearSpellingCache(); clearWordExtrasCache(); clearTodayCache(); forgetSalt(); resetVoices();
   await env.DB.batch(["nw_votes", "nw_proposals", "nw_things", "learner_attempts", "reader_levels", "reading_progress", "elder_answers", "elder_questions", "song_suggestions", "song_lines", "songs", "archive_deposits", "oral_deposits", "oral_segments", "oral_recordings", "consents", "writing_comment_reports", "writing_comments", "writing_log", "writing_read_seen", "writing_reads", "certificates", "campaign_highlights", "campaign_group_counts", "campaign_counts", "writings", "campaigns", "group_counts", "group_members", "groups", "learn_days", "learn_prefs", "writer_phones", "account_identities", "writer_attempts", "writer_links", "writer_sessions", "writer_passwords", "writers", "chat_corrections", "chat_replies", "reviewer_login_attempts", "reviewer_password_links", "reviewer_sessions", "reviewer_passwords", "grammar_checks","recordings", "word_recordings", "chat_wants", "say_voice", "say_requests", "job_locks", "word_submissions", "word_links", "reviewer_applications", "reviewers", "proverb_answers", "proverbs", "glossary", "locks", "skips", "reviewer_phones", "reviews", "exports", "job_runs", "seen", "answers", "sentences", "errors", "events", "visit_stats", "visit_salts"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));

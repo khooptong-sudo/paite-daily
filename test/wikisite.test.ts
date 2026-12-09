@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { forgetPairsCache } from "../src/chat";
 import { searchChunks } from "../src/kb";
 import { syncSiteSources } from "../src/kbsite";
 import { addSentences, call, fakeDeps, NOW, PHONE_A } from "./helpers";
@@ -72,6 +73,7 @@ describe("site data in the wiki", () => {
     await syncSiteSources(env, NOW);
     await env.DB.prepare("UPDATE glossary SET hidden = 1 WHERE paite = 'Wordone'").run();
     await env.DB.prepare("UPDATE reviews SET undone_at = datetime('now') WHERE sentence_id = (SELECT id FROM sentences WHERE english = 'How are you today?')").run();
+    forgetPairsCache(); // the pairs are cached for a few minutes
     expect(await syncSiteSources(env, NOW + 1000)).toEqual({ added: 0, changed: 0, removed: 2, total: 3 });
     expect(await searchChunks(env, ["Wordone"])).toEqual([]);
     expect(await searchChunks(env, ["greeting"])).toEqual([]);

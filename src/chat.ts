@@ -50,13 +50,24 @@ const PAIRS = `SELECT s.id, s.english, ${finalPaite("a")} AS paite,
 
 export type Pair = { id: number; english: string; paite: string; audio: number | null };
 
+// The pairs change a few times a day but are read by the */15 cron, /say, chat and the KB on every call
+// (~138k rows read each): keep them in the isolate for a few minutes (D1 bills rows read; 9 Dec 2026).
+const PAIRS_TTL = 5 * 60_000;
+let pairsCache: { at: number; db: unknown; pairs: Pair[] } | null = null;
+/** Forget the cached pairs (tests, after they change sentences). */
+export function forgetPairsCache(): void { pairsCache = null; }
+
 export async function verifiedPairs(env: Env): Promise<Pair[]> {
+  const now = Date.now();
+  if (pairsCache && pairsCache.db === env.DB && now - pairsCache.at < PAIRS_TTL) return pairsCache.pairs;
   const { results } = await env.DB.prepare(PAIRS).all<Pair>();
   // A rendering that repeats the English was never translated; two question marks
   // means two alternatives were accepted at once. Neither belongs in a demo.
-  return (results ?? [])
+  const pairs = (results ?? [])
     .filter((p) => key(p.paite) !== key(p.english) && !p.paite.includes("/") && (p.paite.match(/\?/g) ?? []).length <= 1)
     .map((p) => ({ id: p.id, english: cap(p.english), paite: cap(p.paite), audio: p.audio }));
+  pairsCache = { at: now, db: env.DB, pairs };
+  return pairs;
 }
 
 export async function buildScenes(env: Env): Promise<Scene[]> {

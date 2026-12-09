@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { env } from "cloudflare:test";
-import { buildScenes, matchChat, recordWant, wantedLines } from "../src/chat";
+import { buildScenes, forgetPairsCache, matchChat, recordWant, wantedLines } from "../src/chat";
 import { addSentences, call, PHONE_A } from "./helpers";
 
 /** A sentence with an accepted answer, sitting at status verified. */
@@ -58,6 +58,7 @@ describe("chat match", () => {
     await rec("pending", "a");
     expect((await matchChat(env, "where is the market"))?.audio).toBeUndefined();
     const accepted = (await rec("accepted", "b"))!.id;
+    forgetPairsCache(); // the pairs are cached for a few minutes
     expect((await matchChat(env, "where is the market"))?.audio).toBe(accepted);
   });
 
