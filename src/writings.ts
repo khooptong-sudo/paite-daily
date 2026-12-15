@@ -605,9 +605,10 @@ const card = (c: Card, byline = true) => `<article class="wcard"><h2><a href="/w
 <p class="wmeta">${esc(kindText(c.kind))}${byline ? ` · <a href="/writings/by/${esc(c.wslug)}">${esc(c.wname)}</a>` : ""} · ${dayOf(c.published_at)} · ${c.reads} ${c.reads === 1 ? "read" : "reads"}</p>
 <p class="wex">${esc(excerpt(c.body))}</p></article>`;
 /** GET /api/writings/latest: the newest published pieces and the Panlate writers, for the front page's
-    Laikung Pa'n band on wide screens. Titles and excerpts are plain text (markers stripped). */
+    Laikung Pa'n band on wide screens: the lead piece and up to five more listed under Panlate.
+    Titles and excerpts are plain text (markers stripped). */
 async function latest(env: Env): Promise<Response> {
-  const { results } = await env.DB.prepare(`${CARD_SQL} ORDER BY w.published_at DESC, w.id DESC LIMIT 4`).all<Card>();
+  const { results } = await env.DB.prepare(`${CARD_SQL} ORDER BY w.published_at DESC, w.id DESC LIMIT 6`).all<Card>();
   const writers = await writerRow(env, [...KINDS], ["piece", "pieces"]);
   const face = new Map(writers.map((p) => [p.slug, p.avatar]));
   const voices = await voiceRow(env);
