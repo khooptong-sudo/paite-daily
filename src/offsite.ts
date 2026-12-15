@@ -6,11 +6,14 @@ const KEEP_MS = 30 * 86400000;
 type OffsiteResult = { dumps: number; files: number; bytes: number; remaining: number; deleted: number };
 /**
  * Nightly copy of the D1 dumps and every R2 file to Backblaze B2, so losing Cloudflare does not lose the data.
- * Returns null (nothing happens) until all five B2 settings are set. Deleting in R2 never deletes in B2.
+ * Throws, naming the settings, if any of the five B2 settings is missing, so the run is logged as failed
+ * and alerts like any other failure instead of skipping without a trace. Deleting in R2 never deletes in B2.
  */
-export async function runOffsite(env: Env, now: number, fetcher: typeof fetch = fetch): Promise<OffsiteResult | null> {
+export async function runOffsite(env: Env, now: number, fetcher: typeof fetch = fetch): Promise<OffsiteResult> {
   const { B2_KEY_ID, B2_APP_KEY, B2_ENDPOINT, B2_BUCKET, B2_REGION } = env;
-  if (!B2_KEY_ID || !B2_APP_KEY || !B2_ENDPOINT || !B2_BUCKET || !B2_REGION) return null;
+  // Names only, never values: this text goes into job_runs, the /review banner and the alert email.
+  const missing = Object.entries({ B2_KEY_ID, B2_APP_KEY, B2_ENDPOINT, B2_BUCKET, B2_REGION }).filter(([, v]) => !v).map(([k]) => k);
+  if (!B2_KEY_ID || !B2_APP_KEY || !B2_ENDPOINT || !B2_BUCKET || !B2_REGION) throw new Error(`Offsite backup not configured: missing ${missing.join(", ")}`);
   const aws = new AwsClient({ accessKeyId: B2_KEY_ID, secretAccessKey: B2_APP_KEY, service: "s3", region: B2_REGION });
   const base = `${B2_ENDPOINT.replace(/\/$/, "")}/${B2_BUCKET}`;
   // R2 keys can hold spaces or non-ASCII letters: encode each part of the path, never the slashes or the query.
