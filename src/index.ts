@@ -3,7 +3,7 @@ import { zenodoLatest } from "./snapshot";
 import { aiProviderName } from "./ai";
 import { verifyReviewer } from "./login";
 import { checkD1Reads } from "./d1watch";
-import { logged, runNightly } from "./export";
+import { checkMissedBackups, logged, runNightly } from "./export";
 import { runOffsite } from "./offsite";
 import { runPrereview } from "./prereview";
 import { lockedRefill } from "./refill";
@@ -213,11 +213,19 @@ export function withSecurityHeaders(res: Response): Response {
   return out;
 }
 
+// Once a day, on the 05:00 UTC quarter-hour tick (10:30 IST), check that last night's backups
+// left a result. Runs first in the tick so a slow job later in the chain cannot crowd it out.
+function missedBackupCheck(env: Env, scheduledTime: number): Promise<void> {
+  const t = new Date(scheduledTime);
+  if (t.getUTCHours() !== 5 || t.getUTCMinutes() >= 15) return Promise.resolve();
+  return logged(env, "backup_watch", () => checkMissedBackups(env, scheduledTime));
+}
+
 export default {
   fetch: async (req: Request, env: Env, ctx: ExecutionContext) => withSecurityHeaders(await app(req, env, ctx)),
   scheduled: async (c: ScheduledController, env: Env, ctx: ExecutionContext) => {
     ctx.waitUntil(
-      c.cron === "*/15 * * * *" ? logged(env, "prereview", () => runPrereview(env, fetch)).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "say", () => runSay(env, Date.now()))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now()))).then(() => logged(env, "group_boards", () => refreshAllBoards(env, Date.now()))).then(() => logged(env, "events", () => refreshRunning(env, Date.now())))
+      c.cron === "*/15 * * * *" ? missedBackupCheck(env, c.scheduledTime).then(() => logged(env, "prereview", () => runPrereview(env, fetch))).then(() => logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))).then(() => logged(env, "wants", () => queueWanted(env, fetch))).then(() => logged(env, "say", () => runSay(env, Date.now()))).then(() => logged(env, "wiki_site", () => syncSiteSources(env, Date.now()))).then(() => logged(env, "wiki_vectors", () => syncVectors(env, Date.now()))).then(() => logged(env, "group_boards", () => refreshAllBoards(env, Date.now()))).then(() => logged(env, "events", () => refreshRunning(env, Date.now())))
       : c.cron === "0 2 * * *" ? logged(env, "refill", () => lockedRefill(env, fetch, Date.now()))
       : c.cron === "30 3 * * *" ? logged(env, "offsite", () => runOffsite(env, Date.now()))
       : runNightly(env, fetch).then(() => logged(env, "readers", () => refreshLevels(env, Date.now()))).then(() => logged(env, "d1_reads", () => checkD1Reads(env, fetch))));
