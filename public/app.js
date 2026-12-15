@@ -406,7 +406,7 @@
       const r = await api("/api/me");
       if (!r.ok) return;
       const me = await r.json();
-      $("badge").textContent = me.badge || ""; $("badge").hidden = !me.badge;      showCounts(me);
+      showCounts(me);
       // mypuan.js weaves the personal shawl from these counts.
       document.dispatchEvent(new CustomEvent("paite:me", { detail: me }));
     } catch {}
