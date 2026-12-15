@@ -21,10 +21,25 @@ export async function runOffsite(env: Env, now: number, fetcher: typeof fetch = 
     if (!res.ok) throw new Error(`B2 ${method} failed ${res.status}: ${(await res.text()).slice(0, 200)}`);
     return res;
   };
-  const put = async (path: string, o: R2ObjectBody) => {
-    const headers = { "content-type": o.httpMetadata?.contentType || "application/octet-stream", "x-amz-content-sha256": "UNSIGNED-PAYLOAD" };
-    await call("PUT", path, { headers, body: o.body.pipeThrough(new FixedLengthStream(o.size)) });
+  // A streamed upload that B2 refuses (wrong key, wrong bucket) can end as a bare "Network connection lost",
+  // and so can a dropped connection. Try once more from a fresh read of R2, then name the file in the error.
+  const put = async (path: string, bucket: R2Bucket, key: string, first: R2ObjectBody) => {
+    let o: R2ObjectBody | null = first;
+    for (let attempt = 1; ; attempt++) {
+      const headers = { "content-type": o.httpMetadata?.contentType || "application/octet-stream", "x-amz-content-sha256": "UNSIGNED-PAYLOAD" };
+      try {
+        await call("PUT", path, { headers, body: o.body.pipeThrough(new FixedLengthStream(o.size)) });
+        return;
+      } catch (e) {
+        if (/^Error: B2 /.test(String(e))) throw e; // B2 answered with an error status: retrying will not help
+        if (attempt >= 2) throw new Error(`B2 PUT ${path} (${o.size} bytes) failed twice: ${String(e)}`);
+        o = await bucket.get(key);
+        if (!o) return;
+      }
+    }
   };
+  // A small signed request first, so a wrong key, bucket or region shows B2's own answer, not a lost connection.
+  await call("GET", "?list-type=2&max-keys=1");
   const r: OffsiteResult = { dumps: 0, files: 0, bytes: 0, remaining: 0, deleted: 0 };
   const day = new Date(now).toISOString().slice(0, 10);
 
@@ -43,7 +58,7 @@ export async function runOffsite(env: Env, now: number, fetcher: typeof fetch = 
     const dest = `${dir}/${src.slice("backups/".length)}`;
     const head = await fetcher(await aws.sign(`${base}/${enc(dest)}`, { method: "HEAD" }));
     if (head.ok && Number(head.headers.get("content-length")) === o.size) { await o.body.cancel(); continue; }
-    await put(dest, o);
+    await put(dest, bucket, src, o);
     r.dumps++;
     r.bytes += o.size;
   }
@@ -58,7 +73,7 @@ export async function runOffsite(env: Env, now: number, fetcher: typeof fetch = 
         if (r.files >= MAX_OBJECTS || (r.bytes - bytesAtFiles + x.size > MAX_BYTES && r.files > 0)) { r.remaining++; continue; }
         const o = await bucket.get(x.key);
         if (!o) continue;
-        await put(`files/${name}/${x.key}`, o);
+        await put(`files/${name}/${x.key}`, bucket, x.key, o);
         await env.DB.prepare("INSERT INTO offsite_copies (bucket, key, etag, size, copied_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (bucket, key) DO UPDATE SET etag = ?3, size = ?4, copied_at = ?5")
           .bind(name, x.key, o.etag, o.size, now).run();
         r.files++;

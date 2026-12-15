@@ -91,6 +91,22 @@ describe("off-site backup", () => {
       expect(q.url.startsWith("https://s3.example.test/bk/")).toBe(true);
     }
   });
+  it("tries an upload again once when the connection drops, then names the file", async () => {
+    const b2 = fakeB2();
+    let drops = 1;
+    const flaky = (async (req: Request) => {
+      if (req.method === "PUT" && drops-- > 0) throw new Error("Network connection lost.");
+      return b2.fetcher(req);
+    }) as unknown as typeof fetch;
+    expect(await runOffsite(cfg(), NOW, flaky)).toMatchObject({ dumps: 2 });
+    const dead = (async (req: Request) => {
+      if (req.method === "PUT") throw new Error("Network connection lost.");
+      return fakeB2().fetcher(req);
+    }) as unknown as typeof fetch;
+    const err = await runOffsite(cfg(), NOW, dead).catch((e) => String(e));
+    expect(err).toContain("db/2026-12-07.json.gz");
+    expect(err).toContain("failed twice");
+  });
   it("throws on a 403 without leaking the secret, and logged records the failure", async () => {
     const b2 = fakeB2({}, 403);
     const err = await runOffsite(cfg(), NOW, b2.fetcher).catch((e) => String(e));

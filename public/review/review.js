@@ -299,7 +299,7 @@
       const b = document.createElement("div");
       b.setAttribute("role", "alert");
       b.className = "alert";
-      failing.forEach((f) => { const p = document.createElement("p"); p.textContent = `Background job failing: ${f.job} (last tried ${f.lastAt})`; b.append(p); });
+      failing.forEach((f) => { const p = document.createElement("p"); p.textContent = `Background job failing: ${f.job} (last tried ${f.lastAt})${f.detail ? `: ${f.detail}` : ""}`; b.append(p); });
       document.body.prepend(b);
     } catch {}
   }
