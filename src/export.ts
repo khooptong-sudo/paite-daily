@@ -324,6 +324,45 @@ https://paite.lamkalabs.com/review`,
   }
 }
 
+// Backup jobs that must leave a job_runs row every night. A cron that never fires, or a
+// nightly chain cut off before it reaches them, writes no row, so the failure alert above
+// never sees it. Offsite also writes no row when a B2 setting is missing.
+export const NIGHTLY_BACKUP_JOBS = ["backup", "wiki_backup", "offsite"] as const;
+
+// Run once a day, after the 03:00 and 03:30 UTC crons should have finished. For each backup
+// job with no row since 00:00 UTC today, writes a failed row (so the /review banner shows it)
+// and sends one email naming all of them. Repeats each day the job stays missing.
+export async function checkMissedBackups(env: Env, now: number): Promise<{ missing: string[] } | null> {
+  const since = new Date(now).toISOString().slice(0, 10) + " 00:00:00";
+  const { results } = await env.DB.prepare(
+    `SELECT DISTINCT job FROM job_runs WHERE created_at >= ?1 AND job IN (${NIGHTLY_BACKUP_JOBS.map((_, i) => `?${i + 2}`).join(",")})`,
+  ).bind(since, ...NIGHTLY_BACKUP_JOBS).all<{ job: string }>();
+  const ran = new Set(results.map((r) => r.job));
+  const missing = NIGHTLY_BACKUP_JOBS.filter((j) => !ran.has(j));
+  if (missing.length === 0) return null;
+  const detail = `did not run: no result since ${since} UTC`;
+  for (const job of missing) {
+    await env.DB.prepare("INSERT INTO job_runs (job, ok, detail) VALUES (?1, 0, ?2)").bind(job, detail).run();
+  }
+  try {
+    const to = (env.OWNER_EMAIL ?? "").split(",").map((o) => o.trim()).filter(Boolean);
+    if (env.ALERT_EMAIL && to.length > 0) {
+      await env.ALERT_EMAIL.send({
+        from: "alerts@alerts.lamkalabs.com",
+        to,
+        subject: `Paite Daily: ${missing.join(", ")} did not run`,
+        text: `No result was recorded today (since ${since} UTC) for: ${missing.join(", ")}.
+The nightly cron may not have fired, may have stopped before reaching the backup, or (offsite) a B2 setting may be missing.
+
+https://paite.lamkalabs.com/review`,
+      });
+    }
+  } catch (e) {
+    console.error("missed backup email", e);
+  }
+  return { missing };
+}
+
 export async function runNightly(env: Env, fetcher: typeof fetch, now = Date.now()): Promise<void> {
   await logged(env, "export", () => exportVerified(env, fetcher));
   await logged(env, "audio", () => exportRecordings(env, fetcher));
