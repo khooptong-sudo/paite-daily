@@ -5,7 +5,7 @@ export interface Env {
   TURNSTILE_SECRET: string;
   SESSION_SECRET: string;
   GITHUB_TOKEN: string;
-  /** Backblaze B2 off-site copies; the job does nothing until all five are set. */
+  /** Backblaze B2 off-site copies; the nightly job fails (and alerts) if any of the five is missing. */
   B2_KEY_ID?: string;
   B2_APP_KEY?: string;
   B2_ENDPOINT?: string;

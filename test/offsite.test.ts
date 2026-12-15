@@ -37,12 +37,23 @@ beforeEach(async () => {
 });
 
 describe("off-site backup", () => {
-  it("does nothing without config", async () => {
+  it("fails loudly, naming the missing settings, without calling B2", async () => {
     const b2 = fakeB2();
     // A machine with B2 settings in .dev.vars must not count as configured here.
-    expect(await runOffsite({ ...env, B2_KEY_ID: "", B2_APP_KEY: "", B2_ENDPOINT: "", B2_BUCKET: "", B2_REGION: "" } as typeof env, NOW, b2.fetcher)).toBeNull();
-    expect(await runOffsite({ ...cfg(), B2_BUCKET: "" } as typeof env, NOW, b2.fetcher)).toBeNull();
+    await expect(runOffsite({ ...env, B2_KEY_ID: "", B2_APP_KEY: "", B2_ENDPOINT: "", B2_BUCKET: "", B2_REGION: "" } as typeof env, NOW, b2.fetcher))
+      .rejects.toThrow("missing B2_KEY_ID, B2_APP_KEY, B2_ENDPOINT, B2_BUCKET, B2_REGION");
+    await expect(runOffsite({ ...cfg(), B2_BUCKET: "" } as typeof env, NOW, b2.fetcher)).rejects.toThrow(/missing B2_BUCKET$/);
+    await expect(runOffsite({ ...cfg(), B2_APP_KEY: undefined } as unknown as typeof env, NOW, b2.fetcher)).rejects.toThrow(/missing B2_APP_KEY$/);
     expect(b2.seen).toHaveLength(0);
+  });
+  it("a missing setting is logged as a failed run, never with a secret value", async () => {
+    await env.DB.prepare("DELETE FROM job_runs WHERE job = 'offsite'").run();
+    const b2 = fakeB2();
+    await logged(env, "offsite", () => runOffsite({ ...cfg(), B2_ENDPOINT: "" } as typeof env, NOW, b2.fetcher));
+    const row = await env.DB.prepare("SELECT ok, detail FROM job_runs WHERE job = 'offsite' ORDER BY id DESC").first<{ ok: number; detail: string }>();
+    expect(row?.ok).toBe(0);
+    expect(row?.detail).toContain("missing B2_ENDPOINT");
+    expect(row?.detail).not.toContain("SECRETAPPKEY456");
   });
   it("copies dumps and files once, again only when the etag changes", async () => {
     await env.AUDIO.put("clip.mp3", "audio-bytes");
