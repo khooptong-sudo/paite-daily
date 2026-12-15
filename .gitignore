@@ -3,4 +3,5 @@ node_modules/
 seed.sql
 .dev.vars
 .recall/
+.anchor/
 collections-dry-run/
