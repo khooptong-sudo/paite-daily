@@ -29,6 +29,7 @@ import { handleSay, renderSay, runSay } from "./say";
 import { handleElder } from "./elder";
 import { handleAttempts } from "./attempts";
 import { handleNewWords } from "./newwords";
+import { handleLaigelhdan, stylePaths } from "./laigelhdan";
 // Shelved 8 Dec 2026 (owner): /interview (src/interview.ts, plans/049) is unpublished until the owner's new plan.
 import { handleReaders, handleReadProgress, refreshLevels } from "./readers";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
@@ -58,12 +59,12 @@ import { dictionaryAll, dictionaryApi } from "./dictionary";
 import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypage";
 
 /** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
-async function sitemap(env: Env): Promise<Response> {
+async function sitemap(env: Env, now: number): Promise<Response> {
   const base = "https://paite.lamkalabs.com";
-  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/new-words", "/groups", "/groups/schools", "/groups/clans", "/events", "/teach", "/elder", "/la", "/contributors"];
+  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/new-words", "/laigelhdan", "/groups", "/groups/schools", "/groups/clans", "/events", "/teach", "/elder", "/la", "/contributors"];
   const wiki = env.WIKI_PUBLIC === "1" ? [...(await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE status = 'published'").all<{ slug: string }>()).results.map((a) => `/wiki/${a.slug}`), ...(await publicEntityPaths(env))] : [];
   const oral = (await env.DB.prepare("SELECT id FROM oral_recordings WHERE status = 'accepted' AND consent_choice != 'archive' ORDER BY id").all<{ id: number }>()).results.map((r) => `/oral/${r.id}`);
-  const urls = [...pages, ...(await publishedYears(env)).map((y) => `/state-of-paite/${y}`), ...(await publishedSongPaths(env)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
+  const urls = [...pages, ...(await publishedYears(env)).map((y) => `/state-of-paite/${y}`), ...(await publishedSongPaths(env)), ...(await stylePaths(env, now)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${base}${u.replace(/&/g, "&amp;")}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
 }
@@ -78,6 +79,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/elder" || pathname.startsWith("/elder/") || pathname.startsWith("/api/elder/") || pathname.startsWith("/audio/elder/")) { const r = await handleElder(req, env, deps); if (r) return r; }
       if (pathname === "/try" || pathname.startsWith("/api/try")) { const r = await handleAttempts(req, env, deps); if (r) return r; }
       if (pathname === "/new-words" || pathname.startsWith("/api/new-words") || pathname.startsWith("/img/nw/")) { const r = await handleNewWords(req, env, deps); if (r) return r; }
+      if (pathname === "/laigelhdan" || pathname === "/laigelhdan.json" || pathname.startsWith("/laigelhdan/")) { const r = await handleLaigelhdan(req, env, deps); if (r) return r; }
       if (pathname.startsWith("/api/say")) { const r = await handleSay(req, env, deps); if (r) return r; }
       if (pathname === "/say" && req.method === "GET") return new Response(renderSay(env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if ((pathname === "/read" || pathname.startsWith("/read/")) && req.method === "GET") { const page = await handleReaders(env, new URL(req.url), deps.now()); if (page) return page; }
@@ -89,7 +91,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env, deps.now(), ctx);
       if ((pathname === "/dictionary" || pathname === "/dictionary/") && req.method === "GET") return await dictionaryHome(req, env, deps.now(), ctx);
       if (pathname.startsWith("/dictionary/") && req.method === "GET" && pathname.length < 400) return await dictionaryWord(req, env, pathname.slice("/dictionary/".length), deps.now(), ctx);
-      if (pathname === "/sitemap.xml") return await sitemap(env);
+      if (pathname === "/sitemap.xml") return await sitemap(env, deps.now());
       if (pathname === "/glossary") { const xs = await getGlossary(env); return new Response(renderGlossary(xs, await getWordExtras(env, xs, deps.now()), Number(new URL(req.url).searchParams.get("w")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); }
       if (pathname === "/proverbs") return new Response(renderProverbs(await getProverbs(env), env.TURNSTILE_SITE_KEY, Number(new URL(req.url).searchParams.get("s")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (pathname === "/proverbs.json") return new Response(proverbsJson(await getProverbs(env)), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });

@@ -47,6 +47,7 @@ import { handleOralReview } from "./oral";
 import { handleElderReview } from "./elder";
 import { handleAttemptsReview } from "./attempts";
 import { handleNewWordsReview } from "./newwords";
+import { handleStyleReview } from "./laigelhdan";
 import { handleWordRecordingReview } from "./wordrecordings";
 import { checkGrammar } from "./grammar";
 import { checkSpelling } from "./spelling";
@@ -122,6 +123,8 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   if (attempts) return attempts;
   const newWords = await handleNewWordsReview(req, pathname, b, env, email, me);
   if (newWords) return newWords;
+  const style = await handleStyleReview(req, pathname, b, env, email, me);
+  if (style) return style;
 
   const certs = await handleCertificatesReview(pathname, req.method, b, env, email, deps.now());
   if (certs) return certs;

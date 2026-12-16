@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paite Review: Laigelhdan</title>
+<meta name="theme-color" content="#f5f1e8">
+<link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/review/pages.css?v=240">
+<link rel="stylesheet" href="/review/nav.css?v=240">
+<style>
+  .oh { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: rgba(0,0,0,.035); }
+  .oh p { margin: 0; }
+  .meta { color: var(--muted); font-size: .85rem; }
+  .oh label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+  .oh input, .oh textarea, .oh select { width: 100%; }
+  .row3 { display: flex; gap: 8px; flex-wrap: wrap; }
+  .oh button, #new { min-height: 48px; }
+  .chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: .8rem; margin-right: 6px; }
+  .ex { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body class="blue">
+<main>
+<script src="/review/nav.js?v=240"></script>
+  <header><h1>Laigelhdan</h1></header>
+  <p class="meta" id="help">The site's agreed writing rules. Enter each lesson exactly as the author wrote it. A rule shows publicly only when it is approved and the author's consent is marked as given with a note of how it was given.</p>
+  <button type="button" id="new" class="primary">New rule</button>
+  <div id="edit" hidden></div>
+  <div id="list" style="display:grid;gap:12px"></div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</main>
+<script type="module" src="/review/style.js?v=240"></script>
+<script src="/back.js"></script>
+</body>
+</html>

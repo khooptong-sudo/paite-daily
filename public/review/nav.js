@@ -13,6 +13,7 @@
     ["/review/elder", "Ask an Elder"],
     ["/review/attempts", "Learner attempts"],
     ["/review/new-words", "New words"],
+    ["/review/style", "Laigelhdan"],
     ["/review/wiki", "Paite Wiki"],
     ["/review/writings", "Laikung Pa'n"],
     ["/review/songs", "Songs"],

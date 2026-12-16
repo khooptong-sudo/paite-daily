@@ -21,7 +21,7 @@ const PAGES = [
   "/", "/api/daily", "/api/word-of-day", "/api/dictionary?q=tui", "/api/dictionary?q=water", "/dictionary", "/dictionary?q=tui",
   "/dictionary/tui", "/dictionary/wordone", "/api/say?q=good%20morning", "/api/chat/scenes", "/proverbs", "/proverbs.json", "/glossary",
   "/same-opposite.json", "/listen", "/contributors", "/rules.json", "/places", "/learn", "/api/learn/today", "/groups", "/groups?kind=school", "/groups/schools", "/groups/clans", "/groups/clans?period=month", "/groups/77", "/api/new-words", "/img/nw/5", "/new-words",
-  "/read", "/elder", "/teach", "/events", "/la", "/books", "/writings", "/state-of-paite", "/sitemap.xml", "/words.tsv", "/wiki", "/wiki/places",
+  "/laigelhdan", "/laigelhdan/plan-rule", "/laigelhdan.json", "/read", "/elder", "/teach", "/events", "/la", "/books", "/writings", "/state-of-paite", "/sitemap.xml", "/words.tsv", "/wiki", "/wiki/places",
 ];
 
 type Ran = { sql: string; args: unknown[] };
@@ -94,6 +94,8 @@ async function seed() {
     env.DB.prepare("INSERT INTO groups (id, name, code, leader_id, created_at, public, blurb, kind) VALUES (77, 'Plan School', 'ABCDEFGH', ?1, 1, 1, 'A line', 'school')").bind(lead.id),
     env.DB.prepare("INSERT INTO group_members (group_id, writer_id, joined_at) VALUES (77, ?1, 1)").bind(lead.id),
     env.DB.prepare("INSERT INTO group_counts (group_id, sentences_all, month, updated_at) VALUES (77, 3, '2027-01', ?1)").bind(NOW),
+    env.DB.prepare("INSERT OR IGNORE INTO style_rules (id, slug, title, body, author, consent, status, created_by, created_at, updated_at) VALUES (1, 'plan-rule', 'Plan rule', 'Body', 'Author', 'given', 'approved', 'rev@example.org', 1, 1)"),
+    env.DB.prepare("INSERT OR IGNORE INTO style_examples (id, rule_id, \"right\", wrong, note, ord) VALUES (1, 1, 'a', 'b', 'c', 0)"),
     env.DB.prepare("INSERT INTO nw_things (id, english, status, writer_id, created_at) VALUES (900, 'Plan thing', 'open', ?1, 1)").bind(lead.id),
     env.DB.prepare("INSERT INTO nw_comments (thing_id, writer_id, body, status, created_at) VALUES (900, ?1, 'A comment', 'open', 1)").bind(lead.id),
     env.DB.prepare("INSERT INTO nw_pictures (id, thing_id, writer_id, r2_key, mime, bytes, rights, status, created_at) VALUES (5, 900, ?1, 'nw/900/x', 'image/png', 1, 1, 'open', 1)").bind(lead.id),
