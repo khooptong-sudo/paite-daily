@@ -341,8 +341,11 @@ export async function checkMissedBackups(env: Env, now: number): Promise<{ missi
   const missing = NIGHTLY_BACKUP_JOBS.filter((j) => !ran.has(j));
   if (missing.length === 0) return null;
   const detail = `did not run: no result since ${since} UTC`;
+  // Stamp the row with the run's own clock (not the database's), so a check for a given day only
+  // ever sees rows from that day's runs.
+  const at = new Date(now).toISOString().slice(0, 19).replace("T", " ");
   for (const job of missing) {
-    await env.DB.prepare("INSERT INTO job_runs (job, ok, detail) VALUES (?1, 0, ?2)").bind(job, detail).run();
+    await env.DB.prepare("INSERT INTO job_runs (job, ok, detail, created_at) VALUES (?1, 0, ?2, ?3)").bind(job, detail, at).run();
   }
   try {
     const to = (env.OWNER_EMAIL ?? "").split(",").map((o) => o.trim()).filter(Boolean);
