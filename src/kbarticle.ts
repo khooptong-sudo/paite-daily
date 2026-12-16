@@ -4,6 +4,7 @@ import { CC_BY, recordConsent, withdrawConsent } from "./consent";
 import { verifiedPairs } from "./chat";
 import { esc } from "./contributors";
 import { FOOTER } from "./footer";
+import { LAMKA, ldScript } from "./jsonld";
 import { getGlossary } from "./glossary";
 import { bump, buildLexicon, expandTerms, fold, normSpan, paiteSlip, words, type Cited, type Lexicon } from "./kbask";
 import { hybridSearch } from "./kbvec";
@@ -432,7 +433,8 @@ ${citeBox(art, rev.id, rev.publishedAt, now, signers.filter((x) => x.role === "a
 ${await versionsBox(env, art.id, currentId)}
 </main>`;
   const page = shell(`${art.title} · Paite Wiki`, `${art.title}: an article from the Paite Wiki.`, `${SITE}/wiki/${art.slug}`, body);
-  return old ? page.replace("</head>", '<meta name="robots" content="noindex">\n</head>') : page;
+  const ld = ldScript({ "@context": "https://schema.org", "@type": "Article", headline: art.title, url: `${SITE}/wiki/${art.slug}`, publisher: LAMKA, dateModified: new Date(rev.publishedAt).toISOString(), license: "https://creativecommons.org/licenses/by/4.0/" });
+  return old ? page.replace("</head>", '<meta name="robots" content="noindex">\n</head>') : page.replace("</head>", `${ld}\n</head>`);
 }
 
 export async function renderArticlePage(env: Env, slug: string, now = Date.now()): Promise<string | null> {

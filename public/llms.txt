@@ -1,0 +1,31 @@
+# Paite Daily
+
+> A free, volunteer-checked Paite–English corpus of everyday Paite, built by Lamka Labs.
+
+Paite Daily is a free corpus of Paite: a growing collection of everyday sentences in Paite and English. People who speak Paite send in the translations, and each one is checked by a second speaker before it goes on the site. No computer writes the Paite here. Paite is a Tibeto-Burman language of the Zo peoples, spoken mainly in Manipur and Mizoram, India (ISO 639-3: pck).
+
+## Main sections
+
+- [Dictionary](https://paite.lamkalabs.com/dictionary): look up a word or phrase in Paite or English
+- [Proverbs and idioms](https://paite.lamkalabs.com/proverbs): Pau Upa, with what each one means
+- [Paite Wiki](https://paite.lamkalabs.com/wiki): articles written and checked by Paite speakers
+- [Books](https://paite.lamkalabs.com/books): Paite books
+- [Learn](https://paite.lamkalabs.com/learn): daily Paite practice
+- [Say it](https://paite.lamkalabs.com/say): ask how to say something in Paite
+- [Read](https://paite.lamkalabs.com/read): Paite texts to read
+- [Songs](https://paite.lamkalabs.com/la): song translations
+- [Laigelhdan](https://paite.lamkalabs.com/laigelhdan): the agreed rules for writing Paite
+- [Spelling rules](https://paite.lamkalabs.com/rules): spelling corrections made by reviewers
+- [Word list](https://paite.lamkalabs.com/glossary): the community word list
+- [About](https://paite.lamkalabs.com/about): what the site is, who runs it, and the licences
+
+## Data
+
+Sentences are CC0 1.0 or CC BY 4.0 as each one's licence field says; see the licence notes on the About page.
+
+- [Open datasets on GitHub](https://github.com/khooptong-sudo/paite-open-language-data): checked sentences, recordings, word list and corrections
+- [Laigelhdan rules (JSON)](https://paite.lamkalabs.com/laigelhdan.json): CC BY 4.0
+- [Proverbs (JSON)](https://paite.lamkalabs.com/proverbs.json)
+- [Spelling rules (JSON)](https://paite.lamkalabs.com/rules.json)
+- [Word list (TSV)](https://paite.lamkalabs.com/words.tsv)
+- [Sitemap](https://paite.lamkalabs.com/sitemap.xml)

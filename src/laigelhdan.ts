@@ -1,6 +1,7 @@
 import { esc } from "./contributors";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
+import { ldScript } from "./jsonld";
 import type { Me } from "./own";
 import { cleanText, isId } from "./text";
 import { json, type Deps, type Env } from "./types";
@@ -103,11 +104,12 @@ function renderRule(r: StyleRule): string {
   const table = r.examples.length
     ? `<table class="lg-t"><thead><tr><th scope="col">Right</th>${wrong ? '<th scope="col">Not right</th>' : ""}<th scope="col">Note</th></tr></thead><tbody>${r.examples.map((e) => `<tr><td lang="pck">${esc(e.right)}</td>${wrong ? `<td lang="pck">${e.wrong ? `<s>${esc(e.wrong)}</s>` : ""}</td>` : ""}<td>${esc(e.note)}</td></tr>`).join("")}</tbody></table>` : "";
   const credit = ["By " + r.author, r.source, r.source_date && niceDate(r.source_date)].filter(Boolean).map(esc).join(" · ");
+  const ld = ldScript({ "@context": "https://schema.org", "@type": "LearningResource", name: r.title, inLanguage: "pck", author: { "@type": "Person", name: r.author }, license: "https://creativecommons.org/licenses/by/4.0/", url: `${SITE}/laigelhdan/${r.slug}` });
   return shell(`${r.title} · Laigelhdan · Paite Daily`, `/laigelhdan/${r.slug}`, r.summary_en ? firstSentence(r.summary_en) : "", `<header class="hero"><div class="hero-nav"><a class="back" href="/laigelhdan"><span aria-hidden="true">&larr;</span> Laigelhdan</a><a class="back" href="/rules">Spelling corrections made by reviewers <span aria-hidden="true">&rarr;</span></a></div><h1 lang="pck">${esc(r.title)}</h1>${r.title_en ? `<p>${esc(r.title_en)}</p>` : ""}</header>
 <main class="gl"><article class="lg"><div class="lg-body" lang="pck">${renderBody(r.body)}</div>${table}
 ${r.summary_en ? `<section><h2>In English</h2><div class="lg-body">${renderBody(r.summary_en)}</div></section>` : ""}
 <p class="lg-meta">${credit}<br>Shared under CC BY 4.0.</p></article>
-${FOOTER}</main>`);
+${FOOTER}</main>`).replace("</head>", `${ld}\n</head>`);
 }
 
 // ---------------------------------------------------------------------------------------------------- review

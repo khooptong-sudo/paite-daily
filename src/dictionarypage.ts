@@ -7,6 +7,7 @@ import { extrasFor, hasWord, type Clip, type Extras } from "./dictionaryextras";
 import { isHeadword } from "./wordrecordings";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
+import { DICT_SET, ldScript } from "./jsonld";
 import type { Env } from "./types";
 
 // /dictionary (search, with ?q= for a shareable, no-script result) and /dictionary/<word> (one word's page:
@@ -16,7 +17,7 @@ import type { Env } from "./types";
 const SITE = "https://paite.lamkalabs.com";
 const TOTAL = (data.entries as unknown[]).length;
 
-function shell(title: string, desc: string, canon: string, body: string, opts: { noindex?: boolean; sitekey?: string } = {}): string {
+function shell(title: string, desc: string, canon: string, body: string, opts: { noindex?: boolean; sitekey?: string; ld?: unknown } = {}): string {
   return `<!doctype html>
 <html lang="en"${opts.sitekey ? ` data-sitekey="${esc(opts.sitekey)}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -28,7 +29,7 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(canon)}">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
-<script>document.documentElement.className="js"</script>
+${opts.ld ? ldScript(opts.ld) + "\n" : ""}<script>document.documentElement.className="js"</script>
 <link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -77,9 +78,9 @@ function wordItem(w: Word): string {
   const body = senses.length === 1
     ? `<p class="dict-en">${esc(senses[0].text)}${senses[0].type ? `<span class="dict-type">${esc(senses[0].type)}</span>` : ""}</p>`
     : `<ol class="dict-senses">${senses.map((s) => `<li>${esc(s.text)}${s.type ? `<span class="dict-type">${esc(s.type)}</span>` : ""}</li>`).join("")}</ol>${w.senses.length > 4 ? `<p class="dict-more">${w.senses.length - 4} more meanings</p>` : ""}`;
-  return `<li class="dict-item"><a class="dict-word" href="/dictionary/${encodeURIComponent(w.slug)}"><p class="dict-paite">${esc(w.head)}<span class="dict-lang">${w.lang === "pck" ? "Paite" : "English"}</span>${w.from === "glossary" ? '<span class="dict-tag">community</span>' : ""}</p>${body}${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}</a></li>`;
+  return `<li class="dict-item"><a class="dict-word" href="/dictionary/${encodeURIComponent(w.slug)}"><p class="dict-paite"><span lang="${w.lang}">${esc(w.head)}</span><span class="dict-lang">${w.lang === "pck" ? "Paite" : "English"}</span>${w.from === "glossary" ? '<span class="dict-tag">community</span>' : ""}</p>${body}${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}</a></li>`;
 }
-const exItems = (xs: Example[]) => xs.map((s) => `<li class="dict-item dict-ex"><p class="dict-paite">${esc(s.paite)}</p><p class="dict-en">${esc(s.english)}</p></li>`).join("");
+const exItems = (xs: Example[]) => xs.map((s) => `<li class="dict-item dict-ex"><p class="dict-paite" lang="pck">${esc(s.paite)}</p><p class="dict-en">${esc(s.english)}</p></li>`).join("");
 
 /** GET /dictionary and /dictionary?q=… */
 export async function dictionaryHome(req: Request, env: Env, now: number, ctx?: ExecutionContext): Promise<Response> {
@@ -110,7 +111,7 @@ ${addForm(q, missing, looksEnglish(q), true)}
 <p class="dict-credit">Print it: <a href="/teach">teaching packs</a>.</p>
 <p class="dict-credit">Works offline after your first search.</p>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
-</main>`, { noindex: !!q, sitekey: env.TURNSTILE_SITE_KEY }));
+</main>`, { noindex: !!q, sitekey: env.TURNSTILE_SITE_KEY, ld: { "@context": "https://schema.org", ...DICT_SET, inLanguage: "pck" } }));
 }
 
 /** GET /dictionary/<word> */
@@ -151,10 +152,10 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
   const many = words.length > 1;
   // A word only the community list has: its meanings are the entry itself, right under the headword.
   const entries = words.length
-    ? words.map((w) => `${many ? `<h3 class="dict-sub">${w.lang === "pck" ? "Paite" : "English"}: ${esc(w.head)}</h3>` : ""}${senses(w)}`).join("")
+    ? words.map((w) => `${many ? `<h3 class="dict-sub">${w.lang === "pck" ? "Paite" : "English"}: <span lang="${w.lang}">${esc(w.head)}</span></h3>` : ""}${senses(w)}`).join("")
     : community.length ? `<ol class="dict-entry-senses">${community.map((w) => `<li><span>${esc(w.senses[0].text)}</span>${w.note ? `<small class="dict-note">${esc(w.note)}</small>` : ""}${w.by ? `<small class="dict-by">Added by ${esc(w.by)}</small>` : ""}</li>`).join("")}</ol><p class="dict-from">From the community word list</p>` : "";
   const parts: string[] = [];
-  if (community.length && words.length) parts.push(part(words.length ? "In the community word list" : "", `<ul class="dict-list">${community.map((w) => `<li class="dict-item"><p class="dict-paite">${esc(w.head)}</p><p class="dict-en">${esc(w.senses[0].text)}</p>${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}${w.by ? `<p class="dict-by">Added by ${esc(w.by)}</p>` : ""}</li>`).join("")}</ul>`));
+  if (community.length && words.length) parts.push(part(words.length ? "In the community word list" : "", `<ul class="dict-list">${community.map((w) => `<li class="dict-item"><p class="dict-paite" lang="pck">${esc(w.head)}</p><p class="dict-en">${esc(w.senses[0].text)}</p>${w.note ? `<p class="dict-note">${esc(w.note)}</p>` : ""}${w.by ? `<p class="dict-by">Added by ${esc(w.by)}</p>` : ""}</li>`).join("")}</ul>`));
   if (extra.clips.length) parts.push(hearIt(extra.clips, q));
   if (meaning.length) parts.push(part(`Words that mean “${esc(q)}”`, `<ul class="dict-list">${meaning.map(wordItem).join("")}</ul>`));
   if (sentences.length) parts.push(part("In community sentences", `<ul class="dict-list">${exItems(sentences)}</ul>`));
@@ -181,7 +182,10 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
 
   const first = words[0] ?? community[0] ?? meaning[0];
   const desc = first ? `${shown}: ${first.senses.map((s) => s.text).slice(0, 3).join("; ")}. Paite–English dictionary on Paite Daily.` : `${shown} in Paite and English.`;
-  return page(shell(`${shown} · Paite–English Dictionary · Paite Daily`, desc.slice(0, 300), `${SITE}/dictionary/${encodeURIComponent(slug)}`,
+  const url = `${SITE}/dictionary/${encodeURIComponent(slug)}`;
+  const gloss = (words[0] ?? community[0] ?? meaning[0])?.senses.map((s) => s.text).join("; ").slice(0, 300) ?? "";
+  const ld = { "@context": "https://schema.org", "@type": "DefinedTerm", name: shown, description: gloss, inLanguage: langOf, url, inDefinedTermSet: DICT_SET };
+  return page(shell(`${shown} · Paite–English Dictionary · Paite Daily`, desc.slice(0, 300), url,
     `<main class="dict-main">
 <nav class="dict-crumb"><a href="/dictionary">&larr; Dictionary</a></nav>
 <article class="card dict-word-card">
@@ -192,7 +196,7 @@ ${parts.join("\n")}
 </article>
 <section class="card dict-card"><h2 class="dict-again">Look up another word</h2>${searchForm("", false)}</section>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
-</main>`, { sitekey: env.TURNSTILE_SITE_KEY }));
+</main>`, { sitekey: env.TURNSTILE_SITE_KEY, ld }));
 }
 
 /** One part of the word card, under a thin rule, with a small heading (none when it is the word's own meaning). */
@@ -227,7 +231,7 @@ function sayBox(slug: string, word: string, has: boolean): string {
 /** Hear It Said: recordings of verified sentences that use the word, each with a play button (public/dict.js). */
 function hearIt(clips: Clip[], q: string): string {
   return `<section class="dict-part dict-hear"><h2>Hear it said</h2><ul class="dict-list">${clips.map((c) =>
-    `<li class="dict-item dict-clip"><button type="button" class="dict-play" data-audio="${c.id}" aria-label="Play: ${esc(c.paite)}">${PLAY}</button><div><p class="dict-paite">${marked(c.paite, q)}</p><p class="dict-en">${esc(c.english)}</p>${c.readBy ? `<p class="dict-note">Read by ${esc(c.readBy)}</p>` : ""}</div></li>`).join("")}</ul>
+    `<li class="dict-item dict-clip"><button type="button" class="dict-play" data-audio="${c.id}" aria-label="Play: ${esc(c.paite)}">${PLAY}</button><div><p class="dict-paite" lang="pck">${marked(c.paite, q)}</p><p class="dict-en">${esc(c.english)}</p>${c.readBy ? `<p class="dict-note">Read by ${esc(c.readBy)}</p>` : ""}</div></li>`).join("")}</ul>
 <p class="dict-morelink"><a href="/listen">More Paite read aloud &rarr;</a></p></section>`;
 }
 

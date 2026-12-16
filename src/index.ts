@@ -15,6 +15,7 @@ import { esc, getContributors, renderPage } from "./contributors";
 import { getGlossary, getWordExtras, renderGlossary } from "./glossary";
 import { getSameOpposite, renderSameOpposite, sameOppositeJson } from "./sameopposite";
 import { getProverbs, proverbsJson, renderProverbs } from "./proverbs";
+import { LAMKA, ldScript } from "./jsonld";
 import { getRules, renderRules, rulesJson } from "./rules";
 import { keyboardFile } from "./keyboard";
 import { wordOfDay } from "./wordofday";
@@ -58,6 +59,11 @@ import { handleSongsPublic, publishedSongPaths } from "./songs";
 import { dictionaryAll, dictionaryApi } from "./dictionary";
 import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypage";
 
+const HOME_LD = {
+  "@context": "https://schema.org", "@type": "WebSite", name: "Paite Daily", url: "https://paite.lamkalabs.com/", inLanguage: ["en", "pck"], publisher: LAMKA,
+  potentialAction: { "@type": "SearchAction", target: "https://paite.lamkalabs.com/dictionary?q={search_term_string}", "query-input": "required name=search_term_string" },
+};
+
 /** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
 async function sitemap(env: Env, now: number): Promise<Response> {
   const base = "https://paite.lamkalabs.com";
@@ -67,6 +73,25 @@ async function sitemap(env: Env, now: number): Promise<Response> {
   const urls = [...pages, ...(await publishedYears(env)).map((y) => `/state-of-paite/${y}`), ...(await publishedSongPaths(env)), ...(await stylePaths(env, now)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${base}${u.replace(/&/g, "&amp;")}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
+}
+
+/** A word page is the same for every visitor (nothing reads a cookie), so a good one is kept at the edge for an hour; D1 bills reads. */
+async function cachedWord(req: Request, env: Env, pathname: string, now: number, ctx?: ExecutionContext): Promise<Response> {
+  const url = new URL(req.url);
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  const run = () => dictionaryWord(req, env, pathname.slice("/dictionary/".length), now, ctx);
+  if (!cache || !ctx || url.search) return run(); // no ctx: a test or script call; nothing is kept
+  const key = new Request(url.origin + url.pathname);
+  const hit = await cache.match(key).catch(() => undefined);
+  if (hit) { const r = new Response(hit.body, hit); r.headers.set("cache-control", "public, max-age=600"); r.headers.set("x-edge-cache", "hit"); return r; }
+  const res = await run();
+  if (res.status === 200) {
+    const keep = new Response(res.clone().body, res);
+    keep.headers.set("cache-control", "public, max-age=3600");
+    const put = cache.put(key, keep).catch(() => {});
+    ctx.waitUntil(put);
+  }
+  return res;
 }
 
 export function createApp(deps: Deps) {
@@ -90,7 +115,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/dictionary/all" && req.method === "GET") return await dictionaryAll(env, deps.now());
       if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env, deps.now(), ctx);
       if ((pathname === "/dictionary" || pathname === "/dictionary/") && req.method === "GET") return await dictionaryHome(req, env, deps.now(), ctx);
-      if (pathname.startsWith("/dictionary/") && req.method === "GET" && pathname.length < 400) return await dictionaryWord(req, env, pathname.slice("/dictionary/".length), deps.now(), ctx);
+      if (pathname.startsWith("/dictionary/") && req.method === "GET" && pathname.length < 400) return await cachedWord(req, env, pathname, deps.now(), ctx);
       if (pathname === "/sitemap.xml") return await sitemap(env, deps.now());
       if (pathname === "/glossary") { const xs = await getGlossary(env); return new Response(renderGlossary(xs, await getWordExtras(env, xs, deps.now()), Number(new URL(req.url).searchParams.get("w")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); }
       if (pathname === "/proverbs") return new Response(renderProverbs(await getProverbs(env), env.TURNSTILE_SITE_KEY, Number(new URL(req.url).searchParams.get("s")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -174,7 +199,7 @@ export function createApp(deps: Deps) {
           const r = await env.DB.prepare("SELECT CASE WHEN direction = 'pai2en' THEN paite_prompt ELSE english END AS t FROM sentences WHERE id = ?1 AND status <> 'retired'").bind(Number(sid)).first<{ t: string | null }>().catch(() => null);
           if (r?.t) ask = { title: "Hiai Paite in bang chih ding? · How do you say this in Paite?", desc: `“${r.t}” · Answer it on Paite Daily.`, url: `https://paite.lamkalabs.com/?s=${Number(sid)}` };
         }
-        const rw = new HTMLRewriter().on("html", { element: (el) => { el.setAttribute("data-sitekey", env.TURNSTILE_SITE_KEY); } });
+        const rw = new HTMLRewriter().on("html", { element: (el) => { el.setAttribute("data-sitekey", env.TURNSTILE_SITE_KEY); } }).on("head", { element: (el) => { el.append(ldScript(HOME_LD), { html: true }); } });
         const live = await nowLine(env, deps.now());
         if (live) rw.on("#event-now", { element: (el) => { el.removeAttribute("hidden"); el.setInnerContent(live, { html: true }); } });
         if (ask) {

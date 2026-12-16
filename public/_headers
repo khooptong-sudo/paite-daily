@@ -37,3 +37,6 @@
 
 /vendor/pdfjs-6.5.438/*
   Cache-Control: public, max-age=31536000, immutable
+
+/llms.txt
+  Cache-Control: public, max-age=86400

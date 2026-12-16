@@ -6,6 +6,7 @@ import { cap, cleanText, isId } from "./text";
 import { json, type Contributor, type Env } from "./types";
 import { dtop } from "./dtop";
 import { hideContacts } from "./privacy";
+import { ldScript } from "./jsonld";
 
 export type Kind = "proverb" | "idiom";
 export type Direction = "pai2en" | "en2pai";
@@ -220,7 +221,7 @@ function item(p: Proverb): string {
     ? ' <small class="m" data-s="anotherVersion">Another version welcome</small>'
     : "";
   const other = second
-    ? `<small class="m">${esc(second)}</small>${more}`
+    ? `<small class="m" lang="${p.entered_from === "en2pai" ? "pck" : "en"}">${esc(second)}</small>${more}`
     : needsPaite
       ? '<small class="m" data-s="needsPaite">Needs a Paite version</small>'
       : needsEnglish
@@ -230,7 +231,7 @@ function item(p: Proverb): string {
   // Credit both sides of a reviewed entry: who contributed it, and who cleared it.
   const credit = [p.by ? `Added by ${esc(p.by)}` : "", p.reviewed_by ? `Reviewed by ${esc(p.reviewed_by)}` : ""].filter(Boolean).join(" · ");
   const creditLine = credit ? `<p class="n by">${credit}</p>` : "";
-  return `<li id="p-${p.id}" data-st="${collecting ? "open" : "live"}" data-dir="${p.entered_from}" data-q="${esc(q)}"><details open><summary><b class="w">${esc(first ?? "")}</b> ${other}${tag(p.kind)}</summary>${
+  return `<li id="p-${p.id}" data-st="${collecting ? "open" : "live"}" data-dir="${p.entered_from}" data-q="${esc(q)}"><details open><summary><b class="w" lang="${p.entered_from === "en2pai" ? "en" : "pck"}">${esc(first ?? "")}</b> ${other}${tag(p.kind)}</summary>${
     p.explainer ? `<p class="n">${esc(hideContacts(p.explainer))}</p>` : ""
   }${p.explainer_en ? `<p class="n en">${esc(hideContacts(p.explainer_en))}</p>` : ""}${count}${creditLine}${collecting ? form(p) : ""}</details></li>`;
 }
@@ -269,6 +270,7 @@ export function renderProverbs(xs: Proverb[], siteKey = "", sid = 0): string {
 <html lang="en" data-sitekey="${esc(siteKey)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Paite Proverbs &amp; Idioms</title>
 <meta name="theme-color" content="#f5f1e8">
+<meta name="description" content="Paite proverbs and idioms (Pau Upa) with English meanings, written and checked by Paite speakers.">
 <link rel="canonical" href="https://paite.lamkalabs.com/proverbs">
 <meta property="og:site_name" content="Paite Daily">
 <meta property="og:type" content="website">
@@ -290,6 +292,7 @@ export function renderProverbs(xs: Proverb[], siteKey = "", sid = 0): string {
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/icons/emblem-small.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+${ldScript({ "@context": "https://schema.org", "@type": "CollectionPage", name: "Paite Proverbs & Idioms", url: "https://paite.lamkalabs.com/proverbs", inLanguage: ["pck", "en"], description: "Paite proverbs and idioms (Pau Upa) with English meanings, written and checked by Paite speakers." })}
 <script>document.documentElement.className="js"</script>
 <link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
