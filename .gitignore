@@ -5,3 +5,6 @@ seed.sql
 .recall/
 .anchor/
 collections-dry-run/
+
+# WhatsApp exports and parser output: members' messages, never commit
+whatsapp/
