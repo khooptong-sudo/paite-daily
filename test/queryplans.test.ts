@@ -21,7 +21,7 @@ const PAGES = [
   "/", "/api/daily", "/api/word-of-day", "/api/dictionary?q=tui", "/api/dictionary?q=water", "/dictionary", "/dictionary?q=tui",
   "/dictionary/tui", "/dictionary/wordone", "/api/say?q=good%20morning", "/api/chat/scenes", "/proverbs", "/proverbs.json", "/glossary",
   "/same-opposite.json", "/listen", "/contributors", "/rules.json", "/places", "/learn", "/api/learn/today", "/groups", "/groups?kind=school", "/groups/schools", "/groups/clans", "/groups/clans?period=month", "/groups/77", "/api/new-words", "/img/nw/5", "/new-words",
-  "/laigelhdan", "/laigelhdan/plan-rule", "/laigelhdan.json", "/read", "/elder", "/teach", "/events", "/la", "/books", "/writings", "/state-of-paite", "/sitemap.xml", "/sitemap-pages.xml", "/sitemap-wiki.xml", "/sitemap-proverbs.xml", "/sitemap-dictionary.xml", "/proverbs/1", "/words.tsv", "/wiki", "/wiki/places",
+  "/laigelhdan", "/laigelhdan/plan-rule", "/laigelhdan/plan-rule/print", "/laigelhdan.json", "/read", "/elder", "/teach", "/events", "/la", "/books", "/writings", "/state-of-paite", "/sitemap.xml", "/sitemap-pages.xml", "/sitemap-wiki.xml", "/sitemap-proverbs.xml", "/sitemap-dictionary.xml", "/proverbs/1", "/words.tsv", "/wiki", "/wiki/places",
 ];
 
 type Ran = { sql: string; args: unknown[] };

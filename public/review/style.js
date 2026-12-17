@@ -79,7 +79,12 @@ async function load() {
     const c = el("section", "oh"), t = el("p", "", x.title); t.lang = "pck";
     const chips = el("p"); chips.append(el("span", "chip", x.status), el("span", "chip", "consent: " + x.consent));
     const b = el("button", "", "Open"); b.type = "button"; b.onclick = () => openForm(x);
-    c.append(t, chips, el("p", "meta", `${x.author}${x.source_date ? " · " + x.source_date : ""}`), b); list.append(c);
+    const ask = el("button", "", "Ask an Elder"); ask.type = "button";
+    ask.onclick = async () => {
+      const text = prompt("Question for the Elders (5 to 300 letters):", (x.notes || "").split("\n").find((l) => l.trim()) || "");
+      if (text && text.trim()) { const j = await send(`${API}/${x.id}/ask`, { text: text.trim() }); if (j) say("Question sent to the Elders."); }
+    };
+    c.append(t, chips, el("p", "meta", `${x.author}${x.source_date ? " · " + x.source_date : ""}`), b, ask); list.append(c);
   }
 }
 $("new").onclick = () => openForm(null);

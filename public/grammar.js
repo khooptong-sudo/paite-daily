@@ -66,7 +66,10 @@
         const j = await r.json();
         out.textContent = "";
         const unseen = j.words.filter((w) => !w.count);
-        if (!unseen.length) { out.append(make("span", "", "Every word is in verified Paite.")); return; }
+        // Laigelhdan: a spelling the agreed rules write another way (only when public rules exist).
+        const hints = () => { for (const h of j.hints || []) { const row = make("div", "spell-row"), a = make("a", "", h.rule.title); a.href = "/laigelhdan/" + h.rule.slug; row.append(make("span", "", "Laigelhdan: write "), make("b", "", h.right), make("span", "", " not " + h.wrong + ". "), a); out.append(row); } };
+        if (!unseen.length) { out.append(make("span", "", "Every word is in verified Paite.")); hints(); return; }
+        hints();
         out.append(make("span", "gram-label", "Not in verified Paite yet"));
         for (const w of unseen) {
           const row = make("div", "spell-row");

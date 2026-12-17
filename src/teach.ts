@@ -178,10 +178,10 @@ export function shuffled<T>(xs: T[], seed: string): T[] {
   return a.length > 1 && a.every((x, i) => x === xs[i]) ? [...a.slice(1), a[0]!] : a;
 }
 
-const foot = (title: string, credit = "") => `${credit ? `<p class="tp-credit">${credit}</p>` : ""}<footer class="tp-foot"><span>${esc(title)}</span><span>paite.lamkalabs.com/teach</span></footer>`;
-const head = (title: string, inst: string, by = "") => `<header class="tp-head"><p class="tp-mark">PAITE DAILY · TEACHING PACK</p><h2 class="tp-title">${esc(title)}</h2><hr class="tp-rule">${by ? `<p class="tp-by">${esc(by)}</p>` : ""}<p class="tp-inst">${esc(inst)}</p></header>`;
-const sub = (title: string, inst: string) => `<header class="tp-head tp-sub"><h3 class="tp-h3">${esc(title)}</h3><p class="tp-inst">${esc(inst)}</p></header>`;
-const sheet = (inner: string, title: string, credit = "", cls = "") => `<div class="tp-wrap"><section class="tp-sheet${cls ? ` ${cls}` : ""}" aria-label="${esc(title)}"><div class="tp-body">${inner}</div>${foot(title, credit)}</section></div>`;
+const foot = (title: string, credit = "", where = "paite.lamkalabs.com/teach") => `${credit ? `<p class="tp-credit">${credit}</p>` : ""}<footer class="tp-foot"><span>${esc(title)}</span><span>${where}</span></footer>`;
+export const head = (title: string, inst: string, by = "") => `<header class="tp-head"><p class="tp-mark">PAITE DAILY · TEACHING PACK</p><h2 class="tp-title">${esc(title)}</h2><hr class="tp-rule">${by ? `<p class="tp-by">${esc(by)}</p>` : ""}<p class="tp-inst">${esc(inst)}</p></header>`;
+export const sub = (title: string, inst: string) => `<header class="tp-head tp-sub"><h3 class="tp-h3">${esc(title)}</h3><p class="tp-inst">${esc(inst)}</p></header>`;
+export const sheet = (inner: string, title: string, credit = "", cls = "", where?: string) => `<div class="tp-wrap"><section class="tp-sheet${cls ? ` ${cls}` : ""}" aria-label="${esc(title)}"><div class="tp-body">${inner}</div>${foot(title, credit, where)}</section></div>`;
 const CREDIT_HTML = esc(CREDIT);
 type Built = { title: string; sheets: string[] };
 
@@ -260,7 +260,7 @@ function songPack(s: Song): Built {
 
 // ---------------------------------------------------------------------------------------------------- pages
 
-function shell(title: string, desc: string, path: string, h1: string, lead: string, back: [string, string], main: string): string {
+export function shell(title: string, desc: string, path: string, h1: string, lead: string, back: [string, string], main: string): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)} · Paite Daily</title>
@@ -297,9 +297,9 @@ ${FOOTER}
 }
 
 const SECTIONS: [keyof Index, string][] = [["words", "Word lists"], ["cards", "Flashcards"], ["sheets", "Worksheets"], ["phrases", "Phrase sheets"], ["readers", "Readers"], ["songs", "Songs"]];
-function indexPage(ix: Index): string {
+function indexPage(ix: Index, rules = false): string {
   const secs = SECTIONS.filter(([k]) => ix[k].length).map(([k, h]) => `<section class="tp-sec" aria-labelledby="tp-${k}"><h2 class="dy-l" id="tp-${k}">${h}</h2><ul class="tp-list">${ix[k].map((e) => `<li><a href="${esc(e.href)}"><b>${esc(e.title)}</b><small>${esc(e.n)}</small></a></li>`).join("")}</ul></section>`).join("");
-  const body = (secs || '<p class="empty">Packs will appear here as more words are checked.</p>') + '<p class="ln-read"><a href="/dictionary">Look up any word in the dictionary</a></p><p class="ln-read"><a href="/read">Read Paite: stories and poems by level</a></p>';
+  const body = (secs || '<p class="empty">Packs will appear here as more words are checked.</p>') + '<p class="ln-read"><a href="/dictionary">Look up any word in the dictionary</a></p><p class="ln-read"><a href="/read">Read Paite: stories and poems by level</a></p>' + (rules ? '<p class="ln-read"><a href="/laigelhdan">Laigelhdan: how Paite is written</a></p>' : '');
   return shell("Teaching packs", "Free printable pages for schools, Sunday schools and families. Every Paite word was checked by a Paite speaker.", "/teach", "Teaching packs",
     "Free printable pages for schools, Sunday schools and families. Every Paite word was checked by a Paite speaker.", ["/learn", "Learn"], body);
 }
@@ -342,10 +342,10 @@ const html = (s: string, status = 200, cache = "public, max-age=3600") => new Re
 const notFound = () => html(shell("Pack not found", "This teaching pack is not available.", "/teach", "Teaching packs", "This pack is not available. Pick one from the list.", ["/teach", "Teaching packs"], '<p class="ln-read"><a href="/teach">See all teaching packs</a></p>'), 404, "no-store");
 
 /** GET /teach and /teach/<words|cards|sheet|phrases|reader|song>/<id>. Null when not ours. */
-export async function handleTeach(req: Request, env: Env, now: number, ctx?: ExecutionContext): Promise<Response | null> {
+export async function handleTeach(req: Request, env: Env, now: number, ctx?: ExecutionContext, hasRules?: () => Promise<boolean>): Promise<Response | null> {
   const { pathname } = new URL(req.url);
   if (req.method !== "GET") return null;
-  if (pathname === "/teach" || pathname === "/teach/") return html(indexPage(await index(env, now)));
+  if (pathname === "/teach" || pathname === "/teach/") return html(indexPage(await index(env, now), hasRules ? await hasRules() : false));
   const m = new RegExp(`^/teach/(${KINDS})/([a-z0-9-]{1,60})$`).exec(pathname);
   if (!m) return notFound();
   const [, kind, id] = m as unknown as [string, string, string];

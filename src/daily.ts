@@ -6,6 +6,7 @@ import { hideContacts } from "./privacy";
 import { cap } from "./text";
 import { json, type Env } from "./types";
 import { istDay, wordOfDay } from "./wordofday";
+import { publicRules } from "./laigelhdan";
 
 const BASE = "https://paite.lamkalabs.com/daily";
 const dayNo = (now: number) => Math.floor((now + 5.5 * 3600_000) / 86_400_000);
@@ -36,7 +37,12 @@ export async function dailyApi(env: Env, now: number): Promise<Response> {
   const s = pick.length ? pick[n % pick.length] : null;
   const sentence = s ? { id: s.id, paite: s.paite, english: s.english, audio: s.audio ? `/audio/${s.audio}` : null, href: `${BASE}#sentence` } : null;
 
-  return json({ date: istDay(now), word: { ...word, href: `${BASE}#word` }, saying, sentence }, 200, "public, max-age=300");
+  // Laigelhdan: the rule of the day, from the cached public list. Absent while there are no public rules with a wrong/right pair.
+  const tips = (await publicRules(env, now)).filter((r) => r.examples.some((e) => e.wrong));
+  const t = tips.length ? tips[n % tips.length] : null;
+  const tip = t ? { title: t.title, title_en: t.title_en, slug: t.slug, examples: t.examples.filter((e) => e.wrong).slice(0, 2) } : null;
+
+  return json({ date: istDay(now), word: { ...word, href: `${BASE}#word` }, saying, sentence, ...(tip ? { tip } : {}) }, 200, "public, max-age=300");
 }
 
 export function renderDaily(): string {
@@ -83,6 +89,7 @@ ${dtop("")}
 ${card("word", "Word of the Day")}
 ${card("saying", "Pau Upa")}
 ${card("sentence", "Sentence of the Day")}
+${card("tip", "Laigelhdan")}
 <p class="empty" id="dy-empty" hidden>Today's cards could not load. Please try again.</p>
 <p class="dy-st" id="dy-st" role="status" aria-live="polite"></p>
 </div>

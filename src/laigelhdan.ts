@@ -34,6 +34,35 @@ export async function publicRules(env: Env, now: number): Promise<StyleRule[]> {
   return rules;
 }
 
+const norm = (s: string) => s.normalize("NFC").toLowerCase().replace(/’/g, "'");
+const whole = (text: string, term: string) => !!term && new RegExp(`(^|[^\\p{L}\\p{N}'])${norm(term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^\\p{L}\\p{N}'])`, "u").test(norm(text));
+
+/** The public rules whose examples contain the word (or phrase) as a whole word, either spelling. */
+export function rulesMentioning(rules: StyleRule[], word: string): StyleRule[] {
+  return rules.filter((r) => r.examples.some((e) => whole(e.right, word) || whole(e.wrong, word)));
+}
+
+/** The example pairs that have a "wrong" spelling, with the rule they belong to. */
+export function wrongToRight(rules: StyleRule[]): { wrong: string; right: string; slug: string; title: string }[] {
+  return rules.flatMap((r) => r.examples.filter((e) => e.wrong).map((e) => ({ wrong: e.wrong, right: e.right, slug: r.slug, title: r.title })));
+}
+
+/** Hints for a text: each "wrong" spelling it contains as a whole word or phrase, with the right one and the rule. */
+export function rulesMentioningWrong(rules: StyleRule[], text: string): { wrong: string; right: string; rule: { slug: string; title: string } }[] {
+  const seen = new Set<string>();
+  return wrongToRight(rules).filter((p) => whole(text, p.wrong) && !seen.has(norm(p.wrong) + "|" + p.slug) && seen.add(norm(p.wrong) + "|" + p.slug)).map((p) => ({ wrong: p.wrong, right: p.right, rule: { slug: p.slug, title: p.title } }));
+}
+
+/** The examples that have a not-right spelling: the pairs the quiz and the worksheet use. */
+export const pairsOf = (r: StyleRule): StyleExample[] => r.examples.filter((e) => e.wrong);
+/** Seeded, so a page always shows the same order: true when the not-right spelling is shown first. */
+export function wrongFirst(slug: string, i: number): boolean {
+  let h = 2166136261;
+  for (const c of `${slug}:${i}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h ^= h >>> 15; h = Math.imul(h, 2246822509); h ^= h >>> 13;
+  return (h & 1) === 1;
+}
+
 /** Page paths of the public rules, for the sitemap. */
 export async function stylePaths(env: Env, now: number): Promise<string[]> { return (await publicRules(env, now)).map((r) => `/laigelhdan/${r.slug}`); }
 
@@ -59,7 +88,8 @@ const niceDate = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
 const firstSentence = (s: string) => /^.*?[.!?](?=\s|$)/s.exec(s.trim())?.[0] ?? s.trim();
 
 const CSS = `.lg{display:grid;gap:18px}.lg-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}.lg-list li{display:grid;gap:2px;padding-top:14px;border-top:1px solid var(--line)}.lg-list li:first-child{border-top:0;padding-top:0}
-.lg-list a{font:400 1.3rem/1.3 var(--display);color:var(--fg)}.lg-list small,.lg-meta,.lg-sum{color:var(--muted)}.lg-body p{margin:0 0 .8em}.lg-t{width:100%;border-collapse:collapse}.lg-t th,.lg-t td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-top:1px solid var(--line)}.lg-t th{font-size:.8rem;color:var(--muted);font-weight:600;border-top:0}`;
+.lg-list a{font:400 1.3rem/1.3 var(--display);color:var(--fg)}.lg-list small,.lg-meta,.lg-sum{color:var(--muted)}.lg-body p{margin:0 0 .8em}.lg-t{width:100%;border-collapse:collapse}.lg-t th,.lg-t td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-top:1px solid var(--line)}.lg-t th{font-size:.8rem;color:var(--muted);font-weight:600;border-top:0}
+.lg-q{display:grid;gap:6px;margin-top:12px}.lg-opts{display:flex;gap:8px;flex-wrap:wrap}.lg-opts button{min-height:48px;padding:8px 18px;font:400 1.2rem var(--display);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:14px;cursor:pointer}.lg-opts button[aria-pressed=true]{border-color:var(--fg)}.lg-a{margin:0}.lg-a:empty{display:none}`;
 
 function shell(title: string, path: string, desc: string, inner: string, type = "website"): string {
   return `<!doctype html>
@@ -107,13 +137,16 @@ function renderRule(r: StyleRule): string {
   const wrong = r.examples.some((e) => e.wrong);
   const table = r.examples.length
     ? `<table class="lg-t"><thead><tr><th scope="col">Right</th>${wrong ? '<th scope="col">Not right</th>' : ""}<th scope="col">Note</th></tr></thead><tbody>${r.examples.map((e) => `<tr><td lang="pck">${esc(e.right)}</td>${wrong ? `<td lang="pck">${e.wrong ? `<s>${esc(e.wrong)}</s>` : ""}</td>` : ""}<td>${esc(e.note)}</td></tr>`).join("")}</tbody></table>` : "";
+  const pairs = pairsOf(r);
+  const quiz = pairs.length >= 2 ? `<section class="lg-quiz" hidden><h2>Check yourself</h2><p class="lg-meta">Tap the spelling that is right.</p>${pairs.map((e, i) => `<div class="lg-q" data-right="${esc(e.right)}" data-note="${esc(e.note)}"><div class="lg-opts">${(wrongFirst(r.slug, i) ? [e.wrong, e.right] : [e.right, e.wrong]).map((t) => `<button type="button" lang="pck">${esc(t)}</button>`).join("")}</div><p class="lg-a" role="status"></p></div>`).join("")}</section>` : "";
   const credit = ["By " + r.author, r.source, r.source_date && niceDate(r.source_date)].filter(Boolean).map(esc).join(" · ");
   const ld = ldScript({ "@context": "https://schema.org", "@type": "LearningResource", name: r.title, inLanguage: "pck", author: { "@type": "Person", name: r.author }, license: "https://creativecommons.org/licenses/by/4.0/", url: `${SITE}/laigelhdan/${r.slug}` });
   return shell(`${r.title} · Laigelhdan · Paite Daily`, `/laigelhdan/${r.slug}`, r.summary_en ? firstSentence(r.summary_en) : "", `<header class="hero"><div class="hero-nav"><a class="back" href="/laigelhdan"><span aria-hidden="true">&larr;</span> Laigelhdan</a><a class="back" href="/rules">Spelling corrections made by reviewers <span aria-hidden="true">&rarr;</span></a></div><h1 lang="pck">${esc(r.title)}</h1>${r.title_en ? `<p>${esc(r.title_en)}</p>` : ""}</header>
 <main class="gl"><article class="lg"><div class="lg-body" lang="pck">${renderBody(r.body)}</div>${table}
 ${r.summary_en ? `<section><h2>In English</h2><div class="lg-body">${renderBody(r.summary_en)}</div></section>` : ""}
-<p class="lg-meta">${credit}<br>Shared under CC BY 4.0.</p></article>
-${FOOTER}</main>`, "article").replace("</head>", `${ld}\n</head>`);
+${quiz}
+<p class="lg-meta">${credit}<br>Shared under CC BY 4.0. <a href="/laigelhdan/${esc(r.slug)}/print">Print this rule</a></p></article>
+${FOOTER}</main>${quiz ? '<script src="/laigelhdan.js?v=242"></script>' : ""}`, "article").replace("</head>", `${ld}\n</head>`);
 }
 
 // ---------------------------------------------------------------------------------------------------- review
@@ -191,12 +224,21 @@ export async function handleStyleReview(req: Request, pathname: string, b: Recor
     return json({ ok: true, id: row!.id, slug });
   }
 
-  const m = /^\/review\/api\/style\/(\d{1,10})(?:\/(approve|withdraw|restore))?$/.exec(pathname);
+  const m = /^\/review\/api\/style\/(\d{1,10})(?:\/(approve|withdraw|restore|ask))?$/.exec(pathname);
   if (!m || req.method !== "POST") return fail("not_found", 404);
   const id = Number(m[1]), act = m[2];
   const old = await env.DB.prepare("SELECT * FROM style_rules WHERE id = ?1").bind(id).first<Row>();
   if (!old) return fail("not_found", 404);
 
+  // Ask an Elder from an open question: the reviewer's own account asks, so the question enters already approved ('open').
+  if (act === "ask") {
+    const text = cleanText(b.text, 300);
+    if (!text || text.length < 5) return fail("bad_request", 400, "Write the question first (at least 5 letters).");
+    const w = await env.DB.prepare("SELECT id FROM writers WHERE email = ?1 AND deleted_at IS NULL").bind(lower).first<{ id: number }>();
+    if (!w) return fail("no_account", 400, "Sign in to the site once with this email, then try again.");
+    const q = await env.DB.prepare("INSERT INTO elder_questions (writer_id, text, status, review_note, reviewed_by, reviewed_at, created_at) VALUES (?1, ?2, 'open', 'From a Laigelhdan rule', ?3, ?4, ?4) RETURNING id").bind(w.id, text, lower, now).first<{ id: number }>();
+    return json({ ok: true, id: q!.id });
+  }
   if (act === "approve" || act === "restore") {
     if (old.status !== (act === "approve" ? "draft" : "withdrawn")) return fail("bad_status", 400, act === "approve" ? "Only a draft can be approved." : "Only a withdrawn rule can be restored.");
     if (!consentOk(old)) return NEED_CONSENT();

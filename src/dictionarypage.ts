@@ -5,6 +5,7 @@ import data from "./dictionary.json";
 import { applyEdits, loadEdits, matchEdits, sensesText, type Edit } from "./dictionaryedits";
 import { extrasFor, hasWord, type Clip, type Extras } from "./dictionaryextras";
 import { isHeadword } from "./wordrecordings";
+import { publicRules, rulesMentioning } from "./laigelhdan";
 import { dtop } from "./dtop";
 import { FOOTER } from "./footer";
 import { DICT_SET, ldScript } from "./jsonld";
@@ -44,14 +45,14 @@ ${opts.ld ? ldScript(opts.ld) + "\n" : ""}<script>document.documentElement.class
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
-<link rel="stylesheet" href="/dictionary.css?v=241">
+<link rel="stylesheet" href="/dictionary.css?v=242">
 </head>
 <body class="cp blue dictpage">
 ${dtop("dictionary")}
 ${body}
 <div id="turnstile"></div>
 ${FOOTER}
-<script src="/dict.js?v=241" defer></script>
+<script src="/dict.js?v=242" defer></script>
 </body></html>`;
 }
 const page = (s: string, status = 200) => new Response(s, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=600" : "no-store" } });
@@ -205,6 +206,10 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
   const headSaid = wr ? (wr.name ? `<p class="dict-said">Said by ${esc(wr.name)}</p>` : "") : hc ? `<p class="dict-said">in a sentence: ${esc(hc.paite)}</p>` : "";
   const sayIt = paiteWord ? sayBox(slug, shown, !!wr) : "";
 
+  // Laigelhdan: the public writing rules whose examples use this word (nothing when there are none).
+  const lg = langOf === "pck" ? rulesMentioning(await publicRules(env, now), shown) : [];
+  const writing = lg.length ? part("Writing rules", `<ul class="dict-list">${lg.map((r) => `<li><a href="/laigelhdan/${esc(r.slug)}" lang="pck">${esc(r.title)}</a></li>`).join("")}</ul>`) : "";
+
   const first = words[0] ?? community[0] ?? meaning[0];
   const desc = first ? `${shown}: ${first.senses.map((s) => s.text).slice(0, 3).join("; ")}. Paite–English dictionary on Paite Daily.` : `${shown} in Paite and English.`;
   const url = `${SITE}/dictionary/${encodeURIComponent(slug)}`;
@@ -216,7 +221,7 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
 <article class="card dict-word-card">
 <header class="dict-wh"><p class="dict-entry-lang">${label}</p><div class="dict-hw"><h1 lang="${langOf}">${esc(shown)}</h1>${headPlay}</div>${headSaid}${sayIt}</header>
 ${entries}
-${parts.join("\n")}
+${parts.join("\n")}${writing}
 <details class="dict-fixit"><summary>Suggest a correction</summary>${fix}</details>
 </article>
 <section class="card dict-card"><h2 class="dict-again">Look up another word</h2>${searchForm("", false)}</section>

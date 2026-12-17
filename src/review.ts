@@ -252,6 +252,7 @@ export async function handleReview(req: Request, env: Env, deps: Deps, ctx?: Exe
   }
   if (pathname === "/review/api/decide" && req.method === "POST") {
     if (!isId(b.sentenceId) || !["accept", "reject", "retire", "variant"].includes(b.decision as string) || !isIdList(b.answerIds) || (b.alsoCorrect !== undefined && !isIdList(b.alsoCorrect)) || (b.decision === "accept" && !isId(b.answerId))) return json({ error: "bad_request" }, 400);
+    if (b.style_rule_id !== undefined && b.style_rule_id !== null && (!isId(b.style_rule_id) || !(await env.DB.prepare("SELECT 1 AS ok FROM style_rules WHERE id = ?1 AND status = 'approved'").bind(b.style_rule_id).first()))) return json({ error: "bad_request", message: "Unknown writing rule." }, 400);
     if (!me.owner) {
       const own = await env.DB.prepare(`SELECT 1 AS ok FROM sentences s WHERE s.id = ?2${NOT_OWN_SENTENCE.replace(" AND NOT EXISTS", " AND EXISTS")}`)
         .bind(me.now, b.sentenceId, me.email, me.name, me.owner).first();

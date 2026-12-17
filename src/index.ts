@@ -31,7 +31,8 @@ import { handleSay, renderSay, runSay } from "./say";
 import { handleElder } from "./elder";
 import { handleAttempts } from "./attempts";
 import { handleNewWords } from "./newwords";
-import { handleLaigelhdan } from "./laigelhdan";
+import { handleLaigelhdan, publicRules } from "./laigelhdan";
+import { handleLaigelPrint } from "./laigelprint";
 // Shelved 8 Dec 2026 (owner): /interview (src/interview.ts, plans/049) is unpublished until the owner's new plan.
 import { handleReaders, handleReadProgress, refreshLevels } from "./readers";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
@@ -95,7 +96,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/elder" || pathname.startsWith("/elder/") || pathname.startsWith("/api/elder/") || pathname.startsWith("/audio/elder/")) { const r = await handleElder(req, env, deps); if (r) return r; }
       if (pathname === "/try" || pathname.startsWith("/api/try")) { const r = await handleAttempts(req, env, deps); if (r) return r; }
       if (pathname === "/new-words" || pathname.startsWith("/api/new-words") || pathname.startsWith("/img/nw/")) { const r = await handleNewWords(req, env, deps); if (r) return r; }
-      if (pathname === "/laigelhdan" || pathname === "/laigelhdan.json" || pathname.startsWith("/laigelhdan/")) { const r = await handleLaigelhdan(req, env, deps); if (r) return r; }
+      if (pathname === "/laigelhdan" || pathname === "/laigelhdan.json" || pathname.startsWith("/laigelhdan/")) { const r = (await handleLaigelPrint(req, env, deps)) ?? (await handleLaigelhdan(req, env, deps)); if (r) return r; }
       if (pathname.startsWith("/api/say")) { const r = await handleSay(req, env, deps); if (r) return r; }
       if (pathname === "/say" && req.method === "GET") return new Response(renderSay(env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if ((pathname === "/read" || pathname.startsWith("/read/")) && req.method === "GET") { const page = await handleReaders(env, new URL(req.url), deps.now()); if (page) return page; }
@@ -120,11 +121,11 @@ export function createApp(deps: Deps) {
       if (pathname === "/daily") return new Response(renderDaily(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/certificates" || pathname.startsWith("/certificates/") || pathname === "/verify" || pathname.startsWith("/verify/") || pathname.startsWith("/api/certificates/")) { const r = await handleCertificates(req, env, deps.now()); if (r) return r; }
       if (pathname === "/state-of-paite" || pathname.startsWith("/state-of-paite/")) { const r = await handleState(req, env, deps.now(), async (q) => { const e = await verifyAdmin(q, env, deps.now()); return !!e && isOwner(env, e); }); if (r) return r; }
-      if (pathname === "/teach" || pathname.startsWith("/teach/")) { const r = await handleTeach(req, env, deps.now(), ctx); if (r) return r; }
+      if (pathname === "/teach" || pathname.startsWith("/teach/")) { const r = await handleTeach(req, env, deps.now(), ctx, async () => (await publicRules(env, deps.now())).length > 0); if (r) return r; }
       if (pathname === "/events" || pathname.startsWith("/events/")) { const r = await handleEventsPage(req, env, deps.now()); if (r) return r; }
       if (pathname === "/groups" && req.method === "GET") return await renderWall(env, await nowLine(env, deps.now()), new URL(req.url).searchParams.get("kind") ?? "");
       if (pathname.startsWith("/groups/") && req.method === "GET") { const r = await renderGroupPage(env, new URL(req.url), deps.now()); if (r) return r; }
-      if (pathname === "/learn") return new Response(renderLearn(await nowLine(env, deps.now()), await latestPublishedYear(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
+      if (pathname === "/learn") return new Response(renderLearn(await nowLine(env, deps.now()), await latestPublishedYear(env), (await publicRules(env, deps.now())).length > 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if ((pathname === "/learn/group" || /^\/learn\/group\/\d{1,9}$/.test(pathname)) && req.method === "GET") return new Response(renderGroups(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/same-opposite") return new Response(renderSameOpposite(await getSameOpposite(env), env.TURNSTILE_SITE_KEY), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       if (pathname === "/same-opposite.json") return new Response(sameOppositeJson((await getSameOpposite(env)).pairs), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });

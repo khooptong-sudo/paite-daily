@@ -1,5 +1,6 @@
 import { finalPaite } from "./final";
 import { claimCheck } from "./grammar";
+import { publicRules, rulesMentioningWrong } from "./laigelhdan";
 import { json, type Env } from "./types";
 
 // Is this spelled right? Each Paite word is checked against the words people have
@@ -75,5 +76,7 @@ export async function checkSpelling(env: Env, b: Record<string, unknown>, now: n
     // Only the first MAX_UNSEEN unseen words get suggestions; the rest are marked notChecked.
     out.push(count ? { word: w, count } : ++checked <= MAX_UNSEEN ? { word: w, count: 0, suggestions: suggest(w, words) } : { word: w, count: 0, suggestions: [], notChecked: true });
   }
-  return json({ words: out, unseen: out.filter((w) => !w.count).length });
+  // Laigelhdan: spellings the public writing rules mark as not right. Absent when there are none.
+  const hints = rulesMentioningWrong(await publicRules(env, now), text);
+  return json({ words: out, unseen: out.filter((w) => !w.count).length, ...(hints.length ? { hints } : {}) });
 }

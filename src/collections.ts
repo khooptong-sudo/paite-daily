@@ -1,5 +1,6 @@
 import type { Env } from "./types";
 import { hideContacts } from "./privacy";
+import { forgetStyleCache, publicRules, type StyleRule } from "./laigelhdan";
 
 /**
  * The owner's other collections in the open dataset, next to the sentence pairs (src/export.ts):
@@ -7,6 +8,7 @@ import { hideContacts } from "./privacy";
  *   books/  books shared by their authors (their text lives in the book's own wiki source)
  *   proverbs/  reviewed proverbs and idioms (Paite, English, explainer)
  *   words/  reviewed same-meaning and opposite word pairs
+ *   style/  Laigelhdan writing rules the author agreed to share (approved, consent given)
  *   songs/  approved English lines of published songs whose rights holder agreed to the open dataset (open_data = 1)
  * Only sources with kb_sources.exportable = 1 (the rights holder agreed to the open dataset) and status
  * 'approved' ever leave. The original PDFs must never be downloadable, so no R2 key, PDF link or cover
@@ -32,7 +34,7 @@ export type LinkRow = { id: number; paite: string; other: string; kind: string }
 /** source id → the source id of the piece it translates (Laikung Pa'n writings.translation_of). */
 export type TranslationRow = { source_id: number; original_id: number };
 export type SongLineRow = { slug: string; title: string; part: string; n: number; paite: string; english: string; lyricist: string | null; composer: string | null; singer: string | null; source: string | null; translator: string | null };
-export type CollectionsData = { sources: SourceRow[]; chunks: ChunkRow[]; books: BookRow[]; proverbs?: ProverbRow[]; links?: LinkRow[]; translations?: TranslationRow[]; songs?: SongLineRow[] };
+export type CollectionsData = { sources: SourceRow[]; chunks: ChunkRow[]; books: BookRow[]; proverbs?: ProverbRow[]; links?: LinkRow[]; translations?: TranslationRow[]; songs?: SongLineRow[]; style?: StyleRule[] };
 export type CollectionFile = { path: string; content: string; items: number };
 
 const inList = (n: number) => Array.from({ length: n }, (_, j) => `?${j + 1}`).join(",");
@@ -69,7 +71,9 @@ export async function loadCollections(env: Env): Promise<CollectionsData> {
      FROM song_lines l JOIN songs s ON s.id = l.song_id LEFT JOIN writers w ON w.id = l.translator_id
      WHERE s.status = 'published' AND s.open_data = 1 AND l.status = 'approved' AND l.english IS NOT NULL ORDER BY s.id, l.n`,
   ).all<SongLineRow>();
-  return { sources, chunks, books, proverbs, links, translations, songs };
+  forgetStyleCache();
+  const style = await publicRules(env, Date.now());
+  return { sources, chunks, books, proverbs, links, translations, songs, style };
 }
 
 const absUrl = (u: string | null) => (!u ? null : u.startsWith("/") ? SITE + u : /^https?:\/\//.test(u) ? u : null);
@@ -152,6 +156,7 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
   })));
 
   const proverbs = proverbs_(data);
+  const style = (data.style ?? []).map((r) => ({ slug: r.slug, title: r.title, title_en: r.title_en, body: r.body, summary_en: r.summary_en, author: r.author, source: r.source, source_date: r.source_date, examples: r.examples, licence: LICENCE, credit: creditLine(r.title, r.author, r.source_date.slice(0, 4) || null) }));
   const links = links_(data);
   const songs = (data.songs ?? []).map((l) => ({ song: l.slug, title: l.title, part: l.part, n: l.n, paite: l.paite, english: l.english, lyricist: l.lyricist, composer: l.composer, singer: l.singer, source: l.source, translator: l.translator, licence: LICENCE }));
   return [
@@ -167,6 +172,8 @@ export function renderCollections(data: CollectionsData): CollectionFile[] {
     { path: "words/README.md", content: wordsReadme(links), items: links.length },
     { path: "songs/songs.jsonl", content: jsonl(songs), items: songs.length },
     { path: "songs/README.md", content: songsReadme(songs), items: songs.length },
+    { path: "style/rules.jsonl", content: jsonl(style), items: style.length },
+    { path: "style/README.md", content: styleReadme(style.length), items: style.length },
   ];
 }
 
@@ -194,6 +201,24 @@ Contributors on Paite Daily sent a Paite proverb with its meaning, or a Paite re
 ## File
 
 - \`proverbs.jsonl\`: one line per saying. Fields: \`id\`, \`kind\` (\`proverb\` or \`idiom\`), \`paite\`, \`english\`, \`explainer\` (the meaning, in Paite), \`explainer_en\` (the meaning, in English, when given), \`licence\`, \`credit\`.
+`;
+}
+
+function styleReadme(n: number): string {
+  return `# Laigelhdan: how Paite is written
+
+${n} writing rules, each with the author's lesson, an English summary and examples of the right and the not-right spelling.
+
+- **Source:** Paite Daily (${SITE}/laigelhdan).
+- **Licence:** CC BY 4.0 (\`${LICENCE}\`). Credit: the rule's author, then Paite Open Language Data via Paite Daily (paite.lamkalabs.com), CC BY 4.0
+
+## How it was gathered
+
+Each rule is a lesson written by a Paite writer, entered as the author wrote it. It is here only after the author agreed to share it and a reviewer approved it. A withdrawn rule drops out on the next nightly run.
+
+## File
+
+- \`rules.jsonl\`: one line per rule. Fields: \`slug\` (the rule's page is \`/laigelhdan/<slug>\`), \`title\`, \`title_en\`, \`body\` (the lesson, in Paite), \`summary_en\`, \`author\`, \`source\`, \`source_date\`, \`examples\` (a list of \`right\`, \`wrong\` and \`note\`), \`licence\`, \`credit\`.
 `;
 }
 

@@ -4,7 +4,7 @@
   const W = 1080, H = 1350, BAND = 92, PAD = BAND + 72, RPAD = 80, MAXW = W - PAD - RPAD;
   // Puandum colours, as in public/mypuan.js.
   const STRIPES = ["#d71920", "#000000", "#f6ff00", "#000000", "#00a651", "#000000"];
-  const LABELS = { word: "Word of the Day", saying: "Pau Upa", sentence: "Sentence of the Day", event: "Event" };
+  const LABELS = { word: "Word of the Day", saying: "Pau Upa", sentence: "Sentence of the Day", tip: "Laigelhdan", event: "Event" };
   const SITE = "https://paite.lamkalabs.com/daily";
   const fonts = () => {
     const css = getComputedStyle(document.documentElement);

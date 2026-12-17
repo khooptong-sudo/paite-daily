@@ -17,6 +17,8 @@ export type Decision = {
   answerIds: number[];
   answerId?: number;
   finalPaite?: string;
+  /** An approved Laigelhdan rule the correction follows (checked by the caller). */
+  style_rule_id?: number;
   register?: string;
   note?: string;
   alsoCorrect?: number[];
@@ -120,8 +122,8 @@ export async function decide(db: D1Database, email: string, now: number, d: Deci
     }
     lead = stmts.length;
     stmts.push(
-      db.prepare(`INSERT INTO reviews (sentence_id, reviewer_email, decision, accepted_answer_id, final_paite, register, note, answer_ids)
-        SELECT ?1, ?2, 'accept', ?4, ?5, ?6, ?7, ?8 WHERE ${G}`).bind(d.sentenceId, email, now, d.answerId, finalPaite, register ?? chosen.register, note, ids),
+      db.prepare(`INSERT INTO reviews (sentence_id, reviewer_email, decision, accepted_answer_id, final_paite, register, note, answer_ids, style_rule_id)
+        SELECT ?1, ?2, 'accept', ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${G}`).bind(d.sentenceId, email, now, d.answerId, finalPaite, register ?? chosen.register, note, ids, d.style_rule_id ?? null),
       db.prepare(`UPDATE answers SET status = 'also_correct' WHERE sentence_id = ?1 AND status = 'new' AND id IN (SELECT value FROM json_each(?4)) AND ${G}`)
         .bind(d.sentenceId, email, now, JSON.stringify(also)),
       db.prepare(`UPDATE answers SET status = 'accepted' WHERE id = ?4 AND status = 'new' AND ${G}`).bind(d.sentenceId, email, now, d.answerId),

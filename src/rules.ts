@@ -9,7 +9,7 @@ import { dtop } from "./dtop";
 // Nothing is stored twice: the rules are read back from the reviews themselves, so an
 // undone review drops out of the book on its own.
 
-export type Rule = { from: string; to: string; count: number; before: string; after: string };
+export type Rule = { from: string; to: string; count: number; before: string; after: string; laigelhdan?: { slug: string; title: string } };
 
 const TTL = 10 * 60_000;
 const words = (t: string) => (t.toLowerCase().normalize("NFC").match(/\p{L}[\p{L}'’]*/gu) ?? []).map((w) => w.replace(/’/g, "'"));
@@ -42,16 +42,17 @@ export const clearRulesCache = () => { cache = null; };
 export async function getRules(env: Env, now: number): Promise<Rule[]> {
   if (cache && now - cache.at < TTL) return cache.rules;
   const { results } = await env.DB.prepare(
-    `SELECT a.paite AS written, r.final_paite AS kept FROM reviews r
+    `SELECT a.paite AS written, r.final_paite AS kept, sr.slug AS slug, sr.title AS title FROM reviews r
      JOIN answers a ON a.id = r.accepted_answer_id JOIN sentences s ON s.id = r.sentence_id
+     LEFT JOIN style_rules sr ON sr.id = r.style_rule_id AND sr.status = 'approved' AND sr.consent = 'given'
      WHERE r.decision = 'accept' AND r.undone_at IS NULL AND r.final_paite IS NOT NULL AND s.direction = 'en2pai'
      ORDER BY r.id`,
-  ).all<{ written: string; kept: string }>();
+  ).all<{ written: string; kept: string; slug: string | null; title: string | null }>();
   const by = new Map<string, Rule>();
-  for (const { written, kept } of results) {
+  for (const { written, kept, slug, title } of results) {
     for (const [from, to] of swaps(written, kept)) {
       const k = `${from}\u0000${to}`, r = by.get(k);
-      if (r) r.count++; else by.set(k, { from, to, count: 1, before: written, after: kept });
+      if (r) { r.count++; if (slug && !r.laigelhdan) r.laigelhdan = { slug, title: title! }; } else by.set(k, { from, to, count: 1, before: written, after: kept, ...(slug ? { laigelhdan: { slug, title: title! } } : {}) });
     }
   }
   const rules = [...by.values()].sort((x, y) => y.count - x.count || x.from.localeCompare(y.from));
@@ -62,7 +63,7 @@ export async function getRules(env: Env, now: number): Promise<Rule[]> {
 export const rulesJson = (rules: Rule[]) => json({ rules });
 
 export function renderRules(rules: Rule[]): string {
-  const row = (r: Rule) => `<li><p class="rule"><s>${esc(r.from)}</s> <span aria-hidden="true">&rarr;</span><span class="sr"> becomes </span> <b>${esc(r.to)}</b> <small class="cnt">${r.count === 1 ? "once" : `${r.count} times`}</small></p><p class="ex"><span>${esc(r.before)}</span><span>${esc(r.after)}</span></p></li>`;
+  const row = (r: Rule) => `<li><p class="rule"><s>${esc(r.from)}</s> <span aria-hidden="true">&rarr;</span><span class="sr"> becomes </span> <b>${esc(r.to)}</b> <small class="cnt">${r.count === 1 ? "once" : `${r.count} times`}</small></p><p class="ex"><span>${esc(r.before)}</span><span>${esc(r.after)}</span></p>${r.laigelhdan ? `<p class="ex"><span>Laigelhdan: <a href="/laigelhdan/${esc(r.laigelhdan.slug)}" lang="pck">${esc(r.laigelhdan.title)}</a></span></p>` : ""}</li>`;
   const body = rules.length
     ? `<ol class="rules">${rules.map(row).join("")}</ol>`
     : '<p class="empty">No rules yet. They appear here as reviewers correct spellings.</p>';

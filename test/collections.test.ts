@@ -90,6 +90,7 @@ describe("collections export", () => {
       ["proverbs/proverbs.jsonl", 0], ["proverbs/README.md", 0],
       ["words/same-opposite.jsonl", 0], ["words/README.md", 0],
       ["songs/songs.jsonl", 0], ["songs/README.md", 0],
+      ["style/rules.jsonl", 0], ["style/README.md", 0],
     ]);
     expect(r!.files.every((x) => !x.written)).toBe(true);
   });

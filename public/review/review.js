@@ -74,6 +74,14 @@
       for (const x of (await r.json()).rules) { if (!rules.has(x.from)) rules.set(x.from, []); rules.get(x.from).push(x); }
     } catch {}
   }
+  // Laigelhdan (approved writing rules): a reviewer who changed the Paite may tag the correction with the rule it follows.
+  let styleRules = [];
+  async function loadStyle() {
+    try {
+      const r = await fetch("/review/api/style");
+      if (r.ok) styleRules = (await r.json()).rules.filter((x) => x.status === "approved");
+    } catch {}
+  }
   const swapWord = (text, from, to) => text.replace(new RegExp(`(^|[^\\p{L}'’])(${from.replace(/'/g, "['’]")})(?=$|[^\\p{L}'’])`, "giu"),
     (_, pre, w) => pre + (w[0] !== w[0].toLowerCase() ? to[0].toUpperCase() + to.slice(1) : to));
   // House style (owner, 26 Oct): ending a sentence with uh, uhi, ahi or hi is an older way
@@ -130,6 +138,11 @@
       const edit = document.createElement("textarea"); edit.dataset.editor = "plain"; edit.value = a.paite;
       const hints = rev ? null : ruleHints(a.paite, edit); edit.maxLength = 300; edit.setAttribute("aria-label", "Edit before accepting: " + a.paite); edit.dataset.lang = rev ? "en" : "pai";
       editors.set(a.id, { edit, was: a.paite });
+      const rule = document.createElement("label"); rule.className = "meta"; rule.hidden = true;
+      const sel = document.createElement("select"); sel.setAttribute("aria-label", "Writing rule (optional)");
+      sel.append(new Option("None", ""), ...styleRules.map((x) => new Option(x.title, x.id)));
+      rule.append("Writing rule ", sel);
+      edit.addEventListener("input", () => { rule.hidden = !styleRules.length || edit.value.trim() === a.paite; });
       const also = document.createElement("label"); also.hidden = !multi;
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.dataset.answerId = a.id; cb.setAttribute("aria-label", "Also correct (keep as variant): " + a.paite);
       cb.addEventListener("change", () => box.classList.toggle("variant", cb.checked));
@@ -139,6 +152,7 @@
       accept.addEventListener("click", () => send({
         decision: "accept", answerId: a.id,
         finalPaite: edit.value.trim() === a.paite ? undefined : edit.value,
+        style_rule_id: edit.value.trim() !== a.paite && sel.value ? Number(sel.value) : undefined,
         alsoCorrect: [...document.querySelectorAll("[data-answer-id]:checked")].map((c) => Number(c.dataset.answerId)).filter((id) => id !== a.id),
         // A ticked variant is kept with the reviewer's corrected text, not the original.
         variantEdits: Object.fromEntries([...document.querySelectorAll("[data-answer-id]:checked")].map((c) => Number(c.dataset.answerId)).filter((id) => id !== a.id)
@@ -149,7 +163,7 @@
       const row = document.createElement("div"); row.className = "row3"; row.append(accept, reject);
       box.append(edit);
       if (hints) box.append(hints);
-      box.append(also, row);
+      box.append(rule, also, row);
       if (touch) swipeable(box, () => accept.click(), () => reject.click());
       box._accept = accept; box._reject = reject; box._edit = edit; box._also = cb;
       return box;
@@ -775,5 +789,5 @@
 
   // Link this browser's contributor phone id to the signed-in reviewer (for the badge on /contributors).
   const linkPhone = () => { try { const id = JSON.parse(localStorage.getItem("pd:phone")); if (id) post("/review/api/link-phone", { phoneId: id }).catch(() => {}); } catch {} };
-  me().then((ok) => { if (ok) { linkPhone(); loadRules().then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); misses(); dictFixes(); dictTidy(true); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); } } });
+  me().then((ok) => { if (ok) { linkPhone(); Promise.all([loadRules(), loadStyle()]).then(next).then(() => { if (lastUndo !== null) showUndo(lastUndo); }); words(); newWords(); misses(); dictFixes(); dictTidy(true); newLinks(); checkedLinks(); sharedGroups(); dashboard(); if (isOwner) { if (window.pdVisitors) window.pdVisitors(); health(); people(); } } });
 })();

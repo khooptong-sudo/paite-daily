@@ -40,6 +40,12 @@
     if (w) fill("word", "word", w, d.date, w.english, w.type, w.clip ? String(w.clip) : null);
     fill("saying", "saying", d.saying, d.date, d.saying && d.saying.english, "", null);
     fill("sentence", "sentence", d.sentence, d.date, d.sentence && d.sentence.english, "", d.sentence && d.sentence.audio);
+    if (d.tip) {
+      const t = d.tip, a = document.createElement("a");
+      fill("tip", "tip", { paite: t.title }, d.date, t.examples.map((e) => `Write ${e.right}, not ${e.wrong}.`).join(" "), "", null);
+      a.href = "/laigelhdan/" + t.slug; a.textContent = "Read the rule";
+      document.querySelector("#tip .dy-x").append(a);
+    }
     highlight();
   }).catch(() => { document.getElementById("dy-empty").hidden = false; });
   addEventListener("hashchange", highlight);
