@@ -31,7 +31,7 @@ describe("/interview page (shelved 8 Dec 2026, owner)", () => {
   it("is not published: 404, not worker-first, not in the sitemap", async () => {
     expect((await call("/interview")).status).toBe(404);
     expect(wrangler).not.toContain('"/interview"');
-    expect(await (await call("/sitemap.xml")).text()).not.toContain("lamkalabs.com/interview</loc>");
+    expect(await (await call("/sitemap-pages.xml")).text()).not.toContain("lamkalabs.com/interview</loc>");
   });
   it("nothing links to it: menus, /learn, /elder, /record/", async () => {
     expect(dtop("")).not.toContain('href="/interview"');

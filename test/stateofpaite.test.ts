@@ -208,9 +208,9 @@ describe("state of paite: pages", () => {
 
   it("sitemap lists published years only", async () => {
     await buildReport(env, 2026, NOW);
-    expect(await (await get("/sitemap.xml")).text()).not.toContain("/state-of-paite/");
+    expect(await (await get("/sitemap-pages.xml")).text()).not.toContain("/state-of-paite/");
     await env.DB.prepare("UPDATE state_reports SET status = 'published', published_at = ?1").bind(JAN1).run();
-    expect(await (await get("/sitemap.xml")).text()).toContain("https://paite.lamkalabs.com/state-of-paite/2026");
+    expect(await (await get("/sitemap-pages.xml")).text()).toContain("https://paite.lamkalabs.com/state-of-paite/2026");
   });
 
   it("the report text: fixed English sentences, thousands separators, A4 portrait print CSS, emblem on the cover", async () => {

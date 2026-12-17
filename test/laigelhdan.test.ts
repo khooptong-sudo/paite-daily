@@ -14,7 +14,7 @@ async function make(extra: Record<string, unknown> = {}) {
   expect(r.status).toBe(200);
   return r.json<{ id: number; slug: string }>();
 }
-const everywhere = async (needle: string) => [await text("/laigelhdan"), await text("/laigelhdan.json"), await text("/sitemap.xml")].map((t) => t.includes(needle));
+const everywhere = async (needle: string) => [await text("/laigelhdan"), await text("/laigelhdan.json"), await text("/sitemap-pages.xml")].map((t) => t.includes(needle));
 
 beforeEach(async () => {
   await env.DB.batch(["style_rule_edits", "style_examples", "style_rules"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));

@@ -179,7 +179,7 @@ describe("page and links", () => {
     expect(nav).toContain('["/review/new-words", "New words"]');
     expect(await (await call("/learn")).text()).toContain('href="/new-words"');
     expect(await (await call("/dictionary")).text()).toContain('href="/new-words"');
-    expect(await (await call("/sitemap.xml")).text()).toContain("/new-words");
+    expect(await (await call("/sitemap-pages.xml")).text()).toContain("/new-words");
   });
   it("my reviews lists decisions with undo", async () => {
     const a = await user("Mine Person"); await proposal(a, "Aaa");

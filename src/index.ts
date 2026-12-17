@@ -14,7 +14,8 @@ import { handleContributor } from "./contributor";
 import { esc, getContributors, renderPage } from "./contributors";
 import { getGlossary, getWordExtras, renderGlossary } from "./glossary";
 import { getSameOpposite, renderSameOpposite, sameOppositeJson } from "./sameopposite";
-import { getProverbs, proverbsJson, renderProverbs } from "./proverbs";
+import { getProverbPage, getProverbs, proverbsJson, renderProverbPage, renderProverbs } from "./proverbs";
+import { sitemap } from "./sitemap";
 import { LAMKA, ldScript } from "./jsonld";
 import { getRules, renderRules, rulesJson } from "./rules";
 import { keyboardFile } from "./keyboard";
@@ -30,7 +31,7 @@ import { handleSay, renderSay, runSay } from "./say";
 import { handleElder } from "./elder";
 import { handleAttempts } from "./attempts";
 import { handleNewWords } from "./newwords";
-import { handleLaigelhdan, stylePaths } from "./laigelhdan";
+import { handleLaigelhdan } from "./laigelhdan";
 // Shelved 8 Dec 2026 (owner): /interview (src/interview.ts, plans/049) is unpublished until the owner's new plan.
 import { handleReaders, handleReadProgress, refreshLevels } from "./readers";
 import { handleLearnAccount, learnToday, renderLearn } from "./learn";
@@ -39,13 +40,13 @@ import { refreshAllBoards, renderGroupPage, renderWall } from "./groupboards";
 import { handleEventsPage, nowLine, refreshRunning } from "./events";
 import { handleCertificates } from "./certificates";
 import { handleTeach } from "./teach";
-import { handleState, latestPublishedYear, publishedYears } from "./stateofpaite";
+import { handleState, latestPublishedYear } from "./stateofpaite";
 import { isOwner } from "./access";
 import { handleReview } from "./review";
 import { handleAdmin, verifyAdmin } from "./admin";
 import { handleIngest } from "./kbapi";
 import { renderArticlePage, renderSourcePage, renderVersionPage, renderWikiHow, renderWikiIndex, resolvePwId } from "./kbarticle";
-import { publicEntityPaths, renderEntityList, renderEntityPage } from "./kbentity";
+import { renderEntityList, renderEntityPage } from "./kbentity";
 import { parsePwId, pwId } from "./pwid";
 import { verifyTurnstile } from "./turnstile";
 import { handleWriter } from "./writer";
@@ -55,25 +56,14 @@ import { handleWritingsPublic, publicAvatar, renderWritings } from "./writings";
 import type { Deps, Env } from "./types";
 import { serveImage } from "./images";
 import { handleBooksPublic } from "./books";
-import { handleSongsPublic, publishedSongPaths } from "./songs";
+import { handleSongsPublic } from "./songs";
 import { dictionaryAll, dictionaryApi } from "./dictionary";
-import { dictionaryHome, dictionarySlugs, dictionaryWord } from "./dictionarypage";
+import { dictionaryHome, dictionaryWord } from "./dictionarypage";
 
 const HOME_LD = {
   "@context": "https://schema.org", "@type": "WebSite", name: "Paite Daily", url: "https://paite.lamkalabs.com/", inLanguage: ["en", "pck"], publisher: LAMKA,
   potentialAction: { "@type": "SearchAction", target: "https://paite.lamkalabs.com/dictionary?q={search_term_string}", "query-input": "required name=search_term_string" },
 };
-
-/** /sitemap.xml: the main sections and every dictionary word page, for search engines. */
-async function sitemap(env: Env, now: number): Promise<Response> {
-  const base = "https://paite.lamkalabs.com";
-  const pages = ["/", "/dictionary", "/books", "/writings", "/wiki", "/proverbs", "/same-opposite", "/glossary", "/listen", "/learn", "/say", "/try", "/new-words", "/laigelhdan", "/groups", "/groups/schools", "/groups/clans", "/events", "/teach", "/elder", "/la", "/contributors"];
-  const wiki = env.WIKI_PUBLIC === "1" ? [...(await env.WIKI.prepare("SELECT slug FROM kb_articles WHERE status = 'published'").all<{ slug: string }>()).results.map((a) => `/wiki/${a.slug}`), ...(await publicEntityPaths(env))] : [];
-  const oral = (await env.DB.prepare("SELECT id FROM oral_recordings WHERE status = 'accepted' AND consent_choice != 'archive' ORDER BY id").all<{ id: number }>()).results.map((r) => `/oral/${r.id}`);
-  const urls = [...pages, ...(await publishedYears(env)).map((y) => `/state-of-paite/${y}`), ...(await publishedSongPaths(env)), ...(await stylePaths(env, now)), ...wiki, ...oral, ...dictionarySlugs().map((s) => `/dictionary/${encodeURIComponent(s)}`)];
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${base}${u.replace(/&/g, "&amp;")}</loc></url>`).join("\n")}\n</urlset>\n`;
-  return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
-}
 
 /** A word page is the same for every visitor (nothing reads a cookie), so a good one is kept at the edge for an hour; D1 bills reads. */
 async function cachedWord(req: Request, env: Env, pathname: string, now: number, ctx?: ExecutionContext): Promise<Response> {
@@ -116,9 +106,13 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env, deps.now(), ctx);
       if ((pathname === "/dictionary" || pathname === "/dictionary/") && req.method === "GET") return await dictionaryHome(req, env, deps.now(), ctx);
       if (pathname.startsWith("/dictionary/") && req.method === "GET" && pathname.length < 400) return await cachedWord(req, env, pathname, deps.now(), ctx);
-      if (pathname === "/sitemap.xml") return await sitemap(env, deps.now());
+      if (pathname.startsWith("/sitemap") && pathname.endsWith(".xml") && req.method === "GET") { const r = await sitemap(env, pathname); if (r) return r; }
       if (pathname === "/glossary") { const xs = await getGlossary(env); return new Response(renderGlossary(xs, await getWordExtras(env, xs, deps.now()), Number(new URL(req.url).searchParams.get("w")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); }
       if (pathname === "/proverbs") return new Response(renderProverbs(await getProverbs(env), env.TURNSTILE_SITE_KEY, Number(new URL(req.url).searchParams.get("s")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      if (/^\/proverbs\/[0-9]{1,9}$/.test(pathname) && req.method === "GET") {
+        const r = await getProverbPage(env, Number(pathname.slice(10)));
+        if (r) return new Response(renderProverbPage(r.p, r.prev, r.next), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+      }
       if (pathname === "/proverbs.json") return new Response(proverbsJson(await getProverbs(env)), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" } });
       if (pathname === "/listen") return new Response(renderListen(await getClips(env)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });
       if (pathname === "/daily") return new Response(renderDaily(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" } });

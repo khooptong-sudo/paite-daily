@@ -249,7 +249,7 @@ describe("teach: pages, print and wiring", () => {
 
   it("is worker-first, in the nav, the sitemap, /learn, /dictionary and /read", async () => {
     expect(wrangler).toContain('"/teach","/teach/*"');
-    expect(await text("/sitemap.xml")).toContain("/teach<");
+    expect(await text("/sitemap-pages.xml")).toContain("/teach<");
     expect(/<div class="dtop-pop">[^]*?<\/div>/.exec(dtop(""))![0]).toContain('href="/teach"');
     expect(/<nav class="dtop-sheet"[^]*?<\/nav>/.exec(dtop(""))![0]).toContain('href="/teach"');
     for (const f of [index, p404, p500, privacy, signin, del]) expect(f).toContain('<a href="/teach"><b>Teaching packs<span class="dtop-new">New</span></b><small>Free pages to print for classes</small></a>');

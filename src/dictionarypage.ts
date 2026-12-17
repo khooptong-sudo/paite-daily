@@ -17,7 +17,7 @@ import type { Env } from "./types";
 const SITE = "https://paite.lamkalabs.com";
 const TOTAL = (data.entries as unknown[]).length;
 
-function shell(title: string, desc: string, canon: string, body: string, opts: { noindex?: boolean; sitekey?: string; ld?: unknown } = {}): string {
+function shell(title: string, desc: string, canon: string, body: string, opts: { noindex?: boolean; sitekey?: string; ld?: unknown; type?: string } = {}): string {
   return `<!doctype html>
 <html lang="en"${opts.sitekey ? ` data-sitekey="${esc(opts.sitekey)}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -28,6 +28,9 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(canon)}">
+<meta property="og:type" content="${opts.type ?? "website"}">
+<meta property="og:image" content="${SITE}/og.png?v=4">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 ${opts.ld ? ldScript(opts.ld) + "\n" : ""}<script>document.documentElement.className="js"</script>
 <link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -196,7 +199,7 @@ ${parts.join("\n")}
 </article>
 <section class="card dict-card"><h2 class="dict-again">Look up another word</h2>${searchForm("", false)}</section>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
-</main>`, { sitekey: env.TURNSTILE_SITE_KEY, ld }));
+</main>`, { sitekey: env.TURNSTILE_SITE_KEY, ld, type: "article" }));
 }
 
 /** One part of the word card, under a thin rule, with a small heading (none when it is the word's own meaning). */

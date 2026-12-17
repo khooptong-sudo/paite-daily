@@ -118,7 +118,7 @@ describe("[[…]] links (build B)", () => {
     await article("town", "Hello.");
     await env.WIKI.prepare("INSERT INTO kb_articles (slug, title, status, created_by, created_at, updated_at) VALUES ('hidden', 'H', 'draft', 'x', 1, 1)").run();
     const open = await oral({}), arch = await oral({ consent_choice: "archive" }), wait = await oral({ status: "pending" });
-    const xml = await (await get("/sitemap.xml")).text();
+    const xml = (await (await get("/sitemap-pages.xml")).text()) + (await (await get("/sitemap-wiki.xml")).text());
     expect(xml).toContain("/wiki/town</loc>");
     expect(xml).toContain("/wiki/place/lamka</loc>");
     expect(xml).toContain(`/oral/${open}</loc>`);

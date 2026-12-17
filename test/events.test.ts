@@ -195,7 +195,7 @@ describe("events: pages and admin", () => {
     expect((await get(`/events/${d.slug}`)).status).toBe(404);
     expect((await get("/events/nothing-here")).status).toBe(404);
     expect(wrangler).toContain('"/events","/events/*"');
-    expect(await (await get("/sitemap.xml")).text()).toContain("/events");
+    expect(await (await get("/sitemap-pages.xml")).text()).toContain("/events");
     expect(/<div class="dtop-pop">[^]*?<\/div>/.exec(dtop(""))![0]).toContain('href="/events"');
   });
 

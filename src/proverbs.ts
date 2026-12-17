@@ -55,6 +55,31 @@ export async function getProverbs(env: Env, limit = -1): Promise<Proverb[]> {
   }));
 }
 
+/** A saying has its own page once it is live with both lines; /proverbs still lists the ones still collecting. */
+const PAGED = (a: string) => `${a}.status = 'live' AND ${a}.paite IS NOT NULL AND ${a}.english IS NOT NULL`;
+
+/** One saying for /proverbs/<id> with its neighbours: a single statement, every lookup on the primary key. */
+export async function getProverbPage(env: Env, id: number): Promise<{ p: Proverb; prev: number | null; next: number | null } | null> {
+  const r = await env.DB.prepare(
+    `SELECT p.id, p.kind, p.paite, p.english, p.explainer, p.explainer_en, p.entered_from, p.status, p.accepting_more,
+            p.contributor_name AS by, p.reviewed_by,
+            (SELECT max(q.id) FROM proverbs q WHERE q.id < p.id AND ${PAGED("q")}) AS prev,
+            (SELECT min(q.id) FROM proverbs q WHERE q.id > p.id AND ${PAGED("q")}) AS next
+       FROM proverbs p WHERE p.id = ?1 AND ${PAGED("p")}`,
+  )
+    .bind(id)
+    .first<Proverb & { prev: number | null; next: number | null }>();
+  if (!r) return null;
+  const { prev, next, ...p } = r;
+  const name = r.reviewed_by ? await publicReviewerNames(env) : null;
+  return { p: { ...p, answers: 0, reviewed_by: name ? name(r.reviewed_by) : null, paite: cap(r.paite!), english: cap(r.english!) }, prev, next };
+}
+
+/** Sitemap rows: finished sayings and the date a reviewer last cleared them (when there is one). */
+export async function proverbSitemapRows(env: Env): Promise<{ id: number; reviewed_at: string | null }[]> {
+  return (await env.DB.prepare(`SELECT p.id, p.reviewed_at FROM proverbs p WHERE ${PAGED("p")} ORDER BY p.id`).all<{ id: number; reviewed_at: string | null }>()).results;
+}
+
 export const proverbsJson = (xs: Proverb[]) =>
   JSON.stringify(
     {
@@ -231,9 +256,10 @@ function item(p: Proverb): string {
   // Credit both sides of a reviewed entry: who contributed it, and who cleared it.
   const credit = [p.by ? `Added by ${esc(p.by)}` : "", p.reviewed_by ? `Reviewed by ${esc(p.reviewed_by)}` : ""].filter(Boolean).join(" · ");
   const creditLine = credit ? `<p class="n by">${credit}</p>` : "";
+  const link = p.status === "live" && p.paite && p.english ? `<p class="n"><a href="/proverbs/${p.id}">Link</a></p>` : "";
   return `<li id="p-${p.id}" data-st="${collecting ? "open" : "live"}" data-dir="${p.entered_from}" data-q="${esc(q)}"><details open><summary><b class="w" lang="${p.entered_from === "en2pai" ? "en" : "pck"}">${esc(first ?? "")}</b> ${other}${tag(p.kind)}</summary>${
     p.explainer ? `<p class="n">${esc(hideContacts(p.explainer))}</p>` : ""
-  }${p.explainer_en ? `<p class="n en">${esc(hideContacts(p.explainer_en))}</p>` : ""}${count}${creditLine}${collecting ? form(p) : ""}</details></li>`;
+  }${p.explainer_en ? `<p class="n en">${esc(hideContacts(p.explainer_en))}</p>` : ""}${count}${creditLine}${link}${collecting ? form(p) : ""}</details></li>`;
 }
 
 export function renderProverbs(xs: Proverb[], siteKey = "", sid = 0): string {
@@ -326,5 +352,56 @@ ${FOOTER}
 <script src="/pwa.js"></script>
 <script src="/track.js"></script>
 <script>${JS}</script>
+</body></html>`;
+}
+
+export function renderProverbPage(p: Proverb, prev: number | null, next: number | null): string {
+  const paite = p.paite ?? "", url = `https://paite.lamkalabs.com/proverbs/${p.id}`;
+  // The English meaning: the saying's English line, or its English explainer where that line is only a literal gloss.
+  const meaning = (p.entered_from === "en2pai" ? p.english ?? p.explainer_en : p.explainer_en ?? p.english) ?? p.explainer ?? "";
+  const desc = meaning.slice(0, 160);
+  const title = `${paite.slice(0, 90)} · Paite Proverbs & Idioms`;
+  const credit = [p.by ? `Added by ${esc(p.by)}` : "", p.reviewed_by ? `Reviewed by ${esc(p.reviewed_by)}` : ""].filter(Boolean).join(" · ");
+  const ld = ldScript({ "@context": "https://schema.org", "@type": "Quotation", text: paite, inLanguage: "pck", description: meaning, url,
+    isPartOf: { "@type": "CollectionPage", name: "Paite Proverbs & Idioms", url: "https://paite.lamkalabs.com/proverbs" } });
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(title)}</title>
+<meta name="theme-color" content="#f5f1e8">
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${url}">
+<meta property="og:site_name" content="Paite Daily">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_IN">
+<meta property="og:url" content="${url}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="https://paite.lamkalabs.com/og.png?v=4">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/icons/emblem-small.svg" type="image/svg+xml">
+${ld}
+<script>document.documentElement.className="js"</script>
+<link rel="preload" href="/fonts/youngserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrumentserif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/desktop.css" media="(min-width: 1024px)">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/contributors.css">
+</head>
+<body class="cp blue pauupa">
+${dtop("proverbs")}
+<header class="hero"><div class="hero-nav"><a class="back" href="/proverbs#p-${p.id}"><span aria-hidden="true">&larr;</span> All proverbs</a></div><h1 lang="pck">${esc(paite)}</h1>${p.english ? `<p lang="en">${esc(p.english)}</p>` : ""}</header>
+<main class="gl">
+<article>${tag(p.kind)}${p.explainer ? `<p class="n">${esc(hideContacts(p.explainer))}</p>` : ""}${p.explainer_en ? `<p class="n en">${esc(hideContacts(p.explainer_en))}</p>` : ""}${credit ? `<p class="n by">${credit}</p>` : ""}</article>
+<p class="n">${prev ? `<a href="/proverbs/${prev}" rel="prev">&larr; Previous</a>` : ""}${prev && next ? " · " : ""}${next ? `<a href="/proverbs/${next}" rel="next">Next &rarr;</a>` : ""}</p>
+<p class="n"><a href="/proverbs#p-${p.id}">All proverbs</a></p>
+${FOOTER}
+</main>
+<script src="/back.js"></script>
+<script src="/pwa.js"></script>
+<script src="/track.js"></script>
 </body></html>`;
 }

@@ -61,7 +61,7 @@ const firstSentence = (s: string) => /^.*?[.!?](?=\s|$)/s.exec(s.trim())?.[0] ??
 const CSS = `.lg{display:grid;gap:18px}.lg-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}.lg-list li{display:grid;gap:2px;padding-top:14px;border-top:1px solid var(--line)}.lg-list li:first-child{border-top:0;padding-top:0}
 .lg-list a{font:400 1.3rem/1.3 var(--display);color:var(--fg)}.lg-list small,.lg-meta,.lg-sum{color:var(--muted)}.lg-body p{margin:0 0 .8em}.lg-t{width:100%;border-collapse:collapse}.lg-t th,.lg-t td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-top:1px solid var(--line)}.lg-t th{font-size:.8rem;color:var(--muted);font-weight:600;border-top:0}`;
 
-function shell(title: string, path: string, desc: string, inner: string): string {
+function shell(title: string, path: string, desc: string, inner: string, type = "website"): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -69,6 +69,10 @@ function shell(title: string, path: string, desc: string, inner: string): string
 ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ""}<link rel="canonical" href="${SITE}${path}">
 <meta property="og:site_name" content="Paite Daily">
 <meta property="og:title" content="${esc(title)}">
+${desc ? `<meta property="og:description" content="${esc(desc)}">
+` : ""}<meta property="og:url" content="${SITE}${path}">
+<meta property="og:type" content="${type}">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:image" content="${SITE}/og.png?v=4">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/icons/emblem-small.svg" type="image/svg+xml">
@@ -109,7 +113,7 @@ function renderRule(r: StyleRule): string {
 <main class="gl"><article class="lg"><div class="lg-body" lang="pck">${renderBody(r.body)}</div>${table}
 ${r.summary_en ? `<section><h2>In English</h2><div class="lg-body">${renderBody(r.summary_en)}</div></section>` : ""}
 <p class="lg-meta">${credit}<br>Shared under CC BY 4.0.</p></article>
-${FOOTER}</main>`).replace("</head>", `${ld}\n</head>`);
+${FOOTER}</main>`, "article").replace("</head>", `${ld}\n</head>`);
 }
 
 // ---------------------------------------------------------------------------------------------------- review

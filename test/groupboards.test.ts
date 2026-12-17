@@ -127,7 +127,7 @@ describe("group boards", () => {
     expect(html).toContain('href="/learn/group">Start a group');
     for (const f of ["youngserif-latin", "instrumentserif-italic-latin", "inter-latin"]) expect(html).toContain(`<link rel="preload" href="/fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`);
     expect(wrangler).toContain('"/groups", "/learn/group"');
-    expect(await (await call("/sitemap.xml")).text()).toContain("/groups");
+    expect(await (await call("/sitemap-pages.xml")).text()).toContain("/groups");
     expect(/<div class="dtop-pop">[^]*?<\/div>/.exec(dtop(""))![0]).toContain('href="/groups"');
   });
 });

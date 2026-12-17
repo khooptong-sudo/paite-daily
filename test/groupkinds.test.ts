@@ -116,7 +116,7 @@ describe("group kinds", () => {
 
   it("is worker-first, in the sitemap (boards only) and renders in the shell", async () => {
     expect(wrangler).toContain('"/groups/*"');
-    const sm = await text("/sitemap.xml");
+    const sm = await text("/sitemap-pages.xml");
     expect(sm).toContain("/groups/schools"); expect(sm).toContain("/groups/clans"); expect(sm).not.toMatch(/\/groups\/\d/);
     const h = await text("/groups/clans");
     expect(h).toContain("<h1>Clans helping Paite</h1>");

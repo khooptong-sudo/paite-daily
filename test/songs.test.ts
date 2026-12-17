@@ -256,7 +256,7 @@ describe("public suggestions", () => {
   it("no song takes the slug translate, and the sitemap leaves the translate pages out", async () => {
     const s = await addSong({ title: "Translate" });
     expect(s.slug).not.toBe("translate");
-    expect(await (await call("/sitemap.xml")).text()).not.toContain("/la/translate");
+    expect(await (await call("/sitemap-pages.xml")).text()).not.toContain("/la/translate");
   });
 });
 
@@ -356,7 +356,7 @@ describe("public pages", () => {
   });
   it("puts published songs in the sitemap", async () => {
     const s = await publish();
-    const xml = await (await call("/sitemap.xml")).text();
+    const xml = await (await call("/sitemap-pages.xml")).text();
     expect(xml).toContain("/la</loc>");
     expect(xml).toContain(`/la/${s.slug}</loc>`);
   });

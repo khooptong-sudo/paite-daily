@@ -187,7 +187,7 @@ describe("dictionary pages", () => {
     expect(await (await call("/dictionary?q=watre", {}, deps())).text()).toMatch(/Did you mean <a href="\/dictionary\/water">Water<\/a>/);
   });
   it("lists the word pages in /sitemap.xml", async () => {
-    const xml = await (await call("/sitemap.xml", {}, deps())).text();
+    const xml = (await (await call("/sitemap-pages.xml", {}, deps())).text()) + (await (await call("/sitemap-dictionary.xml", {}, deps())).text());
     expect(xml).toContain("<loc>https://paite.lamkalabs.com/dictionary</loc>");
     expect(xml).toContain("<loc>https://paite.lamkalabs.com/dictionary/tui</loc>");
     expect(xml.split("<url>").length).toBeGreaterThan(10_000);
