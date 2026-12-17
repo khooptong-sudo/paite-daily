@@ -1,5 +1,6 @@
 ﻿import { describe, expect, it } from "vitest";
 import html from "../public/index.html?raw";
+import fold from "../public/home-fold.js?raw";
 
 // Raw-file checks on public/index.html (plan 022).
 const at = (s: string, from = 0) => { const i = html.indexOf(s, from); expect(i, s).toBeGreaterThan(-1); return i; };
@@ -39,8 +40,7 @@ describe("calmer front page (raw html checks)", () => {
     expect(html).not.toContain('data-s="askHelp"');
   });
   it("the details fold script wraps localStorage in try/catch", () => {
-    const a = at("const d = document.getElementById");
-    const s = html.slice(a, at("</script>", a));
+    const s = fold;
     expect(s.match(/try \{[^}]*localStorage[^}]*\} catch/g)).toHaveLength(2);
     expect(s).toContain("pd:details");
   });

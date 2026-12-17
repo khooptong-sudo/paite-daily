@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import index from "../public/index.html?raw";
+import zozam from "../public/home-zozam.js?raw";
 import { dtop } from "../src/dtop";
 
 describe("wide-screen top bar", () => {
@@ -34,6 +35,6 @@ describe("wide-screen top bar", () => {
     expect(index).toMatch(/<form class="dict home-search"[^]*?<input type="search" name="q"[^]*?placeholder="Search Paite or English"[^]*?<button type="submit" class="home-go" aria-label="Search">/);
     expect(index.indexOf('class="dict home-search"')).toBeLessThan(index.indexOf('id="goal"'));
     expect(index).not.toContain('<script src="/chat.js" defer>');
-    expect(index).toContain('"/askcard.js", "/chat.js"');
+    expect(zozam).toContain('"/askcard.js", "/chat.js"');
   });
 });

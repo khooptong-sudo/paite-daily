@@ -260,7 +260,7 @@ describe("certificates: pages", () => {
     expect(gone.revoked_at).toBeGreaterThan(0); expect(gone.revoked_note).toBe("Not a real name");
     expect((await act("undo")).status).toBe(200);
     expect(((await (await look(code, rev)).json()) as any).revoked_at).toBeNull();
-    const html = (await import("../public/review/index.html?raw")).default as string;
+    const html = ((await import("../public/review/index.html?raw")).default as string) + ((await import("../public/review/index-page.js?raw")).default as string);
     expect(html).toContain('id="cert-form"'); expect(html).toContain("Look up"); expect(html).toContain("Withdraw"); expect(html).toContain("Restore");
   });
 

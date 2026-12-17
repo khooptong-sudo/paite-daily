@@ -146,7 +146,7 @@ function renderRule(r: StyleRule): string {
 ${r.summary_en ? `<section><h2>In English</h2><div class="lg-body">${renderBody(r.summary_en)}</div></section>` : ""}
 ${quiz}
 <p class="lg-meta">${credit}<br>Shared under CC BY 4.0. <a href="/laigelhdan/${esc(r.slug)}/print">Print this rule</a></p></article>
-${FOOTER}</main>${quiz ? '<script src="/laigelhdan.js?v=242"></script>' : ""}`, "article").replace("</head>", `${ld}\n</head>`);
+${FOOTER}</main>${quiz ? '<script src="/laigelhdan.js?v=243"></script>' : ""}`, "article").replace("</head>", `${ld}\n</head>`);
 }
 
 // ---------------------------------------------------------------------------------------------------- review

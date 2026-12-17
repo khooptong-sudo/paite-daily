@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import askcardJs from "../public/askcard.js?raw";
 import chatJs from "../public/chat.js?raw";
-import indexHtml from "../public/index.html?raw";
+import indexHtml from "../public/home-zozam.js?raw";
 import wikiJs from "../public/review/wiki.js?raw";
 import { createApp } from "../src/index";
 import { sha256Hex } from "../src/kb";

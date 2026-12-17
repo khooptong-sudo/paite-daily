@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import review from "../public/review/review.js?raw";
-import proverbsPage from "../public/review/proverbs.html?raw";
+import proverbsPage from "../public/review/proverbs-page.js?raw";
 import { saveProverbReview } from "../src/proverbcard";
 import type { Env } from "../src/types";
 import { addSentences, call, fakeDeps, NOW, PHONE_A, PHONE_B, session } from "./helpers";

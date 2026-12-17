@@ -107,7 +107,7 @@ describe("P9 admin key and reviewer page", () => {
   });
 
   it("P9-3 (verbatim copy of post() from proverbs.html) a non-JSON or network failure resolves to ok:false", async () => {
-    const html = (await import("../public/review/proverbs.html?raw")).default as string;
+    const html = (await import("../public/review/proverbs-page.js?raw")).default as string;
     expect(html).toContain('.catch(function () { return { ok: false, body: { message:');
     const post = (url: string, body: unknown) =>
       fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })

@@ -61,6 +61,7 @@ import { handleSongsPublic } from "./songs";
 import { dictionaryAll, dictionaryApi } from "./dictionary";
 import { dictionaryHome, dictionaryWord } from "./dictionarypage";
 import { ogWord } from "./ogimage";
+import { applyCsp, handleCspReport, PERMISSIONS_POLICY } from "./csp";
 
 const HOME_LD = {
   "@context": "https://schema.org", "@type": "WebSite", name: "Paite Daily", url: "https://paite.lamkalabs.com/", inLanguage: ["en", "pck"], publisher: LAMKA,
@@ -90,6 +91,7 @@ export function createApp(deps: Deps) {
   return async (req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> => {
     const { pathname } = new URL(req.url);
     try {
+      if (pathname === "/api/csp-report" && req.method === "POST") return await handleCspReport(req, deps.now());
       if (pathname === "/api/event" && req.method === "POST") return await handleEvent(req, env, deps.now());
       if (pathname === "/api/word-of-day" && req.method === "GET") return await wordOfDay(env, deps.now());
       if (pathname === "/api/daily" && req.method === "GET") return await dailyApi(env, deps.now());
@@ -229,12 +231,13 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=31536000",
+  "Permissions-Policy": PERMISSIONS_POLICY,
 };
 export function withSecurityHeaders(res: Response): Response {
   if (res.status === 101 || res.webSocket) return res;
   const out = new Response(res.body, res); // headers of fetched/redirect responses are immutable
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
-  return out;
+  return applyCsp(out);
 }
 
 // Once a day, on the 05:00 UTC quarter-hour tick (10:30 IST), check that last night's backups
