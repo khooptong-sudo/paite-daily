@@ -29,6 +29,7 @@
     "wrangler": "^4.150.0"
   },
   "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
     "aws4fetch": "1.0.20"
   }
 }

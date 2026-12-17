@@ -17,7 +17,7 @@ import type { Env } from "./types";
 const SITE = "https://paite.lamkalabs.com";
 const TOTAL = (data.entries as unknown[]).length;
 
-function shell(title: string, desc: string, canon: string, body: string, opts: { noindex?: boolean; sitekey?: string; ld?: unknown; type?: string } = {}): string {
+function shell(title: string, desc: string, canon: string, body: string, opts: { noindex?: boolean; sitekey?: string; ld?: unknown; type?: string; image?: { url: string; alt: string } } = {}): string {
   return `<!doctype html>
 <html lang="en"${opts.sitekey ? ` data-sitekey="${esc(opts.sitekey)}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -29,7 +29,11 @@ ${opts.noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property=
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(canon)}">
 <meta property="og:type" content="${opts.type ?? "website"}">
-<meta property="og:image" content="${SITE}/og.png?v=4">
+${opts.image ? `<meta property="og:image" content="${esc(opts.image.url)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(opts.image.alt)}">
+<meta name="twitter:image" content="${esc(opts.image.url)}">` : `<meta property="og:image" content="${SITE}/og.png?v=4">`}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 ${opts.ld ? ldScript(opts.ld) + "\n" : ""}<script>document.documentElement.className="js"</script>
@@ -117,15 +121,8 @@ ${addForm(q, missing, looksEnglish(q), true)}
 </main>`, { noindex: !!q, sitekey: env.TURNSTILE_SITE_KEY, ld: { "@context": "https://schema.org", ...DICT_SET, inLanguage: "pck" } }));
 }
 
-/** GET /dictionary/<word> */
-export async function dictionaryWord(req: Request, env: Env, rawSlug: string, now: number, ctx?: ExecutionContext): Promise<Response> {
-  let slug: string;
-  // The hyphen in an address stands for a space ("nguai-ngui" is "nguai ngui"). fold() drops hyphens, so turn them
-  // back into spaces first; otherwise every multi-word page redirected to a slug that matches nothing (8 Dec 2026).
-  try { slug = slugOf(decodeURIComponent(rawSlug).replace(/-/g, " ")); } catch { return page("", 400); }
-  if (!slug) return Response.redirect(`${SITE}/dictionary`, 302);
-  // One address per word: /dictionary/Tui and /dictionary/tu'i both go to /dictionary/tui.
-  if (encodeURIComponent(slug) !== rawSlug) return Response.redirect(`${new URL(req.url).origin}/dictionary/${encodeURIComponent(slug)}`, 301);
+/** Everything the word page for a slug is built from; found is false when the page would be the 404. */
+async function gather(env: Env, slug: string) {
   const q = slug.replace(/-/g, " ");
   const edits = await loadEdits(env).catch(() => new Map<string, Edit>());
   const words = [...applyEdits(lookupWord(slug), edits), ...matchEdits(edits, q, new Set(lookupWord(slug).map((w) => w.key!))).filter((w) => w.rank === 0)];
@@ -136,7 +133,32 @@ export async function dictionaryWord(req: Request, env: Env, rawSlug: string, no
   const shown = words[0]?.head ?? community[0]?.head ?? meaning[0]?.senses[0]?.text ?? q;
 
   const hasExtra = extra.clips.length + extra.links.length + extra.proverbs.length + extra.wiki.length > 0;
-  if (!words.length && !community.length && !meaning.length && !sentences.length && !hasExtra) {
+  return { q, words, community, meaning, sentences, extra, shown, found: !!(words.length || community.length || meaning.length || sentences.length || hasExtra) };
+}
+
+/** What the share picture for /dictionary/<slug> needs; null when that word page would not be a 200. */
+export async function wordCard(env: Env, rawSlug: string): Promise<{ head: string; label: string; senses: string[] } | null> {
+  let slug: string;
+  try { slug = slugOf(decodeURIComponent(rawSlug).replace(/-/g, " ")); } catch { return null; }
+  if (!slug || encodeURIComponent(slug) !== rawSlug) return null;
+  const g = await gather(env, slug);
+  if (!g.found) return null;
+  const first = g.words[0] ?? g.community[0] ?? g.meaning[0];
+  const lang = g.words[0]?.lang ?? (g.community.length ? "pck" : "en");
+  return { head: g.shown, label: lang === "pck" ? "Paite → English" : "English → Paite", senses: first ? first.senses.map((x) => x.text) : [] };
+}
+
+/** GET /dictionary/<word> */
+export async function dictionaryWord(req: Request, env: Env, rawSlug: string, now: number, ctx?: ExecutionContext): Promise<Response> {
+  let slug: string;
+  // The hyphen in an address stands for a space ("nguai-ngui" is "nguai ngui"). fold() drops hyphens, so turn them
+  // back into spaces first; otherwise every multi-word page redirected to a slug that matches nothing (8 Dec 2026).
+  try { slug = slugOf(decodeURIComponent(rawSlug).replace(/-/g, " ")); } catch { return page("", 400); }
+  if (!slug) return Response.redirect(`${SITE}/dictionary`, 302);
+  // One address per word: /dictionary/Tui and /dictionary/tu'i both go to /dictionary/tui.
+  if (encodeURIComponent(slug) !== rawSlug) return Response.redirect(`${new URL(req.url).origin}/dictionary/${encodeURIComponent(slug)}`, 301);
+  const { q, words, community, meaning, sentences, extra, shown, found } = await gather(env, slug);
+  if (!found) {
     const p = recordMiss(env, q, now).catch(() => {}); if (ctx) ctx.waitUntil(p); else await p;
     const add = addForm(q, true, looksEnglish(q)).replace(/<form class="dict-add card"[^>]*>\s*<h2>[^<]*<\/h2>\s*<p class="dict-add-lead">[\s\S]*?<\/p>/,
       '<form class="dict-add" novalidate><p class="dict-add-lead">If you know it, write it in Paite and English. A reviewer checks it, then it joins the word list.</p>');
@@ -199,7 +221,7 @@ ${parts.join("\n")}
 </article>
 <section class="card dict-card"><h2 class="dict-again">Look up another word</h2>${searchForm("", false)}</section>
 <p class="dict-credit">Dictionary entries: the “Paite English Dictionary” app, used with its author’s permission. Community words and sentences: Paite Daily contributors, checked by a second speaker.</p>
-</main>`, { sitekey: env.TURNSTILE_SITE_KEY, ld, type: "article" }));
+</main>`, { sitekey: env.TURNSTILE_SITE_KEY, ld, type: "article", image: { url: `${SITE}/og/word/${encodeURIComponent(slug)}.png`, alt: `${shown}: ${first?.senses[0]?.text ?? ""}` } }));
 }
 
 /** One part of the word card, under a thin rule, with a small heading (none when it is the word's own meaning). */

@@ -59,6 +59,7 @@ import { handleBooksPublic } from "./books";
 import { handleSongsPublic } from "./songs";
 import { dictionaryAll, dictionaryApi } from "./dictionary";
 import { dictionaryHome, dictionaryWord } from "./dictionarypage";
+import { ogWord } from "./ogimage";
 
 const HOME_LD = {
   "@context": "https://schema.org", "@type": "WebSite", name: "Paite Daily", url: "https://paite.lamkalabs.com/", inLanguage: ["en", "pck"], publisher: LAMKA,
@@ -105,6 +106,7 @@ export function createApp(deps: Deps) {
       if (pathname === "/api/dictionary/all" && req.method === "GET") return await dictionaryAll(env, deps.now());
       if (pathname === "/api/dictionary" && req.method === "GET") return await dictionaryApi(req, env, deps.now(), ctx);
       if ((pathname === "/dictionary" || pathname === "/dictionary/") && req.method === "GET") return await dictionaryHome(req, env, deps.now(), ctx);
+      if (pathname.startsWith("/og/word/") && req.method === "GET" && pathname.length < 400) return await ogWord(req, env, pathname.slice("/og/word/".length), ctx);
       if (pathname.startsWith("/dictionary/") && req.method === "GET" && pathname.length < 400) return await cachedWord(req, env, pathname, deps.now(), ctx);
       if (pathname.startsWith("/sitemap") && pathname.endsWith(".xml") && req.method === "GET") { const r = await sitemap(env, pathname); if (r) return r; }
       if (pathname === "/glossary") { const xs = await getGlossary(env); return new Response(renderGlossary(xs, await getWordExtras(env, xs, deps.now()), Number(new URL(req.url).searchParams.get("w")) || 0), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }); }
