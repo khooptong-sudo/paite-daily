@@ -128,4 +128,46 @@ describe("off-site backup", () => {
     const row = await env.DB.prepare("SELECT ok FROM job_runs WHERE job = 'offsite' ORDER BY id DESC").first<{ ok: number }>();
     expect(row!.ok).toBe(0);
   });
+  it("sends a big book in parts, retries a dropped part alone, and completes the upload", async () => {
+    const size = 70 * 1024 * 1024 + 123;
+    await env.WIKI_FILES.put("books/big.pdf", new Uint8Array(size), { httpMetadata: { contentType: "application/pdf" } });
+    const parts = new Map<number, number>(); const calls: string[] = []; let dropped = false; let completed = "";
+    const fetcher = (async (req: Request) => {
+      const u = new URL(req.url); const pn = u.searchParams.get("partNumber");
+      if (u.pathname.endsWith("/books/big.pdf")) {
+        calls.push(`${req.method} ${u.search}`);
+        if (req.method === "POST" && u.searchParams.has("uploads")) return new Response("<InitiateMultipartUploadResult><UploadId>up&amp;1</UploadId></InitiateMultipartUploadResult>");
+        if (req.method === "PUT" && pn) {
+          expect(u.searchParams.get("uploadId")).toBe("up&1");
+          if (pn === "2" && !dropped) { dropped = true; throw new Error("Network connection lost."); }
+          parts.set(Number(pn), (await req.arrayBuffer()).byteLength);
+          return new Response(null, { headers: { etag: `"e${pn}"` } });
+        }
+        if (req.method === "POST") { completed = await req.text(); return new Response("<CompleteMultipartUploadResult/>"); }
+      }
+      return fakeB2().fetcher(req);
+    }) as unknown as typeof fetch;
+    const r = await runOffsite(cfg(), NOW, fetcher);
+    expect([...parts.keys()].sort()).toEqual([1, 2, 3]);
+    expect([...parts.values()].reduce((a, b) => a + b, 0)).toBe(size);
+    expect(completed).toContain('<PartNumber>3</PartNumber><ETag>"e3"</ETag>');
+    expect(calls.filter((c) => c.startsWith("PUT ?partNumber=2"))).toHaveLength(2);
+    expect(calls.some((c) => c.startsWith("PUT ") && !c.includes("partNumber"))).toBe(false);
+    expect(r.files).toBeGreaterThanOrEqual(1);
+  });
+  it("aborts the upload when a part keeps failing, and names the part", async () => {
+    await env.WIKI_FILES.put("books/big.pdf", new Uint8Array(65 * 1024 * 1024));
+    let aborted = false;
+    const fetcher = (async (req: Request) => {
+      const u = new URL(req.url);
+      if (u.pathname.endsWith("/books/big.pdf")) {
+        if (req.method === "POST" && u.searchParams.has("uploads")) return new Response("<UploadId>u2</UploadId>");
+        if (req.method === "PUT") throw new Error("Network connection lost.");
+        if (req.method === "DELETE") { aborted = true; return new Response(null, { status: 204 }); }
+      }
+      return fakeB2().fetcher(req);
+    }) as unknown as typeof fetch;
+    await expect(runOffsite(cfg(), NOW, fetcher)).rejects.toThrow(/books\/big\.pdf part 1/);
+    expect(aborted).toBe(true);
+  });
 });

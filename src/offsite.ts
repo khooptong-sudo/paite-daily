@@ -3,6 +3,7 @@ import type { Env } from "./types";
 const MAX_OBJECTS = 150;
 const MAX_BYTES = 400 * 1024 * 1024;
 const KEEP_MS = 30 * 86400000;
+const MULTIPART_OVER = 64 * 1024 * 1024, PART = 32 * 1024 * 1024; // B2 parts: 5 MB to 5 GB each
 type OffsiteResult = { dumps: number; files: number; bytes: number; remaining: number; deleted: number };
 /**
  * Nightly copy of the D1 dumps and every R2 file to Backblaze B2, so losing Cloudflare does not lose the data.
@@ -19,14 +20,48 @@ export async function runOffsite(env: Env, now: number, fetcher: typeof fetch = 
   // R2 keys can hold spaces or non-ASCII letters: encode each part of the path, never the slashes or the query.
   const enc = (path: string) => path.startsWith("?") ? path : path.split("/").map(encodeURIComponent).join("/");
   const unxml = (t: string) => t.replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[e]!);
-  const call = async (method: string, path: string, init: RequestInit = {}): Promise<Response> => {
-    const res = await fetcher(await aws.sign(`${base}/${enc(path)}`, { method, ...init }));
+  const call = async (method: string, path: string, init: RequestInit = {}, query = ""): Promise<Response> => {
+    const res = await fetcher(await aws.sign(`${base}/${enc(path)}${query}`, { method, ...init }));
     if (!res.ok) throw new Error(`B2 ${method} failed ${res.status}: ${(await res.text()).slice(0, 200)}`);
     return res;
   };
   // A streamed upload that B2 refuses (wrong key, wrong bucket) can end as a bare "Network connection lost",
   // and so can a dropped connection. Try once more from a fresh read of R2, then name the file in the error.
+  // Big files (books are 200+ MB) go up in parts: one long streamed PUT drops mid-way, and a dropped part is
+  // retried alone from a ranged read of R2 instead of starting the whole file again.
+  const multipart = async (path: string, bucket: R2Bucket, key: string, first: R2ObjectBody) => {
+    const size = first.size, type = first.httpMetadata?.contentType || "application/octet-stream";
+    await first.body.cancel();
+    const created = await (await call("POST", path, { headers: { "content-type": type } }, "?uploads")).text();
+    const id = unxml(/<UploadId>([^<]+)<\/UploadId>/.exec(created)?.[1] ?? "");
+    if (!id) throw new Error(`B2 POST ${path} gave no upload id`);
+    const q = (n?: number) => `?${n ? `partNumber=${n}&` : ""}uploadId=${encodeURIComponent(id)}`;
+    const etags: string[] = [];
+    try {
+      for (let n = 1, offset = 0; offset < size; n++, offset += PART) {
+        const length = Math.min(PART, size - offset);
+        for (let attempt = 1; ; attempt++) {
+          const part = await bucket.get(key, { range: { offset, length } });
+          if (!part) throw new Error(`R2 ${key} vanished during upload`);
+          try {
+            const res = await call("PUT", path, { headers: { "x-amz-content-sha256": "UNSIGNED-PAYLOAD" }, body: part.body.pipeThrough(new FixedLengthStream(length)) }, q(n));
+            etags.push(res.headers.get("etag") ?? "");
+            break;
+          } catch (e) {
+            if (/^Error: B2 /.test(String(e)) || attempt >= 3) throw new Error(`B2 PUT ${path} part ${n} (${length} bytes of ${size}) failed: ${String(e)}`);
+          }
+        }
+      }
+      const xml = `<CompleteMultipartUpload>${etags.map((t, i) => `<Part><PartNumber>${i + 1}</PartNumber><ETag>${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</ETag></Part>`).join("")}</CompleteMultipartUpload>`;
+      const done = await (await call("POST", path, { headers: { "content-type": "application/xml" }, body: xml }, q())).text();
+      if (/<Error>/.test(done)) throw new Error(`B2 complete ${path} failed: ${done.slice(0, 200)}`);
+    } catch (e) {
+      await call("DELETE", path, {}, q()).catch(() => {});
+      throw e;
+    }
+  };
   const put = async (path: string, bucket: R2Bucket, key: string, first: R2ObjectBody) => {
+    if (first.size > MULTIPART_OVER) return multipart(path, bucket, key, first);
     let o: R2ObjectBody | null = first;
     for (let attempt = 1; ; attempt++) {
       const headers = { "content-type": o.httpMetadata?.contentType || "application/octet-stream", "x-amz-content-sha256": "UNSIGNED-PAYLOAD" };
