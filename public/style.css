@@ -118,6 +118,12 @@ button.pan { font: inherit; text-align: left; cursor: pointer; color: var(--fg);
 .wotd-share { display: inline-flex; align-items: center; min-height: 48px; margin-block: -12px; padding-inline: 8px; font-size: .9rem; }
 /* The dictionary search under the Word of the Day. */
 .dict { display: grid; gap: 8px; margin: 10px 0 0; }
+/* The search under the intro on the front page: a plain GET to /dictionary. */
+.dict.home-search { grid-template-columns: 1fr; margin: 0 0 14px; }
+.home-go { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-right: -8px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--fg); cursor: pointer; }
+.home-go:hover, .home-go:focus-visible { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.dict-box .home-go svg { width: 18px; height: 18px; stroke: currentColor; }
+.home-search .dict-box { min-width: 0; }
 /* One soft pill: the box shows focus itself, so the field inside has no ring, border or box of its own. */
 .dict-box { display: flex; align-items: center; gap: 10px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--fg) 3%, transparent); transition: border-color .15s, box-shadow .15s; cursor: text; }
 .dict-box:focus-within { border-color: color-mix(in srgb, var(--fg) 35%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg) 8%, transparent); }
@@ -1107,6 +1113,7 @@ body.blue:not(.cp):has(.dtop) main > header h1 { display: none; }
 .dtop-sheet b { display: block; font: 600 1.15rem/1.2 var(--display); }
 .dtop-sheet small { display: block; margin-top: 3px; color: var(--muted); font: italic 400 .88rem/1.3 var(--display); }
 .dtop .dtop-sheet a[aria-current] b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.dtop-sheet .dtop-hd { margin: 18px 0 0; padding: 0 2px; font: 700 .7rem/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 /* The front page's own links to these sections moved into the menu (phones only; desktop keeps them). */
 @media (max-width: 1023.98px) {
   main:has(#more-word) > a.pan:is([href="/proverbs"], [href="/same-opposite"], [href="/glossary"], [href="/writings"], [href="/contributors"], [href="/listen"]),
